@@ -209,7 +209,7 @@ dash_app.layout = html.Div([
         ], className="g-2 mb-3"),
         # Properties table and controls
         html.Div([
-            html.Div([html.Div("Properties", style={"fontWeight": "750", "fontSize": "13px"}),
+            html.Div([html.Div("Property", style={"fontWeight": "750", "fontSize": "13px"}),
                       html.Div("One row per property, showing its most advanced budget · FY2026 · Budget Planning lists every budget, so its counts can be higher",
                                style={"fontSize": "10px", "color": "#778493"})],
                      style={"padding": "13px 16px", "borderBottom": "1px solid #e3e9ee"}),
