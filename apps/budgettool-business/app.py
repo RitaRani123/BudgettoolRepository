@@ -11,7 +11,7 @@ import app_diagnostics  # noqa: E402
 app_diagnostics.install_diagnostics()
 
 import os
-from dash import Dash, Input, Output, dcc, html
+from dash import Dash, Input, Output, dcc, html, strip_relative_path
 import dash_bootstrap_components as dbc
 
 import security
@@ -176,7 +176,7 @@ property_layout = html.Div([
                  style={"display": "flex", "alignItems": "center", "minWidth": "230px"}),
         html.Div([html.Span(x, style=NAV_STYLE) for x in ["◉  Dashboard ⌄", "▤  Plan ⌄", "◩  Analyze ⌄", "◇  Control  15", "⌕  Jump to…   Ctrl K"]],
                  style={"display": "flex", "alignItems": "center", "justifyContent": "center", "flex": "1", "overflow": "hidden"}),
-        dcc.Link("▦  Executive Summary", href="/executive-summary", style={**NAV_STYLE, "textDecoration": "none", "background": "#244e6d", "borderRadius": "8px"}),
+        dcc.Link("▦  Executive Summary", href=dash_app.get_relative_path("/executive-summary"), style={**NAV_STYLE, "textDecoration": "none", "background": "#244e6d", "borderRadius": "8px"}),
         html.Div("↔     🔔  34     ◉  Demo Administrator", style={"fontSize": "11px", "fontWeight": "600", "whiteSpace": "nowrap"}),
     ], style={"height": "54px", "background": "#102f4b", "color": "white", "display": "flex",
               "alignItems": "center", "padding": "0 20px", "gap": "15px"}),
@@ -251,7 +251,7 @@ dash_app.layout = html.Div([
     Input("app-url", "pathname"),
 )
 def display_app_page(pathname):
-    if pathname == "/executive-summary":
+    if strip_relative_path(pathname or "") == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
     return property_layout
