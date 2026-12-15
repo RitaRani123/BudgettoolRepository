@@ -167,7 +167,7 @@ def property_row(p):
     ]
     return html.Tr(cells, style={"borderBottom": "1px solid #e8edf1", "height": "54px"})
 
-dash_app.layout = html.Div([
+property_layout = html.Div([
     # Top application navigation
     html.Div([
         html.Div([html.Span("▣", style={"fontSize": "25px", "marginRight": "9px", "color": "#8cc5e9"}),
@@ -176,6 +176,7 @@ dash_app.layout = html.Div([
                  style={"display": "flex", "alignItems": "center", "minWidth": "230px"}),
         html.Div([html.Span(x, style=NAV_STYLE) for x in ["◉  Dashboard ⌄", "▤  Plan ⌄", "◩  Analyze ⌄", "◇  Control  15", "⌕  Jump to…   Ctrl K"]],
                  style={"display": "flex", "alignItems": "center", "justifyContent": "center", "flex": "1", "overflow": "hidden"}),
+        dcc.Link("▦  Executive Summary", href="/executive-summary", style={**NAV_STYLE, "textDecoration": "none", "background": "#244e6d", "borderRadius": "8px"}),
         html.Div("↔     🔔  34     ◉  Demo Administrator", style={"fontSize": "11px", "fontWeight": "600", "whiteSpace": "nowrap"}),
     ], style={"height": "54px", "background": "#102f4b", "color": "white", "display": "flex",
               "alignItems": "center", "padding": "0 20px", "gap": "15px"}),
@@ -237,6 +238,24 @@ dash_app.layout = html.Div([
                  style={"fontSize": "9px", "color": "#8a96a2", "textAlign": "center", "padding": "14px"}),
     ], style={"padding": "14px 18px", "maxWidth": "1600px", "margin": "0 auto"}),
 ], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
+
+
+# Keep the original property dashboard as-is and route the new page separately.
+dash_app.layout = html.Div([
+    dcc.Location(id="app-url", refresh=False),
+    html.Div(id="app-page-content"),
+])
+
+@dash_app.callback(
+    Output("app-page-content", "children"),
+    Input("app-url", "pathname"),
+)
+def display_app_page(pathname):
+    if pathname == "/executive-summary":
+        from executive_summary import layout as executive_summary_layout
+        return executive_summary_layout()
+    return property_layout
+
 
 @dash_app.callback(
     Output("property-table-wrap", "children"),
