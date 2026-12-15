@@ -11,9 +11,7 @@ import app_diagnostics  # noqa: E402
 app_diagnostics.install_diagnostics()
 
 import os
-import pandas as pd
-from dash import Dash, dcc, html
-import plotly.express as px
+from dash import Dash, html
 import dash_bootstrap_components as dbc
 
 import security
@@ -21,40 +19,38 @@ import security
 dash_app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP])
 server = dash_app.server
 
-# Temporary starter content. Replace this sample with the real Budget Tool
-# screens and data logic once those requirements/source files are available.
-chart_data = pd.DataFrame({
-    "x": list(range(30)),
-    "y": [2 ** x for x in range(30)],
-})
-
 dash_app.layout = dbc.Container(
     [
+        html.H1("Budget Tool", className="mt-4 mb-4"),
         dbc.Row(
             [
                 dbc.Col(
-                    [
-                        html.H1("Budget Tool", className="mt-4"),
-                        html.P(
-                            "The Databricks App is running. "
-                            "Connect the budget data and business screens next."
+                    dbc.Card(
+                        dbc.CardBody(
+                            [
+                                html.Div(
+                                    [
+                                        html.Span(
+                                            "Employee Count",
+                                            className="text-muted fw-semibold",
+                                        ),
+                                        html.I(className="bi bi-people fs-4 text-primary"),
+                                    ],
+                                    className="d-flex justify-content-between align-items-center",
+                                ),
+                                html.H2("100", className="display-4 fw-bold mt-3 mb-1"),
+                                html.P("Total Employees", className="text-muted mb-0"),
+                            ]
                         ),
-                    ],
-                    width=12,
+                        className="shadow-sm border-0",
+                    ),
+                    xs=12,
+                    sm=6,
+                    md=4,
+                    lg=3,
                 )
-            ]
-        ),
-        dcc.Graph(
-            id="sample-chart",
-            figure=px.scatter(
-                chart_data,
-                x="x",
-                y="y",
-                labels={"x": "Sample index", "y": "Sample value"},
-                template="simple_white",
-                title="Application deployment test",
-            ),
-            style={"height": "500px", "width": "100%"},
+            ],
+            className="g-3",
         ),
     ],
     fluid=True,
