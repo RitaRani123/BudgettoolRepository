@@ -4,7 +4,7 @@ This page is intentionally isolated from the existing property dashboard.
 Figures mirror the supplied visual reference and are demo/sample values.
 """
 import plotly.graph_objects as go
-from dash import dcc, html
+from dash import dcc, html, get_relative_path
 import dash_bootstrap_components as dbc
 
 
@@ -145,11 +145,11 @@ def layout():
                     ),
                     html.Div(
                         [
-                            dcc.Link("◉  Dashboard", href="/", style=NAV),
+                            dcc.Link("◉  Dashboard", href=get_relative_path("/"), style=NAV),
                             dcc.Link("▤  Plan", href="/", style=NAV),
                             dcc.Link("◩  Analyze", href="/", style=NAV),
                             dcc.Link("◇  Control", href="/", style=NAV),
-                            dcc.Link("▦  Executive Summary", href="/executive-summary", style={**NAV, "background": "#244e6d", "borderRadius": "8px", "color": "#ffffff"}),
+                            dcc.Link("▦  Executive Summary", href=get_relative_path("/executive-summary"), style={**NAV, "background": "#244e6d", "borderRadius": "8px", "color": "#ffffff"}),
                         ],
                         style={"display": "flex", "alignItems": "center", "justifyContent": "center", "flex": "1", "gap": "4px", "overflowX": "auto"},
                     ),
