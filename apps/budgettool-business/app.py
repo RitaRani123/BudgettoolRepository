@@ -251,7 +251,8 @@ dash_app.layout = html.Div([
     Input("app-url", "pathname"),
 )
 def display_app_page(pathname):
-    if strip_relative_path(pathname or "") == "executive-summary":
+    normalized_path = (pathname or "").split("?", 1)[0].rstrip("/")
+    if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
     return property_layout
