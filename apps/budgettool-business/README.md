@@ -41,7 +41,8 @@ The identity represented by the token needs CAN USE on the SQL Warehouse and SEL
 ```sql
 GRANT USE CATALOG ON CATALOG budget_catalog TO `<app-principal>`;
 GRANT USE SCHEMA ON SCHEMA budget_catalog.budget_schema TO `<app-principal>`;
-GRANT SELECT ON SCHEMA budget_catalog.budget_schema TO `<app-principal>`;
+GRANT SELECT ON ALL TABLES IN SCHEMA budget_catalog.budget_schema TO `<app-principal>`;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA budget_catalog.budget_schema TO `<app-principal>`;
 ```
 
 Also grant CAN USE on the SQL Warehouse to the same application identity.
