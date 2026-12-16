@@ -53,8 +53,8 @@ def status_badge(status):
         "Rejected": ("#fde9e7", "#a9322b", "●"),
         "No budget": ("#fff4dc", "#946516", "○"),
     }
-    bg, fg, mark = palette[status]
-    return html.Span(f"{mark} {status}", style={"background": bg, "color": fg, "borderRadius": "20px",
+    bg, fg, _mark = palette[status]
+    return html.Span(status, style={"background": bg, "color": fg, "borderRadius": "20px",
                       "padding": "4px 8px", "fontSize": "10px", "fontWeight": "700", "whiteSpace": "nowrap"})
 
 def property_row(p):
@@ -282,7 +282,15 @@ def update_property_table(search, selected_status, active_page, sort_state):
     sortable_columns = {"name": "name", "status": "status", "detail": "detail", "budgets": "budgets", "owner": "owner", "amount": "amount", "utilization": "utilization", "forecast": "forecast_year_end"}
     if sort_column in sortable_columns:
         field = sortable_columns[sort_column]
-        rows.sort(key=lambda row: (row.get(field) is None, row.get(field) if row.get(field) is not None else ""), reverse=(sort_direction == "desc"))
+        rows.sort(
+            key=lambda row: (
+                row.get(field) is None,
+                str(row.get(field) if row.get(field) is not None else "").casefold()
+                if field == "name" else
+                row.get(field) if row.get(field) is not None else ""
+            ),
+            reverse=(sort_direction == "desc"),
+        )
 
     page_size = 10
     page_count = max(1, (len(rows) + page_size - 1) // page_size)
