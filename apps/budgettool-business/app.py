@@ -11,7 +11,7 @@ import app_diagnostics  # noqa: E402
 app_diagnostics.install_diagnostics()
 
 import os
-from dash import Dash, Input, Output, dcc, html, ctx, get_relative_path, strip_relative_path
+from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path
 import dash_bootstrap_components as dbc
 
 import security
@@ -98,6 +98,7 @@ def property_row(p):
     return html.Tr(cells, style={"borderBottom": "1px solid #e8edf1", "height": "54px"})
 
 property_layout = html.Div([
+    dcc.Store(id="property-sort-state", data={"column": "name", "direction": "asc"}),
     # Top application navigation
     html.Div([
         html.Div([html.Span("▣", style={"fontSize": "25px", "marginRight": "9px", "color": "#8cc5e9"}),
@@ -194,6 +195,22 @@ def display_app_page(pathname):
 
 
 @dash_app.callback(
+    Output("property-sort-state", "data"),
+    Input({"type": "property-sort", "column": ALL}, "n_clicks"),
+    State("property-sort-state", "data"),
+    prevent_initial_call=True,
+)
+def update_property_sort(_clicks, current_sort):
+    triggered = ctx.triggered_id
+    if not isinstance(triggered, dict):
+        return current_sort or {"column": "name", "direction": "asc"}
+    column = triggered.get("column")
+    current_sort = current_sort or {"column": "name", "direction": "asc"}
+    direction = "desc" if current_sort.get("column") == column and current_sort.get("direction") == "asc" else "asc"
+    return {"column": column, "direction": direction}
+
+
+@dash_app.callback(
     Output("property-table-wrap", "children"),
     Output("page-summary", "children"),
     Output("filter-count", "children"),
@@ -202,10 +219,11 @@ def display_app_page(pathname):
     Input("property-search", "value"),
     Input("status-filter", "value"),
     Input("property-pagination", "active_page"),
+    Input("property-sort-state", "data"),
 )
-def update_property_table(search, selected_status, active_page):
-    # Start from the first page whenever the user changes either filter.
-    if ctx.triggered_id in ("property-search", "status-filter"):
+def update_property_table(search, selected_status, active_page, sort_state):
+    # Start from the first page whenever the user changes a filter or sort order.
+    if ctx.triggered_id in ("property-search", "status-filter", "property-sort-state"):
         active_page = 1
     try:
         rows = get_properties(fiscal_year=int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")))
@@ -227,17 +245,36 @@ def update_property_table(search, selected_status, active_page):
             if any(term in str(p.get(field) or "").casefold() for field in searchable_fields)
         ]
 
+    sort_state = sort_state or {"column": "name", "direction": "asc"}
+    sort_column = sort_state.get("column", "name")
+    sort_direction = sort_state.get("direction", "asc")
+    sortable_columns = {"name": "name", "status": "status", "detail": "detail", "budgets": "budgets", "owner": "owner", "amount": "amount", "utilization": "utilization", "forecast": "forecast_year_end"}
+    if sort_column in sortable_columns:
+        field = sortable_columns[sort_column]
+        rows.sort(key=lambda row: (row.get(field) is None, row.get(field) if row.get(field) is not None else ""), reverse=(sort_direction == "desc"))
+
     page_size = 10
     page_count = max(1, (len(rows) + page_size - 1) // page_size)
     page = min(max(active_page or 1, 1), page_count)
     start = (page - 1) * page_size
     visible = rows[start:start + page_size]
-    headers = ["PROPERTY", "CURRENT STATUS", "DETAIL", "BUDGETS", "OWNER",
-               "AMOUNT", "UTILIZATION", "FORECAST VS APPROVED", "NEXT STEP"]
+    headers = [("PROPERTY", "name"), ("CURRENT STATUS", "status"), ("DETAIL", "detail"),
+               ("BUDGETS", "budgets"), ("OWNER", "owner"), ("AMOUNT", "amount"),
+               ("UTILIZATION", "utilization"), ("FORECAST VS APPROVED", "forecast"), ("NEXT STEP", None)]
     table = html.Div(html.Table([
-        html.Thead(html.Tr([html.Th(h, style={"background": "#17496b", "color": "white",
-                    "fontSize": "9px", "padding": "11px 9px", "whiteSpace": "nowrap",
-                    "textAlign": "left"}) for h in headers])),
+        html.Thead(html.Tr([
+            html.Th(
+                html.Button(
+                    label + (" ▲" if sort_column == key and sort_direction == "asc" else " ▼" if sort_column == key else " ↕"),
+                    id={"type": "property-sort", "column": key}, n_clicks=0, disabled=(key is None),
+                    style={"background": "transparent", "border": "0", "color": "white",
+                           "fontSize": "9px", "fontWeight": "700", "padding": "0",
+                           "whiteSpace": "nowrap", "cursor": "pointer"},
+                ) if key else label,
+                style={"background": "#17496b", "color": "white", "fontSize": "9px",
+                       "padding": "11px 9px", "whiteSpace": "nowrap", "textAlign": "left"}
+            ) for label, key in headers
+        ])),
         html.Tbody([property_row(p) for p in visible] if visible else [
             html.Tr(html.Td("No properties match your search.", colSpan=9,
                             style={"padding": "25px", "textAlign": "center", "color": "#718096"}))
