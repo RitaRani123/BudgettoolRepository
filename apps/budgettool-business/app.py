@@ -93,8 +93,12 @@ def property_row(p):
     cells = [
         html.Td(html.Div([html.Div("▦", style={"background": "#eaf1f8", "color": "#37658b",
                     "borderRadius": "7px", "padding": "7px", "marginRight": "9px"}),
-                    html.Div([html.Div(p["name"], style={"fontWeight": "700", "fontSize": "11px"}),
-                              html.Div(f'{p["kind"]} · {p["city"]}', style=MUTED)])],
+                    html.Div([
+                        dcc.Link(p["name"], href=get_relative_path(f'/property/{p["property_id"]}'),
+                                 style={"fontWeight": "700", "fontSize": "11px", "color": "#17618f",
+                                        "textDecoration": "none"}),
+                        html.Div(f'{p["kind"]} · {p["city"]}', style=MUTED)
+                    ])],
                     style={"display": "flex", "alignItems": "center", "minWidth": "180px"})),
         html.Td(status_badge(p["status"])),
         html.Td(p["detail"], style={"fontSize": "10px", "color": "#667586", "minWidth": "190px"}),
@@ -215,6 +219,10 @@ def display_app_page(pathname):
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
+    route_parts = normalized_path.split("/")
+    if len(route_parts) >= 3 and route_parts[-2] == "property" and route_parts[-1]:
+        from property_detail import layout as property_detail_layout
+        return property_detail_layout(route_parts[-1])
     return property_layout
 
 
