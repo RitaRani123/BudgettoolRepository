@@ -101,7 +101,7 @@ def property_row(p):
                     ])],
                     style={"display": "flex", "alignItems": "center", "minWidth": "180px"})),
         html.Td(status_badge(p["status"])),
-        html.Td(p["detail"], style={"fontSize": "10px", "color": "#667586", "minWidth": "190px"}),
+        html.Td(p["detail"], style={"fontSize": "10px", "color": "#667586", "width": "125px", "minWidth": "125px", "maxWidth": "125px", "whiteSpace": "normal", "overflowWrap": "anywhere"}),
         html.Td(str(p["budgets"]) if p["budgets"] else "—", style={"textAlign": "center"}),
         html.Td(p["owner"], style={"fontSize": "10px", "whiteSpace": "nowrap"}),
         html.Td(amount),
@@ -306,6 +306,17 @@ def update_property_table(search, selected_status, active_page, sort_state):
                ("BUDGETS", "budgets"), ("OWNER", "owner"), ("AMOUNT", "amount"),
                ("UTILIZATION", "utilization"), ("FORECAST VS APPROVED", "forecast"), ("NEXT STEP", None)]
     table = html.Div(html.Table([
+        html.Colgroup([
+            html.Col(style={"width": "210px"}),  # PROPERTY
+            html.Col(style={"width": "115px"}),  # CURRENT STATUS
+            html.Col(style={"width": "125px"}),  # DETAIL (reduced from 190px)
+            html.Col(style={"width": "90px"}),   # BUDGETS
+            html.Col(style={"width": "130px"}),  # OWNER
+            html.Col(style={"width": "140px"}),  # AMOUNT
+            html.Col(style={"width": "130px"}),  # UTILIZATION
+            html.Col(style={"width": "135px"}),  # FORECAST VS APPROVED
+            html.Col(style={"width": "150px"}),  # NEXT STEP
+        ]),
         html.Thead(html.Tr([
             html.Th(
                 html.Button(
