@@ -16,7 +16,10 @@ import dash_bootstrap_components as dbc
 
 import security
 
-dash_app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP])
+dash_app = Dash(__name__, external_stylesheets=[
+    dbc.themes.BOOTSTRAP,
+    "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+])
 server = dash_app.server
 
 from services.property_service import get_properties, get_property_kpis, STATUSES
@@ -29,13 +32,15 @@ CARD_STYLE = {"border": "1px solid #e2e8ef", "borderRadius": "12px",
 MUTED = {"color": "#718096", "fontSize": "11px"}
 PRIMARY = "#17496b"
 
-def metric_card(label, value, note, symbol, tint):
+def metric_card(label, value, note, icon_class, tint, icon_color):
     return dbc.Card(dbc.CardBody([
         html.Div([
-            html.Div(symbol, style={"background": tint, "color": PRIMARY, "borderRadius": "10px",
-                                    "width": "38px", "height": "38px", "minWidth": "38px",
-                                    "display": "flex", "alignItems": "center", "justifyContent": "center",
-                                    "fontSize": "19px", "fontWeight": "700"}),
+            html.Div(
+                html.I(className=icon_class, style={"fontSize": "19px", "lineHeight": "1"}),
+                style={"background": tint, "color": icon_color, "borderRadius": "10px",
+                       "width": "38px", "height": "38px", "minWidth": "38px",
+                       "display": "flex", "alignItems": "center", "justifyContent": "center"},
+            ),
             html.Div([
                 html.Div(label.upper(), style={"fontSize": "10px", "fontWeight": "700", "color": "#68788a"}),
                 html.Div(value, style={"fontSize": "24px", "fontWeight": "750", "color": "#18344b", "lineHeight": "1.25"}),
@@ -433,12 +438,12 @@ def update_property_kpis(_pathname):
         forecast = k["forecast_year_end"]
         utilization = (spent / approved * 100) if approved else 0
         return (
-            metric_card("Approved budget", f"${approved / 1_000_000:,.1f}M", "Approved FY budget", "▤", "#eaf2fb"),
-            metric_card("Spent to date", f"${spent / 1_000_000:,.1f}M", f"{utilization:.1f}% of approved budget", "↗", "#e8f5f0"),
-            metric_card("Available", f"${max(approved-spent, 0) / 1_000_000:,.1f}M", "Approved budget less actuals", "$", "#eaf5ed"),
-            metric_card("Forecast year-end", f"${forecast / 1_000_000:,.1f}M", f"{((forecast/approved-1)*100):+.1f}% vs approved" if approved else "No approved budget", "⌁", "#fff3df"),
-            metric_card("Awaiting approval", f"{k['pending_approvals']:,}", "Pending approval records", "✓", "#f1edfb"),
-            metric_card("Open alerts", f"{k['open_alerts']:,}", "Forecast above approved budget", "!", "#fcebea"),
+            metric_card("Approved budget", f"${approved / 1_000_000:,.1f}M", "Approved FY budget", "bi bi-wallet2", "#eaf2fb", "#456d91"),
+            metric_card("Spent to date", f"${spent / 1_000_000:,.1f}M", f"{utilization:.1f}% of approved budget", "bi bi-calculator", "#e8f5f0", "#398b7e"),
+            metric_card("Available", f"${max(approved-spent, 0) / 1_000_000:,.1f}M", "Approved budget less actuals", "bi bi-piggy-bank", "#eaf5ed", "#63976a"),
+            metric_card("Forecast year-end", f"${forecast / 1_000_000:,.1f}M", f"{((forecast/approved-1)*100):+.1f}% vs approved" if approved else "No approved budget", "bi bi-graph-up-arrow", "#fff3df", "#b58b22"),
+            metric_card("Awaiting approval", f"{k['pending_approvals']:,}", "Pending approval records", "bi bi-send", "#f1edfb", "#7055b7"),
+            metric_card("Open alerts", f"{k['open_alerts']:,}", "Forecast above approved budget", "bi bi-bell-fill", "#fcebea", "#c44c43"),
         )
     except Exception as exc:
         message = dbc.Alert(f"Unity Catalog KPI query failed: {exc}", color="danger", className="mb-0")
