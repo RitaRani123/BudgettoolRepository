@@ -88,7 +88,11 @@ def property_row(p):
         html.Td(p["owner"], style={"fontSize": "10px", "whiteSpace": "nowrap"}),
         html.Td(amount),
         html.Td(utilization),
-        html.Td("—", style={"color": "#8794a2"}),
+        html.Td(
+            "—" if not p.get("forecast_year_end") or not p.get("amount")
+            else f'{((p["forecast_year_end"] / p["amount"]) - 1) * 100:+.1f}%',
+            style={"fontSize": "10px", "color": "#8794a2"}
+        ),
         html.Td(action, style={"textAlign": "right"}),
     ]
     return html.Tr(cells, style={"borderBottom": "1px solid #e8edf1", "height": "54px"})
@@ -249,10 +253,10 @@ def update_property_kpis(_pathname):
         forecast = k["forecast_year_end"]
         utilization = (spent / approved * 100) if approved else 0
         return (
-            metric_card("Approved budget", f"${approved:,.1f}", "Approved FY budget", "▣", "#eaf2fb"),
-            metric_card("Spent to date", f"${spent:,.1f}", f"{utilization:.1f}% of approved budget", "▤", "#e8f5f0"),
-            metric_card("Available", f"${max(approved-spent, 0):,.1f}", "Approved budget less actuals", "♧", "#eaf5ed"),
-            metric_card("Forecast year-end", f"${forecast:,.1f}", f"{((forecast/approved-1)*100):+.1f}% vs approved" if approved else "No approved budget", "⌁", "#fff3df"),
+            metric_card("Approved budget", f"${approved / 1_000_000:,.1f}M", "Approved FY budget", "▣", "#eaf2fb"),
+            metric_card("Spent to date", f"${spent / 1_000_000:,.1f}M", f"{utilization:.1f}% of approved budget", "▤", "#e8f5f0"),
+            metric_card("Available", f"${max(approved-spent, 0) / 1_000_000:,.1f}M", "Approved budget less actuals", "♧", "#eaf5ed"),
+            metric_card("Forecast year-end", f"${forecast / 1_000_000:,.1f}M", f"{((forecast/approved-1)*100):+.1f}% vs approved" if approved else "No approved budget", "⌁", "#fff3df"),
             metric_card("Awaiting approval", f"{k['pending_approvals']:,}", "Pending approval records", "♧", "#f1edfb"),
             metric_card("Open alerts", f"{k['open_alerts']:,}", "Forecast above approved budget", "♟", "#fcebea"),
         )
