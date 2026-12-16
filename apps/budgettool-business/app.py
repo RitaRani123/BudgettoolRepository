@@ -19,81 +19,7 @@ import security
 dash_app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP])
 server = dash_app.server
 
-# Demo-only synthetic data. Replace with Databricks/Unity Catalog data later.
-PROPERTY_NAMES = [
-    ("Aspen Meadows", "Residential", "Atlanta, GA"),
-    ("Atlas Commerce Tower", "Office", "Fort Myers, FL"),
-    ("Bayside Towers", "Residential", "St. Petersburg, FL"),
-    ("Beacon Professional Center", "Office", "Sarasota, FL"),
-    ("Birchwood Commons", "Residential", "Clearwater, FL"),
-    ("Bridgeway Outlets", "Retail", "Sarasota, FL"),
-    ("Brookside Cottages", "Residential", "Naples, FL"),
-    ("Capital Square Offices", "Office", "St. Petersburg, FL"),
-    ("Cedar Heights", "Residential", "Naples, FL"),
-    ("Central Plaza Office Tower", "Office", "Miami, FL"),
-    ("Cobblestone Retail Row", "Retail", "Raleigh, NC"),
-    ("Crescent Tech Hub", "Office", "Boca Raton, FL"),
-    ("Crossroads Market", "Retail", "Atlanta, GA"),
-    ("Cypress Landing", "Residential", "Clearwater, FL"),
-    ("Eastgate Shopping Center", "Retail", "Savannah, GA"),
-    ("Evergreen Residences", "Residential", "Orlando, FL"),
-    ("Fairview Business Park", "Office", "Tampa, FL"),
-    ("Gulfview Apartments", "Residential", "Tampa, FL"),
-    ("Harbor Point Mall", "Retail", "Jacksonville, FL"),
-    ("Innovation Square", "Office", "Austin, TX"),
-    ("Lakewood Estates", "Residential", "Orlando, FL"),
-    ("Magnolia Corporate Center", "Office", "Atlanta, GA"),
-    ("Market Street Shops", "Retail", "Miami, FL"),
-    ("Oak Ridge Apartments", "Residential", "Charlotte, NC"),
-    ("Parkside Plaza", "Office", "Raleigh, NC"),
-    ("Pinecrest Village", "Residential", "Tampa, FL"),
-    ("Riverwalk Center", "Retail", "Jacksonville, FL"),
-    ("Seaside Office Campus", "Office", "Clearwater, FL"),
-    ("Silverleaf Community", "Residential", "Savannah, GA"),
-    ("Southpoint Galleria", "Retail", "Orlando, FL"),
-    ("Springfield Commons", "Residential", "Austin, TX"),
-    ("Summit Financial Plaza", "Office", "Charlotte, NC"),
-    ("The Oaks at Midtown", "Residential", "Atlanta, GA"),
-    ("Town Center West", "Retail", "Tampa, FL"),
-    ("Trinity Medical Offices", "Office", "Miami, FL"),
-    ("University Park Homes", "Residential", "Raleigh, NC"),
-    ("Valley View Center", "Retail", "Austin, TX"),
-    ("Waterfront Residences", "Residential", "Jacksonville, FL"),
-    ("Westlake Business Center", "Office", "Orlando, FL"),
-    ("Willow Creek Shops", "Retail", "Savannah, GA"),
-    ("Windermere Apartments", "Residential", "Tampa, FL"),
-    ("Woodland Corporate Park", "Office", "Atlanta, GA"),
-    ("Bay Colony Retail", "Retail", "Naples, FL"),
-    ("Blue Heron Residences", "Residential", "Miami, FL"),
-    ("Canyon Point Offices", "Office", "Austin, TX"),
-    ("Discovery Commerce Park", "Office", "Charlotte, NC"),
-    ("Garden District Shops", "Retail", "New Orleans, LA"),
-    ("Lakeshore Living", "Residential", "Orlando, FL"),
-    ("Marina Bay Center", "Retail", "Jacksonville, FL"),
-    ("Northstar Office Plaza", "Office", "Raleigh, NC"),
-]
-OWNERS = ["Priya Nair", "Marcus Chen", "Daniel Okafor", "Liam Haddad"]
-STATUSES = ["Approved", "In review", "Draft", "Rejected", "No budget"]
-DETAILS = {
-    "Approved": "Approved 136 days ago by Demo AR Specialist",
-    "In review": "Waiting on Controller · 4 days",
-    "Draft": "Last edited 6 days ago",
-    "Rejected": '"Missing occupancy assumptions; resubmit with updated drivers."',
-    "No budget": "No FY2026 budget yet",
-}
-AMOUNTS = [337269, 91800, 53800, 237155, 184600, 125400, 231800, 3285400, 67200, 1256527]
-
-PROPERTIES = []
-for i, (name, kind, city) in enumerate(PROPERTY_NAMES):
-    status = STATUSES[[0, 4, 1, 2, 0, 4, 3, 4, 4, 0, 1, 3, 3, 2, 0][i % 15]]
-    amount = AMOUNTS[i % len(AMOUNTS)] if status != "No budget" else 0
-    utilization = [75.6, 77.5, 68.2, 0, 77.1, 0, 0, 0, 0, 76.1][i % 10]
-    PROPERTIES.append({
-        "name": name, "kind": kind, "city": city, "status": status,
-        "detail": DETAILS[status], "budgets": 1 if amount else 0,
-        "owner": OWNERS[i % len(OWNERS)] if amount else "—",
-        "amount": amount, "utilization": utilization if amount else None,
-    })
+from services.property_service import get_properties, get_property_kpis, STATUSES
 
 NAV_STYLE = {"color": "#dce8f4", "fontSize": "13px", "fontWeight": "600",
              "padding": "8px 12px", "whiteSpace": "nowrap"}
@@ -201,12 +127,12 @@ property_layout = html.Div([
                   "borderRadius": "14px", "padding": "16px 20px", "marginBottom": "12px"}),
         # Summary KPI cards
         dbc.Row([
-            dbc.Col(metric_card("Approved budget", "$19.2M", "128 budget lines", "▣", "#eaf2fb"), xs=6, md=2),
-            dbc.Col(metric_card("Spent to date", "$14.9M", "77.4% of budget · 9/12 months", "▤", "#e8f5f0"), xs=6, md=2),
-            dbc.Col(metric_card("Available", "$4M", "After actuals and commitments", "♧", "#eaf5ed"), xs=6, md=2),
-            dbc.Col(metric_card("Forecast year-end", "$19.7M", "▲ +2.5% vs approved", "⌁", "#fff3df"), xs=6, md=2),
-            dbc.Col(metric_card("Awaiting approval", "10", "In the approval queue", "♧", "#f1edfb"), xs=6, md=2),
-            dbc.Col(metric_card("Open alerts", "7", "Review and act", "♟", "#fcebea"), xs=6, md=2),
+            dbc.Col(html.Div(id="kpi-approved"), xs=6, md=2),
+            dbc.Col(html.Div(id="kpi-spent"), xs=6, md=2),
+            dbc.Col(html.Div(id="kpi-available"), xs=6, md=2),
+            dbc.Col(html.Div(id="kpi-forecast"), xs=6, md=2),
+            dbc.Col(html.Div(id="kpi-approvals"), xs=6, md=2),
+            dbc.Col(html.Div(id="kpi-alerts"), xs=6, md=2),
         ], className="g-2 mb-3"),
         # Properties table and controls
         html.Div([
@@ -234,7 +160,7 @@ property_layout = html.Div([
             ], style={"padding": "13px 15px"}),
         ], style={"background": "white", "border": "1px solid #e0e6eb", "borderRadius": "12px",
                   "boxShadow": "0 2px 7px rgba(20,45,70,.04)"}),
-        html.Div("DEMO ENVIRONMENT · All property names, budgets and figures shown are synthetic sample data.",
+        html.Div("LIVE DATA · Property and budget information is read from Databricks Unity Catalog.",
                  style={"fontSize": "9px", "color": "#8a96a2", "textAlign": "center", "padding": "14px"}),
     ], style={"padding": "14px 18px", "maxWidth": "1600px", "margin": "0 auto"}),
 ], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
@@ -269,18 +195,29 @@ def display_app_page(pathname):
     Input("property-pagination", "active_page"),
 )
 def update_property_table(search, selected_status, active_page):
-    rows = PROPERTIES
+    try:
+        rows = get_properties(fiscal_year=int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")))
+    except Exception as exc:
+        error = html.Div(
+            ["Unable to load properties from Unity Catalog. Check Databricks App configuration and table permissions. ",
+             html.Code(str(exc))],
+            style={"padding": "20px", "color": "#a9322b", "background": "#fff0ef", "borderRadius": "8px"}
+        )
+        return error, "Database connection error", "Data unavailable", 1, 1
+
     if selected_status:
-        rows = [p for p in rows if p["status"] == selected_status]
+        rows = [p for p in rows if p.get("status") == selected_status]
     if search:
         term = search.strip().lower()
         rows = [p for p in rows if term in " ".join(str(v) for v in p.values()).lower()]
+
     page_size = 10
     page_count = max(1, (len(rows) + page_size - 1) // page_size)
     page = min(max(active_page or 1, 1), page_count)
     start = (page - 1) * page_size
     visible = rows[start:start + page_size]
-    headers = ["PROPERTY ▴", "CURRENT STATUS", "DETAIL", "BUDGETS", "OWNER", "AMOUNT", "UTILIZATION", "FORECAST VS APPROVED", "NEXT STEP"]
+    headers = ["PROPERTY", "CURRENT STATUS", "DETAIL", "BUDGETS", "OWNER",
+               "AMOUNT", "UTILIZATION", "FORECAST VS APPROVED", "NEXT STEP"]
     table = html.Div(html.Table([
         html.Thead(html.Tr([html.Th(h, style={"background": "#17496b", "color": "white",
                     "fontSize": "9px", "padding": "11px 9px", "whiteSpace": "nowrap",
@@ -293,6 +230,36 @@ def update_property_table(search, selected_status, active_page):
               "minWidth": "1050px"}), style={"overflowX": "auto"})
     summary = f"Showing {start + 1 if rows else 0}–{min(start + page_size, len(rows))} of {len(rows)} properties"
     return table, summary, f"{len(rows)} properties", page_count, page
+
+
+@dash_app.callback(
+    Output("kpi-approved", "children"),
+    Output("kpi-spent", "children"),
+    Output("kpi-available", "children"),
+    Output("kpi-forecast", "children"),
+    Output("kpi-approvals", "children"),
+    Output("kpi-alerts", "children"),
+    Input("app-url", "pathname"),
+)
+def update_property_kpis(_pathname):
+    try:
+        k = get_property_kpis(int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")))
+        approved = k["approved_budget"]
+        spent = k["actual_spend"]
+        forecast = k["forecast_year_end"]
+        utilization = (spent / approved * 100) if approved else 0
+        return (
+            metric_card("Approved budget", f"${approved:,.1f}", "Approved FY budget", "▣", "#eaf2fb"),
+            metric_card("Spent to date", f"${spent:,.1f}", f"{utilization:.1f}% of approved budget", "▤", "#e8f5f0"),
+            metric_card("Available", f"${max(approved-spent, 0):,.1f}", "Approved budget less actuals", "♧", "#eaf5ed"),
+            metric_card("Forecast year-end", f"${forecast:,.1f}", f"{((forecast/approved-1)*100):+.1f}% vs approved" if approved else "No approved budget", "⌁", "#fff3df"),
+            metric_card("Awaiting approval", f"{k['pending_approvals']:,}", "Pending approval records", "♧", "#f1edfb"),
+            metric_card("Open alerts", f"{k['open_alerts']:,}", "Forecast above approved budget", "♟", "#fcebea"),
+        )
+    except Exception as exc:
+        message = dbc.Alert(f"Unity Catalog KPI query failed: {exc}", color="danger", className="mb-0")
+        return (message, message, message, message, message, message)
+
 
 security.init_app(server, extra_script_sources=dash_app.csp_hashes())
 
