@@ -66,38 +66,50 @@ def get_properties(fiscal_year=2026):
     return rows
 
 def get_property_kpis(fiscal_year=2026):
+    """Calculate property KPIs from the selected fiscal year's Delta tables."""
     query = f"""
     WITH b AS (
-        SELECT SUM(CASE WHEN budget_status = 'Approved' THEN budget_amount ELSE 0 END) AS approved_budget,
-            COUNT(DISTINCT CASE WHEN budget_status = 'In review' THEN budget_id END) AS pending_approvals
-        FROM {CATALOG_SCHEMA}.budgets WHERE fiscal_year = {int(fiscal_year)}
+        SELECT SUM(CASE WHEN budget_status = 'Approved' THEN budget_amount ELSE 0 END) AS approved_budget
+        FROM {CATALOG_SCHEMA}.budgets
+        WHERE fiscal_year = {int(fiscal_year)}
     ),
     a AS (
         SELECT SUM(x.actual_amount) AS actual_spend
         FROM {CATALOG_SCHEMA}.budget_actuals x
         INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
-        WHERE y.fiscal_year = {int(fiscal_year)} AND y.budget_status = 'Approved'
+        WHERE y.fiscal_year = {int(fiscal_year)}
+          AND y.budget_status = 'Approved'
     ),
     f AS (
-        SELECT SUM(forecast_year_end) AS forecast_year_end
-        FROM {CATALOG_SCHEMA}.budget_forecasts
-        WHERE fiscal_year = {int(fiscal_year)}
-          AND budget_id IN (SELECT budget_id FROM {CATALOG_SCHEMA}.budgets
-             WHERE fiscal_year = {int(fiscal_year)} AND budget_status = 'Approved')
+        SELECT SUM(x.forecast_year_end) AS forecast_year_end
+        FROM {CATALOG_SCHEMA}.budget_forecasts x
+        INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
+        WHERE x.fiscal_year = {int(fiscal_year)}
+          AND y.fiscal_year = {int(fiscal_year)}
+          AND y.budget_status = 'Approved'
+    ),
+    approvals AS (
+        SELECT COUNT(DISTINCT a.approval_id) AS pending_approvals
+        FROM {CATALOG_SCHEMA}.budget_approvals a
+        INNER JOIN {CATALOG_SCHEMA}.budgets b ON a.budget_id = b.budget_id
+        WHERE b.fiscal_year = {int(fiscal_year)}
+          AND a.approval_status = 'In review'
+    ),
+    alerts AS (
+        SELECT COUNT(DISTINCT x.budget_id) AS open_alerts
+        FROM {CATALOG_SCHEMA}.budget_forecasts x
+        INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
+        WHERE x.fiscal_year = {int(fiscal_year)}
+          AND y.fiscal_year = {int(fiscal_year)}
+          AND y.budget_status = 'Approved'
+          AND x.forecast_year_end > y.budget_amount
     )
     SELECT COALESCE(b.approved_budget, 0) AS approved_budget,
         COALESCE(a.actual_spend, 0) AS actual_spend,
         COALESCE(f.forecast_year_end, 0) AS forecast_year_end,
-        COALESCE(b.pending_approvals, 0) AS pending_approvals,
         COALESCE(approvals.pending_approvals, 0) AS pending_approvals,
-        (SELECT COUNT(DISTINCT x.budget_id)
-         FROM {CATALOG_SCHEMA}.budget_forecasts x
-         INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
-         WHERE x.fiscal_year = {int(fiscal_year)}
-           AND y.fiscal_year = {int(fiscal_year)}
-           AND y.budget_status = 'Approved'
-           AND x.forecast_year_end > y.budget_amount) AS open_alerts
-    FROM b CROSS JOIN a CROSS JOIN f CROSS JOIN approvals
+        COALESCE(alerts.open_alerts, 0) AS open_alerts
+    FROM b CROSS JOIN a CROSS JOIN f CROSS JOIN approvals CROSS JOIN alerts
     """
     rows = query_rows(query)
     result = rows[0] if rows else {}
