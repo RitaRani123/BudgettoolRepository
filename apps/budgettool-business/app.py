@@ -58,16 +58,26 @@ def status_badge(status):
                       "padding": "4px 8px", "fontSize": "10px", "fontWeight": "700", "whiteSpace": "nowrap"})
 
 def property_row(p):
+    # Compact, rounded action chips keep the Next Step column visually consistent.
+    action_style = {
+        "borderRadius": "8px",
+        "fontSize": "9px",
+        "padding": "3px 8px",
+        "lineHeight": "1.1",
+        "height": "26px",
+        "minHeight": "26px",
+        "whiteSpace": "nowrap",
+    }
     if p["status"] == "No budget":
-        action = dbc.Button("＋ Create budget", size="sm", outline=True, color="warning")
+        action = dbc.Button("＋ Create budget", size="sm", outline=True, color="warning", style=action_style)
     elif p["status"] == "In review":
-        action = dbc.Button("✓ Review & approve", size="sm", color="primary")
+        action = dbc.Button("✓ Review & approve", size="sm", color="primary", style=action_style)
     elif p["status"] == "Rejected":
-        action = dbc.Button("✎ Edit & resubmit", size="sm", outline=True, color="danger")
+        action = dbc.Button("✎ Edit & resubmit", size="sm", outline=True, color="danger", style=action_style)
     elif p["status"] == "Draft":
-        action = dbc.Button("↗ Continue draft", size="sm", outline=True, color="primary")
+        action = dbc.Button("↗ Continue draft", size="sm", outline=True, color="primary", style=action_style)
     else:
-        action = dbc.Button("↗ Open", size="sm", outline=True, color="secondary")
+        action = dbc.Button("↗ Open", size="sm", outline=True, color="secondary", style=action_style)
     utilization = "—" if p["utilization"] is None else html.Div([
         html.Div(style={"height": "5px", "width": "78px", "background": "#e8edf2",
                         "borderRadius": "5px", "overflow": "hidden"},
