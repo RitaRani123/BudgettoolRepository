@@ -217,7 +217,6 @@ def update_property_sort(_clicks, current_sort):
 @dash_app.callback(
     Output("property-table-wrap", "children"),
     Output("page-summary", "children"),
-    Output("filter-count", "children"),
     Output("property-pagination", "max_value"),
     Output("property-pagination", "active_page"),
     Input("property-search", "value"),
@@ -237,7 +236,7 @@ def update_property_table(search, selected_status, active_page, sort_state):
              html.Code(str(exc))],
             style={"padding": "20px", "color": "#a9322b", "background": "#fff0ef", "borderRadius": "8px"}
         )
-        return error, "Database connection error", "Data unavailable", 1, 1
+        return error, "Database connection error", 1, 1
 
     if selected_status and selected_status != "All":
         rows = [p for p in rows if p.get("status") == selected_status]
@@ -286,7 +285,7 @@ def update_property_table(search, selected_status, active_page, sort_state):
     ], style={"width": "100%", "borderCollapse": "separate", "borderSpacing": "0 3px",
               "minWidth": "1050px"}), style={"overflowX": "auto"})
     summary = f"Showing {start + 1 if rows else 0}–{min(start + page_size, len(rows))} of {len(rows)} properties"
-    return table, summary, f"{len(rows)} properties", page_count, page
+    return table, summary, page_count, page
 
 
 
