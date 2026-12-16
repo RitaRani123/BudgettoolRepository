@@ -21,8 +21,11 @@ def get_properties(fiscal_year=2026):
         GROUP BY property_id
     ),
     actual_rollup AS (
-        SELECT property_id, SUM(actual_amount) AS actual_amount
-        FROM {CATALOG_SCHEMA}.budget_actuals GROUP BY property_id
+        SELECT x.property_id, SUM(x.actual_amount) AS actual_amount
+        FROM {CATALOG_SCHEMA}.budget_actuals x
+        INNER JOIN {CATALOG_SCHEMA}.budgets b ON x.budget_id = b.budget_id
+        WHERE b.fiscal_year = {int(fiscal_year)}
+        GROUP BY x.property_id
     ),
     forecast_rollup AS (
         SELECT property_id, SUM(forecast_year_end) AS forecast_year_end
