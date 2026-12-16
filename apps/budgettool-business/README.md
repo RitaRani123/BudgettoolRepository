@@ -31,12 +31,12 @@ The selected fiscal year defaults to 2026. Set `BUDGET_FISCAL_YEAR` in the Datab
 
 Configure these environment variables in the Databricks App configuration. Store the token as a Databricks secret / secret-backed environment variable; never commit credentials to Git.
 
-- `DATABRICKS_HOST`: workspace hostname, for example `https://<workspace-host>`.
-- `DATABRICKS_HTTP_PATH`: SQL Warehouse HTTP path.
-- `DATABRICKS_TOKEN`: access token supplied securely to the app.
+- `DATABRICKS_HOST`: automatically provided by Databricks Apps.
+- `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET`: automatically provided for the app's managed service principal.
+- `DATABRICKS_HTTP_PATH`: set this to the SQL Warehouse HTTP path in the app environment configuration.
 - `BUDGET_FISCAL_YEAR`: optional fiscal year, defaults to `2026`.
 
-The identity represented by the token needs CAN USE on the SQL Warehouse and SELECT privileges on the catalog, schema and six tables. Example grants (run as an authorized catalog owner; replace the principal with your app service principal):
+The connection uses OAuth machine-to-machine authentication with the Databricks App service principal. Do not create or store a personal access token for this app. Add the SQL Warehouse to the app under Settings > Resources with **Can use** permission. The service principal needs SELECT on the six tables. Example grants (run as an authorized catalog owner; replace the principal with your app service principal):
 
 ```sql
 GRANT USE CATALOG ON CATALOG budget_catalog TO `<app-principal>`;
