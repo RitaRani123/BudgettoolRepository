@@ -24,7 +24,8 @@ from services.property_service import get_properties, get_property_kpis, STATUSE
 NAV_STYLE = {"color": "#dce8f4", "fontSize": "13px", "fontWeight": "600",
              "padding": "8px 12px", "whiteSpace": "nowrap"}
 CARD_STYLE = {"border": "1px solid #e2e8ef", "borderRadius": "12px",
-              "boxShadow": "0 2px 7px rgba(20,45,70,.05)", "height": "100%", "minHeight": "88px", "width": "100%"}
+              "boxShadow": "0 2px 7px rgba(20,45,70,.05)", "height": "112px",
+              "minHeight": "112px", "width": "100%", "boxSizing": "border-box"}
 MUTED = {"color": "#718096", "fontSize": "11px"}
 PRIMARY = "#17496b"
 
@@ -136,14 +137,16 @@ property_layout = html.Div([
         ], style={"background": "linear-gradient(105deg,#f5f9fd,#edf5f2)", "border": "1px solid #dce7ed",
                   "borderRadius": "14px", "padding": "16px 20px", "marginBottom": "12px"}),
         # Summary KPI cards
-        dbc.Row([
-            dbc.Col(html.Div(id="kpi-approved"), xs=6, md=2),
-            dbc.Col(html.Div(id="kpi-spent"), xs=6, md=2),
-            dbc.Col(html.Div(id="kpi-available"), xs=6, md=2),
-            dbc.Col(html.Div(id="kpi-forecast"), xs=6, md=2),
-            dbc.Col(html.Div(id="kpi-approvals"), xs=6, md=2),
-            dbc.Col(html.Div(id="kpi-alerts"), xs=6, md=2),
-        ], className="g-2 mb-3", align="stretch"),
+        html.Div([
+            html.Div(id="kpi-approved", style={"minWidth": "0"}),
+            html.Div(id="kpi-spent", style={"minWidth": "0"}),
+            html.Div(id="kpi-available", style={"minWidth": "0"}),
+            html.Div(id="kpi-forecast", style={"minWidth": "0"}),
+            html.Div(id="kpi-approvals", style={"minWidth": "0"}),
+            html.Div(id="kpi-alerts", style={"minWidth": "0"}),
+        ], style={"display": "grid", "gridTemplateColumns": "repeat(6, minmax(170px, 1fr))",
+                  "gap": "8px", "width": "100%", "overflowX": "auto",
+                  "paddingBottom": "4px", "marginBottom": "12px"}),
         # Properties table and controls
         html.Div([
             html.Div([html.Div("Properties", style={"fontWeight": "750", "fontSize": "13px"}),
