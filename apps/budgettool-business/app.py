@@ -233,11 +233,16 @@ def display_app_page(pathname):
     prevent_initial_call=True,
 )
 def update_property_sort(_clicks, current_sort):
-    triggered = ctx.triggered_id
-    if not isinstance(triggered, dict):
-        return current_sort or {"column": "name", "direction": "asc"}
-    column = triggered.get("column")
+    # Dynamic page rendering can register the pattern-matched header buttons
+    # with n_clicks=0. Ignore that initial registration; sort only on a real click.
     current_sort = current_sort or {"column": "name", "direction": "asc"}
+    triggered = ctx.triggered_id
+    if not isinstance(triggered, dict) or not ctx.triggered:
+        return current_sort
+    click_value = ctx.triggered[0].get("value")
+    if not isinstance(click_value, (int, float)) or click_value < 1:
+        return current_sort
+    column = triggered.get("column")
     direction = "desc" if current_sort.get("column") == column and current_sort.get("direction") == "asc" else "asc"
     return {"column": column, "direction": direction}
 
