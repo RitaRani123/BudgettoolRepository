@@ -89,8 +89,15 @@ def get_property_kpis(fiscal_year=2026):
         COALESCE(a.actual_spend, 0) AS actual_spend,
         COALESCE(f.forecast_year_end, 0) AS forecast_year_end,
         COALESCE(b.pending_approvals, 0) AS pending_approvals,
-        GREATEST(COALESCE(f.forecast_year_end, 0) - COALESCE(b.approved_budget, 0), 0) AS open_alerts
-    FROM b CROSS JOIN a CROSS JOIN f
+        COALESCE(approvals.pending_approvals, 0) AS pending_approvals,
+        (SELECT COUNT(DISTINCT x.budget_id)
+         FROM {CATALOG_SCHEMA}.budget_forecasts x
+         INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
+         WHERE x.fiscal_year = {int(fiscal_year)}
+           AND y.fiscal_year = {int(fiscal_year)}
+           AND y.budget_status = 'Approved'
+           AND x.forecast_year_end > y.budget_amount) AS open_alerts
+    FROM b CROSS JOIN a CROSS JOIN f CROSS JOIN approvals
     """
     rows = query_rows(query)
     result = rows[0] if rows else {}
