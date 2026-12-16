@@ -8,13 +8,21 @@ def get_connection():
     # Databricks Apps injects DATABRICKS_HOST, DATABRICKS_CLIENT_ID,
     # and DATABRICKS_CLIENT_SECRET for the app's service principal.
     host = os.environ.get("DATABRICKS_SERVER_HOSTNAME") or os.environ.get("DATABRICKS_HOST")
+
+    # The preferred setup binds a SQL Warehouse resource in app.yaml:
+    # DATABRICKS_WAREHOUSE_ID is populated from valueFrom: sql-warehouse.
+    # DATABRICKS_HTTP_PATH remains supported for manual/local configuration.
     http_path = os.environ.get("DATABRICKS_HTTP_PATH")
+    warehouse_id = os.environ.get("DATABRICKS_WAREHOUSE_ID")
+    if not http_path and warehouse_id:
+        http_path = f"/sql/1.0/warehouses/{warehouse_id}"
+
     if not host or not http_path:
         missing = []
         if not host:
             missing.append("DATABRICKS_HOST")
         if not http_path:
-            missing.append("DATABRICKS_HTTP_PATH")
+            missing.append("SQL Warehouse resource (DATABRICKS_WAREHOUSE_ID)")
         raise RuntimeError("Missing Databricks App configuration: " + ", ".join(missing))
 
     hostname = host.replace("https://", "").replace("http://", "").rstrip("/")
