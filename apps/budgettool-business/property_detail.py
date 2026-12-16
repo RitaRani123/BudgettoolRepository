@@ -1,6 +1,9 @@
 """Property detail page for the Budget Intelligence app."""
 import os
+import calendar
+from datetime import date, datetime
 from dash import dcc, html, get_relative_path
+import plotly.graph_objects as go
 from database.databricks_connection import query_rows
 from services.property_service import get_properties
 
@@ -61,6 +64,71 @@ def _section_table(title, rows, preferred_columns=None):
         ], style={"width": "100%", "borderCollapse": "collapse", "minWidth": "650px"}),
         style={"overflowX": "auto", "border": "1px solid #e3e9ee", "borderRadius": "8px"}),
     ], style={"marginBottom": "18px"})
+
+
+def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
+    monthly_totals = {month: 0.0 for month in range(1, 13)}
+    for row in actuals:
+        period = row.get("period_start")
+        try:
+            if isinstance(period, (date, datetime)):
+                month = period.month
+            else:
+                month = datetime.fromisoformat(str(period)[:10]).month
+            monthly_totals[month] += float(row.get("actual_amount") or 0)
+        except (TypeError, ValueError):
+            continue
+
+    months = [calendar.month_abbr[month] for month in range(1, 13)]
+    figure = go.Figure()
+    figure.add_trace(go.Bar(
+        x=months,
+        y=[monthly_totals[month] for month in range(1, 13)],
+        name="Actual expenditure",
+        marker_color="#2878a8",
+        hovertemplate="%{x}<br>Actual: $%{y:,.2f}<extra></extra>",
+    ))
+    figure.update_layout(
+        height=310,
+        margin={"l": 55, "r": 20, "t": 18, "b": 40},
+        paper_bgcolor="white",
+        plot_bgcolor="white",
+        showlegend=False,
+        yaxis={"title": "Expenditure", "tickprefix": "$", "gridcolor": "#edf1f5"},
+        xaxis={"title": "", "categoryorder": "array", "categoryarray": months},
+        font={"family": "Arial, sans-serif", "color": "#425466", "size": 11},
+        hovermode="x",
+    )
+    return html.Div([
+        html.Div([
+            html.Div([
+                html.H6("Budget vs actual by month",
+                        style={"fontSize": "14px", "fontWeight": "700", "color": PRIMARY,
+                               "margin": "0 0 4px"}),
+                html.Div("Expenditure · budget, actual and forecast",
+                         style={"fontSize": "10px", "color": "#788696"}),
+            ]),
+            html.Div([
+                html.Div([
+                    html.Div("ANNUAL APPROVED BUDGET",
+                             style={"fontSize": "8px", "fontWeight": "700", "color": "#788696"}),
+                    html.Div(_money(annual_budget),
+                             style={"fontSize": "14px", "fontWeight": "700", "color": "#18344b"}),
+                ], style={"padding": "8px 11px", "background": "#f2f6fa", "borderRadius": "7px"}),
+                html.Div([
+                    html.Div("YEAR-END FORECAST",
+                             style={"fontSize": "8px", "fontWeight": "700", "color": "#788696"}),
+                    html.Div(_money(annual_forecast),
+                             style={"fontSize": "14px", "fontWeight": "700", "color": "#18344b"}),
+                ], style={"padding": "8px 11px", "background": "#f2f6fa", "borderRadius": "7px"}),
+            ], style={"display": "flex", "gap": "8px", "flexWrap": "wrap"}),
+        ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
+                  "gap": "12px", "flexWrap": "wrap", "marginBottom": "8px"}),
+        dcc.Graph(figure=figure, config={"displayModeBar": False}, responsive=True),
+        html.Div("Monthly bars show recorded actual expenditure. Approved budget and year-end forecast are shown as annual reference totals, not distributed across months.",
+                 style={"fontSize": "9px", "color": "#788696", "marginTop": "-8px"}),
+    ], style={"background": "white", "border": "1px solid #e0e6eb",
+              "borderRadius": "10px", "padding": "16px", "marginBottom": "16px"})
 
 
 def layout(property_id):
@@ -158,6 +226,7 @@ def layout(property_id):
             metric("Year-end forecast", _money(total_forecast), "Forecast total"),
         ], style={"display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(150px, 1fr))",
                   "gap": "10px", "margin": "14px 0"}),
+        _monthly_actual_chart(actuals, approved_amount, total_forecast),
         html.Div([
             html.H6("Property information", style={"fontSize": "13px", "fontWeight": "700",
                                                    "color": PRIMARY}),
