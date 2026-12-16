@@ -24,7 +24,7 @@ from services.property_service import get_properties, get_property_kpis, STATUSE
 NAV_STYLE = {"color": "#dce8f4", "fontSize": "13px", "fontWeight": "600",
              "padding": "8px 12px", "whiteSpace": "nowrap"}
 CARD_STYLE = {"border": "1px solid #e2e8ef", "borderRadius": "12px",
-              "boxShadow": "0 2px 7px rgba(20,45,70,.05)", "height": "100%"}
+              "boxShadow": "0 2px 7px rgba(20,45,70,.05)", "height": "100%", "minHeight": "88px", "width": "100%"}
 MUTED = {"color": "#718096", "fontSize": "11px"}
 PRIMARY = "#17496b"
 
@@ -39,7 +39,7 @@ def metric_card(label, value, note, symbol, tint):
             html.Div(symbol, style={"background": tint, "color": PRIMARY, "borderRadius": "10px",
                                     "padding": "9px 11px", "fontSize": "18px"}),
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center"}),
-    ], style={"padding": "12px 14px"}), style=CARD_STYLE)
+    ], style={"padding": "12px 14px", "height": "100%", "display": "flex", "alignItems": "center"}), style={**CARD_STYLE, "height": "100%"})
 
 def status_badge(status):
     palette = {
@@ -99,6 +99,8 @@ def property_row(p):
 
 property_layout = html.Div([
     dcc.Store(id="property-sort-state", data={"column": "name", "direction": "asc"}),
+    dcc.Store(id="selected-property-status", data="All"),
+    dcc.Download(id="property-csv-download"),
     # Top application navigation
     html.Div([
         html.Div([html.Span("▣", style={"fontSize": "25px", "marginRight": "9px", "color": "#8cc5e9"}),
@@ -138,7 +140,7 @@ property_layout = html.Div([
             dbc.Col(html.Div(id="kpi-forecast"), xs=6, md=2),
             dbc.Col(html.Div(id="kpi-approvals"), xs=6, md=2),
             dbc.Col(html.Div(id="kpi-alerts"), xs=6, md=2),
-        ], className="g-2 mb-3"),
+        ], className="g-2 mb-3", align="stretch"),
         # Properties table and controls
         html.Div([
             html.Div([html.Div("Properties", style={"fontWeight": "750", "fontSize": "13px"}),
@@ -155,10 +157,12 @@ property_layout = html.Div([
                                   style={"minWidth": "210px", "fontSize": "11px",
                                          "borderColor": "#d6dfe7"}),
                     ], size="sm"), width="auto"),
-                    dbc.Col(dcc.Dropdown(id="status-filter", options=[{"label": s, "value": s} for s in STATUSES],
-                                         placeholder="All statuses", clearable=True,
-                                         style={"width": "150px", "fontSize": "11px"}), width="auto"),
-                    dbc.Col(html.Div(id="filter-count", style={"fontSize": "10px", "color": "#718096", "paddingTop": "9px"}), width=True),
+                    dbc.Col(html.Div(id="property-status-pills",
+                                     style={"display": "flex", "justifyContent": "flex-end",
+                                            "alignItems": "center", "gap": "7px", "flexWrap": "wrap"}), width=True),
+                    dbc.Col(dbc.Button("⇩ CSV", id="property-csv-button", color="light", outline=True,
+                                       size="sm", style={"fontSize": "10px", "whiteSpace": "nowrap"}),
+                            width="auto"),
                 ], className="g-2 align-items-center mb-2"),
                 html.Div(id="property-table-wrap"),
                 html.Div([
@@ -217,13 +221,13 @@ def update_property_sort(_clicks, current_sort):
     Output("property-pagination", "max_value"),
     Output("property-pagination", "active_page"),
     Input("property-search", "value"),
-    Input("status-filter", "value"),
+    Input("selected-property-status", "data"),
     Input("property-pagination", "active_page"),
     Input("property-sort-state", "data"),
 )
 def update_property_table(search, selected_status, active_page, sort_state):
     # Start from the first page whenever the user changes a filter or sort order.
-    if ctx.triggered_id in ("property-search", "status-filter", "property-sort-state"):
+    if ctx.triggered_id in ("property-search", "selected-property-status", "property-sort-state"):
         active_page = 1
     try:
         rows = get_properties(fiscal_year=int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")))
@@ -235,7 +239,7 @@ def update_property_table(search, selected_status, active_page, sort_state):
         )
         return error, "Database connection error", "Data unavailable", 1, 1
 
-    if selected_status:
+    if selected_status and selected_status != "All":
         rows = [p for p in rows if p.get("status") == selected_status]
     if search and search.strip():
         term = search.strip().casefold()
@@ -283,6 +287,82 @@ def update_property_table(search, selected_status, active_page, sort_state):
               "minWidth": "1050px"}), style={"overflowX": "auto"})
     summary = f"Showing {start + 1 if rows else 0}–{min(start + page_size, len(rows))} of {len(rows)} properties"
     return table, summary, f"{len(rows)} properties", page_count, page
+
+
+
+@dash_app.callback(
+    Output("selected-property-status", "data"),
+    Input({"type": "property-status-pill", "status": ALL}, "n_clicks"),
+    State("selected-property-status", "data"),
+    prevent_initial_call=True,
+)
+def select_property_status(_clicks, current_status):
+    triggered = ctx.triggered_id
+    if isinstance(triggered, dict):
+        return triggered.get("status", "All")
+    return current_status or "All"
+
+
+@dash_app.callback(
+    Output("property-status-pills", "children"),
+    Input("app-url", "pathname"),
+    Input("selected-property-status", "data"),
+)
+def render_property_status_pills(_pathname, selected_status):
+    try:
+        rows = get_properties(fiscal_year=int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")))
+        counts = {status: sum(1 for row in rows if row.get("status") == status) for status in STATUSES}
+        items = [("All", len(rows), "#eaf1f8", "#315b7d")]
+        items.extend([
+            ("Approved", counts["Approved"], "#e7f5ec", "#247443"),
+            ("In review", counts["In review"], "#e9f2fb", "#28628b"),
+            ("Draft", counts["Draft"], "#eef0f3", "#596575"),
+            ("Rejected", counts["Rejected"], "#fdebea", "#a9322b"),
+            ("No budget", counts["No budget"], "#fff4dc", "#946516"),
+        ])
+        return [
+            dbc.Button(
+                [html.Span(str(count), style={"background": "white", "borderRadius": "50%",
+                                               "padding": "2px 6px", "marginRight": "6px",
+                                               "fontWeight": "800"}), label],
+                id={"type": "property-status-pill", "status": label},
+                color="light", outline=(selected_status != label), size="sm",
+                style={"background": bg if selected_status == label else "white",
+                       "border": f"1px solid {fg if selected_status == label else bg}",
+                       "color": fg, "borderRadius": "18px", "fontSize": "10px",
+                       "fontWeight": "700", "padding": "4px 8px", "whiteSpace": "nowrap"},
+            ) for label, count, bg, fg in items
+        ]
+    except Exception:
+        return []
+
+
+@dash_app.callback(
+    Output("property-csv-download", "data"),
+    Input("property-csv-button", "n_clicks"),
+    State("property-search", "value"),
+    State("selected-property-status", "data"),
+    prevent_initial_call=True,
+)
+def download_property_csv(_clicks, search, selected_status):
+    import csv
+    import io
+    rows = get_properties(fiscal_year=int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")))
+    if selected_status and selected_status != "All":
+        rows = [row for row in rows if row.get("status") == selected_status]
+    if search and search.strip():
+        term = search.strip().casefold()
+        searchable_fields = ("name", "kind", "city", "status", "detail", "owner", "property_id")
+        rows = [row for row in rows if any(
+            term in str(row.get(field) or "").casefold() for field in searchable_fields
+        )]
+    output = io.StringIO()
+    fields = ["property_id", "name", "kind", "city", "status", "detail", "budgets",
+              "owner", "amount", "utilization", "forecast_year_end", "actual_amount"]
+    writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(rows)
+    return dcc.send_string(output.getvalue(), "properties.csv")
 
 
 @dash_app.callback(
