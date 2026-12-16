@@ -103,9 +103,13 @@ def property_row(p):
         html.Td(amount),
         html.Td(utilization),
         html.Td(
-            "—" if not p.get("forecast_year_end") or not p.get("amount")
-            else f'{((p["forecast_year_end"] / p["amount"]) - 1) * 100:+.1f}%',
-            style={"fontSize": "10px", "color": "#8794a2", "textAlign": "center", "verticalAlign": "middle"}
+            html.Div(
+                "—" if not p.get("forecast_year_end") or not p.get("amount")
+                else f'{((p["forecast_year_end"] / p["amount"]) - 1) * 100:+.1f}%',
+                style={"display": "block", "width": "100%", "textAlign": "center"}
+            ),
+            style={"fontSize": "10px", "color": "#8794a2", "textAlign": "center",
+                   "verticalAlign": "middle"}
         ),
         html.Td(action, style={"textAlign": "right"}),
     ]
