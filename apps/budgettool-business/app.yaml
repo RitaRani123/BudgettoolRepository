@@ -1,4 +1,9 @@
-command: [
-  "python",
-  "app.py"
-]
+command:
+  - python
+  - app.py
+
+env:
+  # The key must match the SQL Warehouse resource key configured in
+  # Databricks Apps > Settings > Resources (default: sql-warehouse).
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
