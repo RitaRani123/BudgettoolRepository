@@ -1,19 +1,49 @@
-"""Shared Databricks SQL connection."""
+"""Shared Databricks SQL connection using the app's managed service principal."""
 import os
 from databricks import sql
+from databricks.sdk.core import Config, oauth_service_principal
+
 
 def get_connection():
-    required = ("DATABRICKS_HOST", "DATABRICKS_HTTP_PATH", "DATABRICKS_TOKEN")
-    missing = [name for name in required if not os.environ.get(name)]
-    if missing:
+    # Databricks Apps injects DATABRICKS_HOST, DATABRICKS_CLIENT_ID,
+    # and DATABRICKS_CLIENT_SECRET for the app's service principal.
+    host = os.environ.get("DATABRICKS_SERVER_HOSTNAME") or os.environ.get("DATABRICKS_HOST")
+    http_path = os.environ.get("DATABRICKS_HTTP_PATH")
+    if not host or not http_path:
+        missing = []
+        if not host:
+            missing.append("DATABRICKS_HOST")
+        if not http_path:
+            missing.append("DATABRICKS_HTTP_PATH")
         raise RuntimeError("Missing Databricks App configuration: " + ", ".join(missing))
+
+    hostname = host.replace("https://", "").replace("http://", "").rstrip("/")
+    client_id = os.environ.get("DATABRICKS_CLIENT_ID")
+    client_secret = os.environ.get("DATABRICKS_CLIENT_SECRET")
+
+    if not client_id or not client_secret:
+        raise RuntimeError(
+            "Databricks App service-principal OAuth credentials are unavailable. "
+            "Run this app in Databricks Apps and verify its app identity configuration."
+        )
+
+    def credential_provider():
+        config = Config(
+            host=f"https://{hostname}",
+            client_id=client_id,
+            client_secret=client_secret,
+        )
+        return oauth_service_principal(config)
+
     return sql.connect(
-        server_hostname=os.environ["DATABRICKS_HOST"].replace("https://", "").rstrip("/"),
-        http_path=os.environ["DATABRICKS_HTTP_PATH"],
-        access_token=os.environ["DATABRICKS_TOKEN"],
+        server_hostname=hostname,
+        http_path=http_path,
+        credentials_provider=credential_provider,
     )
 
+
 def query_rows(query, parameters=None):
+    """Execute a read-only query and return rows as dictionaries."""
     with get_connection() as connection:
         with connection.cursor() as cursor:
             cursor.execute(query, parameters or [])
