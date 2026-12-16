@@ -105,7 +105,7 @@ def property_row(p):
         html.Td(
             "—" if not p.get("forecast_year_end") or not p.get("amount")
             else f'{((p["forecast_year_end"] / p["amount"]) - 1) * 100:+.1f}%',
-            style={"fontSize": "10px", "color": "#8794a2"}
+            style={"fontSize": "10px", "color": "#8794a2", "textAlign": "center", "verticalAlign": "middle"}
         ),
         html.Td(action, style={"textAlign": "right"}),
     ]
@@ -291,7 +291,7 @@ def update_property_table(search, selected_status, active_page, sort_state):
                            "whiteSpace": "nowrap", "cursor": "pointer"},
                 ) if key else label,
                 style={"background": "#17496b", "color": "white", "fontSize": "9px",
-                       "padding": "11px 9px", "whiteSpace": "nowrap", "textAlign": "left"}
+                       "padding": "11px 9px", "whiteSpace": "nowrap", "textAlign": "center" if key == "forecast" else "left", "verticalAlign": "middle"}
             ) for label, key in headers
         ])),
         html.Tbody([property_row(p) for p in visible] if visible else [
