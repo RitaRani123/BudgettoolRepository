@@ -11,7 +11,7 @@ import app_diagnostics  # noqa: E402
 app_diagnostics.install_diagnostics()
 
 import os
-from dash import Dash, Input, Output, dcc, html, get_relative_path, strip_relative_path
+from dash import Dash, Input, Output, dcc, html, ctx, get_relative_path, strip_relative_path
 import dash_bootstrap_components as dbc
 
 import security
@@ -140,15 +140,20 @@ property_layout = html.Div([
         ], className="g-2 mb-3"),
         # Properties table and controls
         html.Div([
-            html.Div([html.Div("prop", style={"fontWeight": "750", "fontSize": "13px"}),
+            html.Div([html.Div("Properties", style={"fontWeight": "750", "fontSize": "13px"}),
                       html.Div("One row per property, showing its most advanced budget · FY2026 · Budget Planning lists every budget, so its counts can be higher",
                                style={"fontSize": "10px", "color": "#778493"})],
                      style={"padding": "13px 16px", "borderBottom": "1px solid #e3e9ee"}),
             html.Div([
                 dbc.Row([
-                    dbc.Col(dcc.Input(id="property-search", type="search", placeholder="⌕  Search…",
-                                      debounce=True, style={"width": "100%", "maxWidth": "220px", "fontSize": "11px",
-                                                            "border": "1px solid #d6dfe7", "borderRadius": "7px", "padding": "7px 9px"}), width="auto"),
+                    dbc.Col(dbc.InputGroup([
+                        dbc.InputGroupText("⌕", style={"background": "white", "borderColor": "#d6dfe7",
+                                                       "color": "#718096", "fontSize": "15px"}),
+                        dbc.Input(id="property-search", type="search",
+                                  placeholder="Search properties…", debounce=False,
+                                  style={"minWidth": "210px", "fontSize": "11px",
+                                         "borderColor": "#d6dfe7"}),
+                    ], size="sm"), width="auto"),
                     dbc.Col(dcc.Dropdown(id="status-filter", options=[{"label": s, "value": s} for s in STATUSES],
                                          placeholder="All statuses", clearable=True,
                                          style={"width": "150px", "fontSize": "11px"}), width="auto"),
@@ -199,6 +204,9 @@ def display_app_page(pathname):
     Input("property-pagination", "active_page"),
 )
 def update_property_table(search, selected_status, active_page):
+    # Start from the first page whenever the user changes either filter.
+    if ctx.triggered_id in ("property-search", "status-filter"):
+        active_page = 1
     try:
         rows = get_properties(fiscal_year=int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")))
     except Exception as exc:
@@ -211,9 +219,13 @@ def update_property_table(search, selected_status, active_page):
 
     if selected_status:
         rows = [p for p in rows if p.get("status") == selected_status]
-    if search:
-        term = search.strip().lower()
-        rows = [p for p in rows if term in " ".join(str(v) for v in p.values()).lower()]
+    if search and search.strip():
+        term = search.strip().casefold()
+        searchable_fields = ("name", "kind", "city", "status", "detail", "owner", "property_id")
+        rows = [
+            p for p in rows
+            if any(term in str(p.get(field) or "").casefold() for field in searchable_fields)
+        ]
 
     page_size = 10
     page_count = max(1, (len(rows) + page_size - 1) // page_size)
