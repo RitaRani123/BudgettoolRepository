@@ -263,42 +263,34 @@ def layout():
                           "padding": "10px 12px", "gap": "8px", "flexWrap": "wrap"}),
                 html.Div([
                     html.Table([
-                        html.Thead(html.Tr([html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap"}) for x in
-                            ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", ""]]),
-                            ),
+                        html.Thead(html.Tr([
+                            html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap"})
+                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", ""]
+                        ])),
+                        html.Tbody([html.Tr([html.Td([
+                            html.B("☑  EXPENSES", style={"fontSize": "9px"}),
+                            dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
+                                       style={"fontSize": "8px", "marginLeft": "8px"}),
+                        ], colSpan=10, style={"background": "#eaf1f8", "padding": "7px"})])]),
+                        html.Tbody(id="expense-lines-container", children=[line_row("expense", 0)]),
+                        html.Tbody([html.Tr([html.Td([html.B("Total expenses", style={"fontSize": "9px"}),
+                            html.Strong("$0.00", id="total-expenses-value", style={"float": "right"})],
+                            colSpan=10, style={"background": "#f3f6f9", "padding": "9px 10px"})])]),
+                        html.Tbody([html.Tr([html.Td([
+                            html.B("☑  REVENUE", style={"fontSize": "9px"}),
+                            dbc.Button("+ Add revenue line", id="add-revenue-line", color="light", outline=True, size="sm",
+                                       style={"fontSize": "8px", "marginLeft": "8px"}),
+                        ], colSpan=10, style={"background": "#f8fafb", "padding": "7px"})])]),
+                        html.Tbody(id="revenue-lines-container", children=[]),
                         html.Tbody([
-                            html.Tr([html.Td([html.B("☑  EXPENSES", style={"fontSize": "9px"}),
-                                dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
-                                           style={"fontSize": "8px", "marginLeft": "8px"})],
-                                colSpan=10, style={"background": "#eaf1f8", "padding": "7px"})),
+                            html.Tr([html.Td([html.B("Total revenue", style={"fontSize": "9px"}),
+                                html.Strong("$0.00", id="total-revenue-value", style={"float": "right"})],
+                                colSpan=10, style={"background": "#f3f6f9", "padding": "9px 10px"})]),
+                            html.Tr([html.Td([html.B("Net (revenue − expenses)", style={"fontSize": "9px"}),
+                                html.Strong("$0.00", id="net-budget-value", style={"float": "right", "color": "#247443"})],
+                                colSpan=10, style={"background": "white", "padding": "9px 10px"})]),
                         ]),
                     ], style={"width": "100%", "borderCollapse": "collapse", "fontSize": "9px", "minWidth": "1000px"}),
-                    html.Div(html.Table([
-                        html.Tbody([
-                            html.Tr([html.Td("Expense lines", colSpan=10, style={"background": "#eaf1f8", "padding": "0", "border": "0"})]),
-                        ]),
-                    ]), style={"display": "none"}),
-                    html.Div(id="expense-lines-container", children=[line_row("expense", 0)]),
-                    html.Div([
-                        html.Div([html.B("Total expenses", style={"fontSize": "9px"}),
-                                  html.Strong("$0.00", id="total-expenses-value", style={"float": "right"})],
-                                 style={"background": "#f3f6f9", "padding": "9px 10px", "borderTop": f"1px solid {BORDER}"}),
-                    ]),
-                    html.Div([
-                        html.Div([html.B("☑  REVENUE", style={"fontSize": "9px"}),
-                                  dbc.Button("+ Add revenue line", id="add-revenue-line", color="light", outline=True, size="sm",
-                                             style={"fontSize": "8px", "marginLeft": "8px"})],
-                                 style={"background": "#f8fafb", "padding": "7px"}),
-                    ]),
-                    html.Div(id="revenue-lines-container", children=[]),
-                    html.Div([
-                        html.Div([html.B("Total revenue", style={"fontSize": "9px"}),
-                                  html.Strong("$0.00", id="total-revenue-value", style={"float": "right"})],
-                                 style={"background": "#f3f6f9", "padding": "9px 10px", "borderTop": f"1px solid {BORDER}"}),
-                        html.Div([html.B("Net (revenue − expenses)", style={"fontSize": "9px"}),
-                                  html.Strong("$0.00", id="net-budget-value", style={"float": "right", "color": "#247443"})],
-                                 style={"background": "white", "padding": "9px 10px", "borderTop": f"1px solid {BORDER}"}),
-                    ]),
                 ], style={"padding": "0 10px 10px", "overflowX": "auto"}),
             ], style={**card_style, "padding": "0", "marginBottom": "12px"}),
             html.Div([
