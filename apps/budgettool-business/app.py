@@ -1036,7 +1036,7 @@ def update_property_kpis(_pathname):
         return (
             metric_card("Approved budget", f"${approved / 1_000_000:,.1f}M", "Approved FY budget", "bi bi-wallet2", "#eaf2fb", "#456d91"),
             metric_card("Spent to date", f"${spent / 1_000_000:,.1f}M", f"{utilization:.1f}% of approved budget", "bi bi-calculator", "#e8f5f0", "#398b7e"),
-            metric_card("Available", f"${max(approved-spent, 0) / 1_000_000:,.1f}M", "Approved budget less actuals", "bi bi-piggy-bank", "#eaf5ed", "#63976a"),
+            metric_card("Available", f"${max(approved-spent, 0) / 1_000_000:,.1f}M", "After actuals; commitments not included in current data", "bi bi-piggy-bank", "#eaf5ed", "#63976a"),
             metric_card("Forecast year-end", f"${forecast / 1_000_000:,.1f}M", f"{((forecast/approved-1)*100):+.1f}% vs approved" if approved else "No approved budget", "bi bi-graph-up-arrow", "#fff3df", "#b58b22"),
             metric_card("Awaiting approval", f"{k['pending_approvals']:,}", "Pending approval records", "bi bi-send", "#f1edfb", "#7055b7"),
             metric_card("Open alerts", f"{k['open_alerts']:,}", "Forecast above approved budget", "bi bi-bell-fill", "#fcebea", "#c44c43"),
