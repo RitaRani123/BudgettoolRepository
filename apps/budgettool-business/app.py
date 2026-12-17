@@ -520,7 +520,7 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
     ], style={"width": "100%", "fontSize": "8px", "borderCollapse": "collapse"})
     category_style = {"display": "block"} if (expenses or revenues) else {"display": "none"}
     monthly_style = {"display": "block"} if expenses else {"display": "none"}
-    return (money(expense_total), money(revenue_total), net_total and money(net_total) or money(0),
+    return (money(expense_total), money(revenue_total), money(net_total),
             category_table, monthly_table, category_style, monthly_style)
 
 
