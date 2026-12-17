@@ -69,7 +69,18 @@ def line_row(kind, index):
         ], "Even")),
         html.Td("—", style={"textAlign": "right", "color": MUTED}),
         html.Td("New", style={"textAlign": "right", "color": MUTED}),
-        html.Td(""),
+        html.Td([
+            dbc.Button("≡", id={"type": "budget-line-menu", "kind": kind, "index": index},
+                       color="light", outline=True, size="sm", title="Line options",
+                       style={"fontSize": "9px", "padding": "2px 6px", "minWidth": "24px"}),
+            dbc.Button("⧉", id={"type": "budget-line-duplicate", "kind": kind, "index": index},
+                       color="light", outline=True, size="sm", title="Duplicate line",
+                       style={"fontSize": "9px", "padding": "2px 6px", "minWidth": "24px", "marginLeft": "3px"}),
+            dbc.Button("×", id={"type": "budget-line-delete", "kind": kind, "index": index},
+                       color="light", outline=True, size="sm", title="Delete line",
+                       style={"fontSize": "11px", "fontWeight": "700", "padding": "1px 6px", "minWidth": "24px",
+                              "marginLeft": "3px", "color": "#b42318", "borderColor": "#d92d20"}),
+        ], style={"whiteSpace": "nowrap"}),
     ], style={"background": "white", "verticalAlign": "middle"})
 
 
@@ -302,7 +313,7 @@ def layout():
                         html.Tbody([html.Tr([html.Td([
                             html.B("☑  EXPENSES", style={"fontSize": "9px"}),
                             dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
-                                       style={"fontSize": "8px", "marginLeft": "8px"}),
+                                       style={"fontSize": "8px", "marginLeft": "8px", "backgroundColor": "white", "color": PRIMARY, "border": f"1px solid {PRIMARY}", "fontWeight": "600", "opacity": "1"}),
                         ], colSpan=10, style={"background": "#eaf1f8", "padding": "7px"})])]),
                         html.Tbody(id="expense-lines-container", children=[
                             html.Tr(html.Td("No expense lines yet.", colSpan=10,
