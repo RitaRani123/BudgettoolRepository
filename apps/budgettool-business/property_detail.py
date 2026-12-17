@@ -88,21 +88,38 @@ def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
     months = [calendar.month_abbr[month] for month in range(1, 13)]
     monthly_budget = float(annual_budget or 0) / 12
     monthly_forecast = float(annual_forecast or 0) / 12
+    monthly_actual_values = [monthly_actuals[month] for month in range(1, 13)]
+    monthly_budget_values = [monthly_budget] * 12
+    monthly_forecast_values = [monthly_forecast] * 12
+    # Repeat the full month's breakdown on every bar so hovering any series
+    # reveals Budget, Actual and Forecast together in one table-like tooltip.
+    hover_rows = [
+        [monthly_budget_values[index], monthly_actual_values[index], monthly_forecast_values[index]]
+        for index in range(12)
+    ]
+    monthly_hover = (
+        "<b>%{x} · Monthly values</b><br>"
+        "────────────────────<br>"
+        "Budget&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; $%{customdata[0]:,.2f}<br>"
+        "Actual&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; $%{customdata[1]:,.2f}<br>"
+        "Forecast&nbsp;&nbsp;&nbsp; $%{customdata[2]:,.2f}"
+        "<extra></extra>"
+    )
     figure = go.Figure()
     figure.add_trace(go.Bar(
-        x=months, y=[monthly_budget] * 12, name="Budget",
-        marker_color="#8aa6bd",
-        hovertemplate="%{x}<br>Monthly budget reference: $%{y:,.2f}<extra></extra>",
+        x=months, y=monthly_budget_values, name="Budget",
+        marker_color="#8aa6bd", customdata=hover_rows,
+        hovertemplate=monthly_hover,
     ))
     figure.add_trace(go.Bar(
-        x=months, y=[monthly_actuals[month] for month in range(1, 13)],
-        name="Actual", marker_color="#2878a8",
-        hovertemplate="%{x}<br>Actual: $%{y:,.2f}<extra></extra>",
+        x=months, y=monthly_actual_values, name="Actual",
+        marker_color="#2878a8", customdata=hover_rows,
+        hovertemplate=monthly_hover,
     ))
     figure.add_trace(go.Bar(
-        x=months, y=[monthly_forecast] * 12, name="Forecast",
-        marker_color="#e0a64b",
-        hovertemplate="%{x}<br>Monthly forecast reference: $%{y:,.2f}<extra></extra>",
+        x=months, y=monthly_forecast_values, name="Forecast",
+        marker_color="#e0a64b", customdata=hover_rows,
+        hovertemplate=monthly_hover,
     ))
     figure.update_layout(
         barmode="group",
@@ -115,7 +132,7 @@ def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
         yaxis={"title": "Expenditure", "tickprefix": "$", "gridcolor": "#edf1f5"},
         xaxis={"title": "", "categoryorder": "array", "categoryarray": months},
         font={"family": "Arial, sans-serif", "color": "#425466", "size": 11},
-        hovermode="x",
+        hovermode="closest",
     )
     return html.Div([
         html.Div([
