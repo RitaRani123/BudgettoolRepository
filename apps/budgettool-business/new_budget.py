@@ -69,9 +69,7 @@ def line_row(kind, index):
         ], "Even")),
         html.Td("—", style={"textAlign": "right", "color": MUTED}),
         html.Td("New", style={"textAlign": "right", "color": MUTED}),
-        html.Td(dbc.Button("×", id={"type": "budget-line-remove", "kind": kind, "index": index},
-                           color="light", outline=True, size="sm",
-                           style={"fontSize": "10px", "color": "#b42318", "padding": "1px 7px"})),
+        html.Td(""),
     ], style={"background": "white", "verticalAlign": "middle"})
 
 
