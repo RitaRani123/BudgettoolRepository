@@ -118,3 +118,40 @@ def get_property_kpis(fiscal_year=2026):
         else int(result.get(key) or 0)
         for key in ("approved_budget", "actual_spend", "forecast_year_end", "pending_approvals", "open_alerts")
     }
+
+
+
+def get_property_budget_context(property_id, fiscal_year=2026):
+    """Return the selected property's profile and recent budget history."""
+    from database.databricks_connection import query_rows
+
+    try:
+        property_key = int(property_id)
+    except (TypeError, ValueError):
+        return None
+    property_rows = query_rows(
+        f"SELECT * FROM {CATALOG_SCHEMA}.properties "
+        f"WHERE property_id = {property_key} AND fiscal_year = {int(fiscal_year)} LIMIT 1"
+    )
+    if not property_rows:
+        return None
+    profile = property_rows[0]
+    budgets = query_rows(
+        f"SELECT * FROM {CATALOG_SCHEMA}.budgets "
+        f"WHERE property_id = {property_key} AND fiscal_year IN ({int(fiscal_year)-1}, {int(fiscal_year)}) "
+        "ORDER BY fiscal_year DESC, budget_id DESC"
+    )
+    approved_previous = sum(
+        float(row.get("budget_amount") or 0) for row in budgets
+        if int(row.get("fiscal_year") or 0) == int(fiscal_year)-1
+        and str(row.get("budget_status") or "").casefold() == "approved"
+    )
+    current_budgets = [
+        row for row in budgets if int(row.get("fiscal_year") or 0) == int(fiscal_year)
+    ]
+    return {
+        "profile": profile,
+        "approved_previous": approved_previous,
+        "current_budgets": current_budgets,
+        "budgets": budgets,
+    }
