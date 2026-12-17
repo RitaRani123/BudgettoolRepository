@@ -114,30 +114,41 @@ def layout():
     risk_budget = sum(float(prop.get("amount") or 0) for prop in risk_properties)
     segment_names = sorted(segments)
     chart = go.Figure()
+    # Carry all three measures on every bar so a single hover shows one
+    # consolidated product tooltip without Plotly's vertical unified-hover guide.
+    chart_hover_data = [
+        [segments[x]["budget"], segments[x]["actual"], segments[x]["forecast"]]
+        for x in segment_names
+    ]
+    consolidated_hover = (
+        "<b>%{x}</b><br>"
+        "<span style='color:#a9c4dc'>■</span> Approved budget: $%{customdata[0]:,.0f}<br>"
+        "<span style='color:#285d83'>■</span> Spent to date: $%{customdata[1]:,.0f}<br>"
+        "<span style='color:#e8a23b'>■</span> Forecast year-end: $%{customdata[2]:,.0f}"
+        "<extra></extra>"
+    )
     chart.add_bar(name="Approved budget", x=segment_names,
                   y=[segments[x]["budget"] / 1_000_000 for x in segment_names],
-                  customdata=[[segments[x]["budget"]] for x in segment_names],
-                  hovertemplate="<b>Approved budget:</b> $%{customdata[0]:,.0f}<extra></extra>",
+                  customdata=chart_hover_data, hovertemplate=consolidated_hover,
                   marker_color="#a9c4dc")
     chart.add_bar(name="Spent to date", x=segment_names,
                   y=[segments[x]["actual"] / 1_000_000 for x in segment_names],
-                  customdata=[[segments[x]["actual"]] for x in segment_names],
-                  hovertemplate="<b>Spent to date:</b> $%{customdata[0]:,.0f}<extra></extra>",
+                  customdata=chart_hover_data, hovertemplate=consolidated_hover,
                   marker_color="#285d83")
     chart.add_bar(name="Forecast year-end", x=segment_names,
                   y=[segments[x]["forecast"] / 1_000_000 for x in segment_names],
-                  customdata=[[segments[x]["forecast"]] for x in segment_names],
-                  hovertemplate="<b>Forecast year-end:</b> $%{customdata[0]:,.0f}<extra></extra>",
+                  customdata=chart_hover_data, hovertemplate=consolidated_hover,
                   marker_color="#e8a23b")
     chart.update_layout(
-        barmode="group", hovermode="x unified", height=230,
+        barmode="group", hovermode="closest", height=260,
         hoverlabel={"bgcolor": "#17212b", "font": {"color": "white", "size": 10}},
         margin={"l": 28, "r": 8, "t": 8, "b": 35},
         paper_bgcolor="white", plot_bgcolor="white",
         font={"family": "Arial, sans-serif", "size": 8, "color": "#617386"},
         yaxis={"title": None, "gridcolor": "#edf1f4", "tickfont": {"size": 7},
                "tickprefix": "$", "ticksuffix": "M", "dtick": 5, "rangemode": "tozero"},
-        xaxis={"tickfont": {"size": 8}, "showgrid": False},
+        xaxis={"tickfont": {"size": 8}, "showgrid": False, "showspikes": False},
+        yaxis_showspikes=False,
         legend={"orientation": "h", "y": 1.12, "x": 0, "font": {"size": 7}},
         bargap=.28, bargroupgap=.08,
     )
@@ -299,7 +310,7 @@ def layout():
             dbc.Row([
                 dbc.Col(_panel("Budget, actual and forecast by product",
                                dcc.Graph(figure=chart, config={"displayModeBar": False},
-                                         style={"height": "230px"}),
+                                         style={"height": "260px"}),
                                "Approved/planned budget compared with actual and year-end forecast"), xs=12, lg=7),
                 dbc.Col(_panel("Needs attention across portfolio",
                                attention_rows or [html.Div("No properties currently require attention.",
