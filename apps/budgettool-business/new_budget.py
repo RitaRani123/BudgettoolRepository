@@ -195,16 +195,23 @@ def layout():
                     ], style={"minWidth": "0"}),
                 ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px"}),
             ], style={**card_style, "marginBottom": "12px"}),
-            # Summary strip
+            # Summary strip — each KPI is a distinct cell, matching the supplied reference.
             html.Div([
-                ("PROPOSED EXPENDITURE", "$0", "0 expense lines"),
-                ("VS PREVIOUS APPROVED", "—", "No matching prior-year lines"),
-                ("REVENUE PLANNED", "$0", "0 revenue lines"),
-                ("STAFFING COST", "$0", "0% of expenditure"),
-                ("FIXED COST", "$0", "Variable $0 · one-time $0"),
+                html.Div([
+                    html.Div(label, style={"fontSize": "8px", "fontWeight": "800", "color": MUTED, "letterSpacing": ".25px"}),
+                    html.Div(value, style={"fontSize": "15px", "fontWeight": "800", "color": INK, "marginTop": "3px"}),
+                    html.Div(note, style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+                ], style={"background": "white", "padding": "9px 11px", "minWidth": "0"})
+                for label, value, note in [
+                    ("PROPOSED EXPENDITURE", "$0", "0 expense lines"),
+                    ("VS PREVIOUS APPROVED", "—", "No matching prior-year lines"),
+                    ("REVENUE PLANNED", "$0", "No revenue lines"),
+                    ("STAFFING COST", "$0", "0% of expenditure"),
+                    ("FIXED COST", "$0", "Variable $0 · one-time $0"),
+                ]
             ], style={"display": "grid", "gridTemplateColumns": "repeat(5, minmax(130px, 1fr))",
                       "gap": "1px", "background": BORDER, "border": f"1px solid {BORDER}",
-                      "borderRadius": "8px", "overflow": "hidden", "marginBottom": "12px"}),
+                      "borderRadius": "8px", "overflowX": "auto", "marginBottom": "12px"}),
             # Line items
             html.Div([
                 html.Div([
