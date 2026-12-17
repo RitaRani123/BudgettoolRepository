@@ -1,93 +1,262 @@
-"""Data-driven executive summary for the property budget portfolio."""
+"""Executive dashboard for the property budget portfolio.
+
+All financial values are derived from the existing Unity Catalog budget tables.
+The dashboard groups records by property_type because that is the available
+business dimension in the current application schema.
+"""
+import os
 import plotly.graph_objects as go
 from dash import dcc, html, get_relative_path
 import dash_bootstrap_components as dbc
 from services.property_service import get_properties, get_property_kpis
 
-PANEL = {"background": "white", "border": "1px solid #e1e7ed",
-         "borderRadius": "11px", "boxShadow": "0 2px 7px rgba(20,45,70,.04)"}
+NAVY = "#173f5f"
+BLUE = "#2f668b"
+PALE = "#eaf1f7"
+BORDER = "#dfe6ec"
+MUTED = "#718096"
+PANEL = {"background": "white", "border": f"1px solid {BORDER}",
+         "borderRadius": "9px", "boxShadow": "0 1px 4px rgba(20,45,70,.04)"}
 
 
-def _metric(label, value, note):
+def _money(value, compact=False):
+    value = float(value or 0)
+    if compact and abs(value) >= 1_000_000:
+        return f"${value / 1_000_000:.1f}M"
+    if compact and abs(value) >= 1_000:
+        return f"${value / 1_000:.0f}K"
+    return f"${value:,.0f}"
+
+
+def _metric(label, value, note, accent=BLUE):
     return dbc.Card(dbc.CardBody([
-        html.Div(label.upper(), style={"fontSize": "9px", "fontWeight": "700", "color": "#718096"}),
-        html.Div(value, style={"fontSize": "21px", "fontWeight": "800", "color": "#18364f"}),
-        html.Div(note, style={"fontSize": "9px", "color": "#83909d"}),
-    ], style={"padding": "12px"}), style={**PANEL, "height": "100%"})
+        html.Div(label.upper(), style={"fontSize": "8px", "fontWeight": "800",
+                 "letterSpacing": ".35px", "color": MUTED}),
+        html.Div(value, style={"fontSize": "19px", "fontWeight": "800",
+                 "color": NAVY, "marginTop": "4px"}),
+        html.Div(note, style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+    ], style={"padding": "10px 12px"}),
+        style={**PANEL, "height": "100%", "borderTop": f"3px solid {accent}"})
+
+
+def _panel(title, body, subtitle=None):
+    heading = [html.Div(title, style={"fontSize": "10px", "fontWeight": "800", "color": NAVY})]
+    if subtitle:
+        heading.append(html.Div(subtitle, style={"fontSize": "8px", "color": MUTED}))
+    return dbc.Card([
+        dbc.CardHeader(heading, style={"background": "white", "borderBottom": f"1px solid {BORDER}",
+                                      "padding": "9px 12px"}),
+        dbc.CardBody(body, style={"padding": "9px 12px"}),
+    ], style={**PANEL, "height": "100%"})
+
+
+def _table_cell(value, bold=False, color=None, align=None):
+    return html.Td(value, style={"fontSize": "8px", "padding": "7px 8px",
+        "whiteSpace": "nowrap", "fontWeight": "700" if bold else "500",
+        "color": color or "#34495e", "textAlign": align or "left",
+        "borderBottom": f"1px solid #edf1f4"})
+
+
+def _header_cell(value):
+    return html.Th(value, style={"fontSize": "7px", "fontWeight": "800",
+        "letterSpacing": ".25px", "color": "white", "background": NAVY,
+        "padding": "8px 7px", "whiteSpace": "nowrap"})
 
 
 def layout():
-    """Build the executive page from live Unity Catalog records."""
-    fiscal_year = int(__import__("os").environ.get("BUDGET_FISCAL_YEAR", "2026"))
-    k = get_property_kpis(fiscal_year)
+    fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+    kpis = get_property_kpis(fiscal_year)
     properties = get_properties(fiscal_year)
-    approved = k["approved_budget"]
-    actual = k["actual_spend"]
-    forecast = k["forecast_year_end"]
-    pct = actual / approved * 100 if approved else 0
 
-    type_totals = {}
-    for p in properties:
-        key = p.get("kind") or "Unclassified"
-        item = type_totals.setdefault(key, {"budget": 0.0, "actual": 0.0, "forecast": 0.0})
-        item["budget"] += float(p.get("amount") or 0)
-        item["actual"] += float(p.get("actual_amount") or 0)
-        item["forecast"] += float(p.get("forecast_year_end") or 0)
+    approved = float(kpis.get("approved_budget") or 0)
+    actual = float(kpis.get("actual_spend") or 0)
+    forecast = float(kpis.get("forecast_year_end") or 0)
+    variance = forecast - approved
+    utilization = (actual / approved * 100) if approved else 0
+    pending = int(kpis.get("pending_approvals") or 0)
+    open_alerts = int(kpis.get("open_alerts") or 0)
 
-    categories = sorted(type_totals)
-    fig = go.Figure()
-    fig.add_bar(name="Budget", x=categories, y=[type_totals[x]["budget"] / 1_000_000 for x in categories])
-    fig.add_bar(name="Actual", x=categories, y=[type_totals[x]["actual"] / 1_000_000 for x in categories])
-    fig.add_bar(name="Forecast", x=categories, y=[type_totals[x]["forecast"] / 1_000_000 for x in categories])
-    fig.update_layout(barmode="group", height=300, margin={"l": 35, "r": 12, "t": 10, "b": 45},
-                      paper_bgcolor="white", plot_bgcolor="white",
-                      font={"family": "Arial, sans-serif", "size": 9, "color": "#647486"},
-                      yaxis={"title": "USD millions", "gridcolor": "#edf1f4"},
-                      legend={"orientation": "h", "y": 1.12, "x": 0})
+    segments = {}
+    attention_properties = []
+    for prop in properties:
+        segment = prop.get("kind") or "Unclassified"
+        row = segments.setdefault(segment, {
+            "count": 0, "budget": 0.0, "actual": 0.0, "forecast": 0.0,
+            "pending": 0, "alerts": 0,
+        })
+        budget_value = float(prop.get("amount") or 0)
+        actual_value = float(prop.get("actual_amount") or 0)
+        forecast_value = float(prop.get("forecast_year_end") or 0)
+        row["count"] += 1
+        row["budget"] += budget_value
+        row["actual"] += actual_value
+        row["forecast"] += forecast_value
+        if str(prop.get("status") or "").casefold() == "in review":
+            row["pending"] += 1
+        if forecast_value > budget_value and budget_value > 0:
+            row["alerts"] += 1
+        if str(prop.get("status") or "").casefold() in ("in review", "rejected", "no budget") or (
+            forecast_value > budget_value and budget_value > 0
+        ):
+            attention_properties.append(prop)
 
-    attention = [
-        html.Div([
-            html.Span(f"{p['name']} · {p['status']}", style={"fontSize": "10px", "color": "#49596a"}),
-            html.Span(p.get("detail") or "", style={"fontSize": "9px", "color": "#83909d"}),
-        ], style={"display": "flex", "flexDirection": "column", "gap": "2px",
-                  "background": "#f7f9fb", "borderRadius": "7px", "padding": "8px", "marginBottom": "6px"})
-        for p in properties if p.get("status") in ("In review", "Rejected", "No budget")
-    ][:10]
+    segment_names = sorted(segments)
+    chart = go.Figure()
+    chart.add_bar(name="Approved / planned", x=segment_names,
+                  y=[segments[x]["budget"] / 1_000_000 for x in segment_names],
+                  marker_color="#c8d7e4")
+    chart.add_bar(name="Actual spend", x=segment_names,
+                  y=[segments[x]["actual"] / 1_000_000 for x in segment_names],
+                  marker_color="#285d83")
+    chart.add_bar(name="Forecast", x=segment_names,
+                  y=[segments[x]["forecast"] / 1_000_000 for x in segment_names],
+                  marker_color="#e8a23b")
+    chart.update_layout(
+        barmode="group", height=230,
+        margin={"l": 28, "r": 8, "t": 8, "b": 35},
+        paper_bgcolor="white", plot_bgcolor="white",
+        font={"family": "Arial, sans-serif", "size": 8, "color": "#617386"},
+        yaxis={"title": "USD millions", "gridcolor": "#edf1f4", "tickfont": {"size": 7}},
+        xaxis={"tickfont": {"size": 8}, "showgrid": False},
+        legend={"orientation": "h", "y": 1.12, "x": 0, "font": {"size": 7}},
+        bargap=.28, bargroupgap=.08,
+    )
+
+    attention_rows = []
+    for prop in attention_properties[:8]:
+        status = str(prop.get("status") or "Review")
+        status_color = "#b42318" if status in ("Rejected", "No budget") else "#9a6700"
+        attention_rows.append(html.Div([
+            html.Div([
+                html.Div(str(prop.get("name") or "Property"),
+                         style={"fontSize": "8px", "fontWeight": "700", "color": "#34495e"}),
+                html.Div(f"{status} · {prop.get('detail') or 'Review budget status'}",
+                         style={"fontSize": "7px", "color": MUTED}),
+            ], style={"minWidth": "0", "display": "flex", "flexDirection": "column", "gap": "2px"}),
+            dcc.Link("View", href=get_relative_path(f"/property/{prop.get('property_id')}"),
+                     style={"fontSize": "7px", "fontWeight": "700", "color": BLUE,
+                            "border": f"1px solid {BORDER}", "borderRadius": "5px",
+                            "padding": "3px 8px", "textDecoration": "none"}),
+        ], style={"display": "flex", "alignItems": "center", "justifyContent": "space-between",
+                  "gap": "8px", "padding": "6px 7px", "marginBottom": "5px",
+                  "borderLeft": f"3px solid {status_color}", "background": "#f7f9fb",
+                  "borderRadius": "5px"}))
+
+    segment_cards = []
+    for name in segment_names:
+        item = segments[name]
+        variance_pct = ((item["forecast"] / item["budget"] - 1) * 100) if item["budget"] else 0
+        variance_color = "#16804a" if variance_pct <= 0 else "#b54708"
+        segment_cards.append(dbc.Col(dbc.Card([
+            dbc.CardBody([
+                html.Div(name, style={"fontSize": "9px", "fontWeight": "800", "color": NAVY}),
+                html.Div(f"{item['count']} properties", style={"fontSize": "7px", "color": MUTED}),
+                html.Div([
+                    html.Div([html.Span("Budget", style={"color": MUTED}),
+                              html.Strong(_money(item["budget"], True), style={"float": "right"})],
+                             style={"fontSize": "8px", "marginTop": "8px"}),
+                    html.Div([html.Span("Actual", style={"color": MUTED}),
+                              html.Strong(_money(item["actual"], True), style={"float": "right"})],
+                             style={"fontSize": "8px", "marginTop": "4px"}),
+                    html.Div([html.Span("Forecast", style={"color": MUTED}),
+                              html.Strong(_money(item["forecast"], True), style={"float": "right"})],
+                             style={"fontSize": "8px", "marginTop": "4px"}),
+                ]),
+                dbc.Progress(value=min(max(item["actual"] / item["budget"] * 100, 0), 100) if item["budget"] else 0,
+                             color="primary", style={"height": "5px", "marginTop": "8px"}),
+                html.Div([
+                    html.Span(f"{variance_pct:+.1f}% forecast variance",
+                              style={"fontSize": "7px", "fontWeight": "700", "color": variance_color}),
+                    html.Span(f"{item['pending']} pending · {item['alerts']} alerts",
+                              style={"fontSize": "7px", "color": MUTED, "float": "right"}),
+                ], style={"marginTop": "6px"}),
+            ], style={"padding": "10px 11px"}),
+        ], style={**PANEL, "height": "100%", "borderTop": "3px solid #9bb4c8"}), xs=12, sm=6, lg=4))
+
+    comparison_rows = []
+    for prop in properties:
+        budget_value = float(prop.get("amount") or 0)
+        actual_value = float(prop.get("actual_amount") or 0)
+        forecast_value = float(prop.get("forecast_year_end") or 0)
+        delta = forecast_value - budget_value
+        status = str(prop.get("status") or "No budget")
+        comparison_rows.append(html.Tr([
+            _table_cell(str(prop.get("name") or "—"), bold=True),
+            _table_cell(_money(budget_value), align="right"),
+            _table_cell(_money(actual_value), align="right"),
+            _table_cell("—", align="right"),
+            _table_cell(_money(forecast_value), align="right"),
+            _table_cell(f"{_money(delta)} ({(delta / budget_value * 100):+.1f}%)" if budget_value else "—",
+                        color="#b42318" if delta > 0 else "#16804a", align="right"),
+            _table_cell("—", align="right"),
+            _table_cell("—", align="right"),
+            _table_cell("1" if status == "In review" else "0", align="center"),
+            _table_cell("1" if forecast_value > budget_value and budget_value > 0 else "0", align="center"),
+        ]))
 
     return html.Div([
         html.Div([
-            dcc.Link("← Property dashboard", href=get_relative_path("/"),
-                     style={"color": "#dce8f4", "textDecoration": "none", "fontSize": "11px"}),
-            html.Span("  /  Executive Summary", style={"color": "white", "fontSize": "11px"}),
-        ], style={"background": "#102f4b", "padding": "17px 20px"}),
+            html.Div([
+                html.Span("▣", style={"fontSize": "21px", "color": "#8cc5e9", "marginRight": "8px"}),
+                html.Div([
+                    html.Div("Budget Intelligence", style={"fontSize": "12px", "fontWeight": "800", "color": "white"}),
+                    html.Div("Property edition", style={"fontSize": "8px", "color": "#dce8f4"}),
+                ]),
+            ], style={"display": "flex", "alignItems": "center"}),
+            html.Div([
+                dcc.Link("Dashboard", href=get_relative_path("/"), className="executive-nav-link"),
+                html.Span("Executive Dashboard", className="executive-nav-active"),
+                dcc.Link("Plan", href=get_relative_path("/new-budget"), className="executive-nav-link"),
+            ], style={"display": "flex", "alignItems": "center", "gap": "15px"}),
+            html.Div("◉  Demo Administrator", style={"fontSize": "9px", "fontWeight": "600", "color": "white"}),
+        ], style={"height": "43px", "background": "#102f4b", "display": "flex",
+                  "alignItems": "center", "justifyContent": "space-between", "padding": "0 16px",
+                  "gap": "12px", "flexWrap": "wrap"}),
         html.Div([
-            html.Div("PORTFOLIO OVERVIEW", style={"fontSize": "9px", "fontWeight": "800",
-                     "color": "#607487", "letterSpacing": ".7px"}),
-            html.H3(f"FY{fiscal_year} Executive Summary",
-                    style={"fontSize": "21px", "fontWeight": "800", "color": "#18364f", "margin": "3px 0"}),
-            html.Div("Property portfolio performance sourced from Unity Catalog Delta tables.",
-                     style={"fontSize": "10px", "color": "#718092", "marginBottom": "13px"}),
+            html.Div([
+                html.Div("OVERVIEW", style={"fontSize": "8px", "fontWeight": "800", "color": MUTED,
+                                             "letterSpacing": ".7px"}),
+                html.H3(f"Executive Summary · FY{fiscal_year}",
+                        style={"fontSize": "17px", "fontWeight": "800", "color": NAVY, "margin": "2px 0"}),
+                html.Div("Portfolio budget, spend, forecast and approval performance.",
+                         style={"fontSize": "8px", "color": MUTED}),
+            ], style={"marginBottom": "9px"}),
             dbc.Row([
-                dbc.Col(_metric("Approved budget", f"${approved:,.0f}", "Approved property budgets"), xs=6, md=3),
-                dbc.Col(_metric("Actual spend", f"${actual:,.0f}", f"{pct:.1f}% of approved"), xs=6, md=3),
-                dbc.Col(_metric("Year-end forecast", f"${forecast:,.0f}",
-                                f"{((forecast / approved - 1) * 100):+.1f}% vs approved" if approved else "No approved budget"), xs=6, md=3),
-                dbc.Col(_metric("Pending approvals", f"{k['pending_approvals']:,}", "Budgets awaiting review"), xs=6, md=3),
+                dbc.Col(_metric("Approved budget", _money(approved, True), "Approved budgets", "#6c8eaa"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Actual spend", _money(actual, True), f"{utilization:.1f}% of approved", "#2f668b"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Year-end forecast", _money(forecast, True), "Current forecast", "#d99a36"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Forecast variance", _money(variance, True), f"{(variance / approved * 100):+.1f}% vs approved" if approved else "No approved budget", "#b66b55"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Pending approvals", f"{pending:,}", "Awaiting review", "#7b8fa3"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Open alerts", f"{open_alerts:,}", "Forecast above budget", "#c47b36"), xs=6, md=4, xl=2),
+            ], className="g-2 mb-2"),
+            dbc.Row([
+                dbc.Col(_panel("Budget, spend and forecast by property type",
+                               dcc.Graph(figure=chart, config={"displayModeBar": False},
+                                         style={"height": "230px"}),
+                               "Approved/planned budget compared with actual and year-end forecast"), xs=12, lg=7),
+                dbc.Col(_panel("Needs attention across portfolio",
+                               attention_rows or [html.Div("No properties currently require attention.",
+                                   style={"fontSize": "8px", "color": MUTED, "padding": "8px"})],
+                               f"{len(attention_properties)} properties need review"), xs=12, lg=5),
             ], className="g-2 mb-3"),
-            dbc.Row([
-                dbc.Col(dbc.Card([
-                    dbc.CardHeader("Budget, actual and forecast by property type",
-                                   style={"fontSize": "11px", "fontWeight": "800", "background": "white"}),
-                    dbc.CardBody(dcc.Graph(figure=fig, config={"displayModeBar": False}))
-                ], style={**PANEL, "height": "100%"}), xs=12, lg=7),
-                dbc.Col(dbc.Card([
-                    dbc.CardHeader("Properties requiring attention",
-                                   style={"fontSize": "11px", "fontWeight": "800", "background": "white"}),
-                    dbc.CardBody(attention or [html.Div("No properties currently require attention.",
-                        style={"fontSize": "10px", "color": "#718096"})])
-                ], style={**PANEL, "height": "100%"}), xs=12, lg=5),
-            ], className="g-3"),
-            html.Div(f"LIVE UNITY CATALOG DATA · {len(properties)} properties · FY{fiscal_year}",
-                     style={"fontSize": "9px", "color": "#8a96a2", "textAlign": "center", "padding": "14px"})
-        ], style={"padding": "16px", "maxWidth": "1500px", "margin": "0 auto"})
-    ], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
+            html.Div([
+                html.Div("PORTFOLIO SEGMENTS", style={"fontSize": "8px", "fontWeight": "800",
+                         "letterSpacing": ".6px", "color": MUTED, "marginBottom": "7px"}),
+                dbc.Row(segment_cards, className="g-2"),
+            ], style={"marginBottom": "12px"}),
+            _panel("Comparison table",
+                html.Div(dbc.Table([
+                    html.Thead(html.Tr([_header_cell(x) for x in [
+                        "PROPERTY", "APPROVED BUDGET", "SPEND", "COMMITTED",
+                        "FORECAST", "FORECAST VS BUDGET", "REVENUE", "MARGIN",
+                        "PENDING", "OPEN ALERTS"
+                    ]])),
+                    html.Tbody(comparison_rows or [html.Tr(html.Td("No property records found.",
+                        colSpan=10, style={"padding": "12px", "fontSize": "9px", "color": MUTED}))]),
+                ], bordered=False, hover=True, responsive=True, size="sm",
+                   style={"marginBottom": "0", "fontSize": "8px"})),
+                f"{len(properties)} properties · FY{fiscal_year}"),
+            html.Div("LIVE UNITY CATALOG DATA · Values unavailable in the current schema are shown as —",
+                     style={"fontSize": "7px", "color": "#8a96a2", "textAlign": "center", "padding": "9px"}),
+        ], style={"padding": "12px 14px", "maxWidth": "1600px", "margin": "0 auto"}),
+    ], style={"background": "#f1f4f8", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
