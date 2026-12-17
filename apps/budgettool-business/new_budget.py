@@ -93,15 +93,15 @@ def layout():
     ]
     property_options.insert(0, {"label": "Central Plaza · Example property", "value": "1"})
     select_style = {"fontSize": "11px"}
-    step = lambda n, name, sub: html.Div([
+    step = lambda n, name, sub, target, status_id: html.A([
         html.Span(str(n), style={"background": "#e8f0f7", "color": PRIMARY, "borderRadius": "50%",
                                  "width": "22px", "height": "22px", "display": "inline-flex",
                                  "alignItems": "center", "justifyContent": "center", "fontWeight": "800",
                                  "marginRight": "7px"}),
-        html.Span([html.B(name), html.Div(sub, style={"fontSize": "8px", "color": MUTED})]),
+        html.Span([html.B(name), html.Div(sub, id=status_id, style={"fontSize": "8px", "color": MUTED})]),
     ], style={"display": "flex", "alignItems": "center", "padding": "7px 11px",
               "border": f"1px solid {BORDER}", "borderRadius": "20px", "background": "white",
-              "fontSize": "10px", "minWidth": "120px"})
+              "fontSize": "10px", "minWidth": "120px", "textDecoration": "none", "color": INK, "cursor": "pointer"})
     card_style = {"border": f"1px solid {BORDER}", "borderRadius": "9px", "background": "white"}
     return html.Div([
         # Header and workflow navigation
@@ -127,11 +127,11 @@ def layout():
                   "padding": "10px 14px", "background": "white", "borderBottom": f"1px solid {BORDER}",
                   "flexWrap": "wrap", "gap": "8px"}),
         html.Div([
-            step(1, "Details", "2/5 required"),
-            step(2, "Assumptions", "Empty"),
-            step(3, "Line items", "0 with amounts"),
-            step(4, "Review", "All clear"),
-            html.Div("0%", style={"marginLeft": "auto", "background": "#e9edf1", "color": MUTED,
+            step(1, "Details", "2/5 required", "budget-details-section", "top-details-status"),
+            step(2, "Assumptions", "Empty", "budget-assumptions-section", "top-assumptions-status"),
+            step(3, "Line items", "0 with amounts", "budget-line-items-section", "top-line-items-status"),
+            step(4, "Review", "Pending", "budget-review-section", "top-review-status"),
+            html.Div("0%", id="top-budget-progress", style={"marginLeft": "auto", "background": "#e9edf1", "color": MUTED,
                                   "borderRadius": "20px", "padding": "6px 25px", "fontSize": "9px"}),
         ], style={"display": "flex", "alignItems": "center", "gap": "7px", "padding": "10px 14px",
                   "background": "#f7f9fb", "flexWrap": "wrap"}),
@@ -181,6 +181,7 @@ def layout():
                 ], style={"display": "grid", "gridTemplateColumns": "minmax(0, 2fr) minmax(260px, 1fr)",
                           "gap": "14px", "padding": "12px 14px"}),
                 html.Div([
+                    html.Div(id="budget-assumptions-section"),
                     dcc.Tabs(id="new-budget-detail-tabs", value="ownership", children=[
                         dcc.Tab(style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap"},
                                 selected_style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap", "borderTop": f"2px solid {PRIMARY}", "backgroundColor": "#f4f7fa"},
@@ -242,7 +243,7 @@ def layout():
                        parent_style={"border": f"1px solid {BORDER}", "borderRadius": "9px", "overflow": "hidden"},
                        colors={"border": BORDER, "primary": PRIMARY, "background": "white", "background": "#f4f7fa"}),
                 ], style={"margin": "0 14px 14px", **card_style}),
-            ], style={**card_style, "marginBottom": "12px"}),
+            ], id="budget-details-section", style={**card_style, "marginBottom": "12px"}),
             # Budget assistant and quick-start panel
             html.Div([
                 html.Div([
@@ -267,7 +268,7 @@ def layout():
                                   color="info", className="py-2 mt-2 mb-0", style={"fontSize": "9px"}),
                     ], style={"minWidth": "0"}),
                 ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px"}),
-            ], style={**card_style, "marginBottom": "12px"}),
+            ], id="budget-review-section", style={**card_style, "marginBottom": "12px"}),
             # Summary strip — each KPI is a distinct cell, matching the supplied reference.
             html.Div([
                 html.Div([
@@ -339,7 +340,7 @@ def layout():
                         ]),
                     ], style={"width": "100%", "borderCollapse": "collapse", "fontSize": "9px", "minWidth": "1000px"}),
                 ], style={"padding": "0 10px 10px", "overflowX": "auto"}),
-            ], style={**card_style, "padding": "0", "marginBottom": "12px"}),
+            ], id="budget-line-items-section", style={**card_style, "padding": "0", "marginBottom": "12px"}),
             html.Div([
                 html.Div([
                     html.Div([html.Div(html.B("Category rollup", style={"fontSize": "11px", "color": "#263746"}),
