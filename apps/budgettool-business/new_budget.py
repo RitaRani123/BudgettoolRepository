@@ -41,6 +41,38 @@ def section(title, subtitle, children):
     ], style={"border": f"1px solid {BORDER}", "borderRadius": "9px", "boxShadow": "none"})
 
 
+
+def line_row(kind, index):
+    """Editable expense/revenue row. Pattern IDs let rows be added dynamically."""
+    categories = (
+        ["Repairs & maintenance", "Utilities", "Insurance", "Property taxes",
+         "Landscaping", "Cleaning", "Payroll", "Management fees", "Other"]
+        if kind == "expense" else
+        ["Rental income", "Parking income", "Late fees", "Other income"]
+    )
+    options = [{"label": item, "value": item} for item in categories]
+    small = {"width": "100%", "minWidth": "70px", "fontSize": "10px"}
+    return html.Tr([
+        html.Td(str(index + 1), style={"fontSize": "9px", "color": MUTED}),
+        html.Td(dropdown({"type": "budget-line-category", "kind": kind, "index": index}, options, "— Select —")),
+        html.Td(dcc.Input(id={"type": "budget-line-description", "kind": kind, "index": index},
+                          type="text", placeholder="Description", style={**small, "minWidth": "130px"})),
+        html.Td(dcc.Input(id={"type": "budget-line-qty", "kind": kind, "index": index},
+                          type="number", min=0, step=1, value=1, style={**small, "maxWidth": "65px"})),
+        html.Td(dcc.Input(id={"type": "budget-line-unit-cost", "kind": kind, "index": index},
+                          type="number", min=0, step=0.01, placeholder="0.00", style={**small, "maxWidth": "85px"})),
+        html.Td(dcc.Input(id={"type": "budget-line-amount", "kind": kind, "index": index},
+                          type="number", min=0, step=0.01, placeholder="0.00", style={**small, "maxWidth": "90px"})),
+        html.Td(dropdown({"type": "budget-line-phasing", "kind": kind, "index": index}, [
+            {"label": "Even", "value": "Even"}, {"label": "Monthly", "value": "Monthly"},
+            {"label": "Quarterly", "value": "Quarterly"}, {"label": "Annual", "value": "Annual"},
+        ], "Even")),
+        html.Td("—", style={"textAlign": "right", "color": MUTED}),
+        html.Td("New", style={"textAlign": "right", "color": MUTED}),
+        html.Td(""),
+    ], style={"background": "white", "verticalAlign": "middle"})
+
+
 def layout():
     fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
     try:
@@ -143,31 +175,58 @@ def layout():
                           "gap": "14px", "padding": "12px 14px"}),
                 html.Div([
                     dcc.Tabs(id="new-budget-detail-tabs", value="ownership", children=[
-                        dcc.Tab(label="♙  Ownership  0/3", value="ownership", children=html.Div([
+                        dcc.Tab(label=html.Div([
+                            html.Span("♙  Ownership", style={"fontWeight": "700"}),
+                            html.Span("0/3", id="ownership-completion-count", style={"marginLeft": "7px", "fontSize": "9px", "fontWeight": "700", "color": "#64748b", "background": "#edf1f5", "borderRadius": "10px", "padding": "2px 6px"}),
+                        ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="ownership", children=html.Div([
                             field("Cost Center (default)", dropdown("new-budget-cost-center", [
                                 {"label": "Property Operations", "value": "Property Operations"},
                                 {"label": "Corporate", "value": "Corporate"},
                                 {"label": "Maintenance", "value": "Maintenance"},
+                                {"label": "Leasing", "value": "Leasing"},
+                                {"label": "Asset Management", "value": "Asset Management"},
                             ])),
-                            field("Budget owner", text_input("new-budget-owner", "Enter budget owner"), required=True),
+                            field("Budget owner", dropdown("new-budget-owner", [
+                                {"label": "Priya Nair", "value": "Priya Nair"},
+                                {"label": "Marcus Chen", "value": "Marcus Chen"},
+                                {"label": "Daniel Okafor", "value": "Daniel Okafor"},
+                                {"label": "Liam Haddad", "value": "Liam Haddad"},
+                                {"label": "Demo Administrator", "value": "Demo Administrator"},
+                            ])),
                             field("Tier (consolidated entity)", dropdown("new-budget-tier", [
                                 {"label": "Tier 1", "value": "Tier 1"}, {"label": "Tier 2", "value": "Tier 2"},
+                                {"label": "Tier 3", "value": "Tier 3"},
                             ]), "Only for tiered properties."),
-                        ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr 1fr", "gap": "12px", "padding": "12px"})),
-                        dcc.Tab(label="⚙  Property details  0/3", value="property", children=html.Div([
-                            field("Fiscal year", html.Div(f"FY{fiscal_year}", style={"fontSize": "11px", "padding": "8px"})),
-                            field("Currency", dropdown("new-budget-currency", [{"label": "USD — US Dollar", "value": "USD"}], value="USD")),
+                        ], style={"display": "grid", "gridTemplateColumns": "repeat(3, minmax(0, 1fr))", "gap": "14px", "padding": "14px 13px 16px", "alignItems": "start"})),
+                        dcc.Tab(label=html.Div([
+                            html.Span("⚙  Property details", style={"fontWeight": "700"}),
+                            html.Span("0/3", id="property-completion-count", style={"marginLeft": "7px", "fontSize": "9px", "fontWeight": "700", "color": "#64748b", "background": "#edf1f5", "borderRadius": "10px", "padding": "2px 6px"}),
+                        ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="property", children=html.Div([
+                            field("Fiscal year", dcc.Dropdown(id="new-budget-property-fiscal-year",
+                                  options=[{"label": f"FY{y}", "value": y} for y in range(fiscal_year-1, fiscal_year+4)],
+                                  value=fiscal_year, clearable=False, style={"fontSize": "11px"})),
+                            field("Currency", dropdown("new-budget-currency", [
+                                {"label": "USD — US Dollar", "value": "USD"},
+                                {"label": "CAD — Canadian Dollar", "value": "CAD"},
+                                {"label": "EUR — Euro", "value": "EUR"},
+                                {"label": "GBP — British Pound", "value": "GBP"},
+                            ], value="USD")),
                             field("Department", dropdown("new-budget-department", [
                                 {"label": "Operations", "value": "Operations"}, {"label": "Finance", "value": "Finance"},
+                                {"label": "Maintenance", "value": "Maintenance"}, {"label": "Leasing", "value": "Leasing"},
                             ])),
-                        ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr 1fr", "gap": "12px", "padding": "12px"})),
-                        dcc.Tab(label="▤  Assumptions & notes  0/2", value="notes", children=html.Div([
+                        ], style={"display": "grid", "gridTemplateColumns": "repeat(3, minmax(0, 1fr))", "gap": "14px", "padding": "14px 13px 16px", "alignItems": "start"})),
+                        dcc.Tab(label=html.Div([
+                            html.Span("▤  Assumptions & notes", style={"fontWeight": "700"}),
+                            html.Span("0/2", id="notes-completion-count", style={"marginLeft": "7px", "fontSize": "9px", "fontWeight": "700", "color": "#64748b", "background": "#edf1f5", "borderRadius": "10px", "padding": "2px 6px"}),
+                        ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="notes", children=html.Div([
                             field("Budget assumptions", dcc.Textarea(id="new-budget-assumptions", placeholder="Describe key assumptions…",
-                                  style={"width": "100%", "minHeight": "65px", "fontSize": "11px", "border": f"1px solid {BORDER}", "borderRadius": "7px"})),
+                                  style={"width": "100%", "minHeight": "65px", "fontSize": "11px", "border": f"1px solid {BORDER}", "borderRadius": "7px", "padding": "8px"})),
                             field("Notes", dcc.Textarea(id="new-budget-notes", placeholder="Add notes for reviewers…",
-                                  style={"width": "100%", "minHeight": "65px", "fontSize": "11px", "border": f"1px solid {BORDER}", "borderRadius": "7px"})),
-                        ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "12px", "padding": "12px"})),
-                    ]),
+                                  style={"width": "100%", "minHeight": "65px", "fontSize": "11px", "border": f"1px solid {BORDER}", "borderRadius": "7px", "padding": "8px"})),
+                        ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "14px 13px 16px"})),
+                    ], parent_style={"border": f"1px solid {BORDER}", "borderRadius": "9px", "overflow": "hidden"},
+                       colors={"border": BORDER, "primary": PRIMARY, "background": "white", "background": "#f4f7fa"}),
                 ], style={"margin": "0 14px 14px", **card_style}),
             ], style={**card_style, "marginBottom": "12px"}),
             # Budget assistant and quick-start panel
@@ -212,12 +271,12 @@ def layout():
             ], style={"display": "grid", "gridTemplateColumns": "repeat(5, minmax(130px, 1fr))",
                       "gap": "1px", "background": BORDER, "border": f"1px solid {BORDER}",
                       "borderRadius": "8px", "overflowX": "auto", "marginBottom": "12px"}),
-            # Line items
+            # Dynamic line items and live financial totals
             html.Div([
                 html.Div([
                     html.Div([
                         html.Div("Line items", style={"fontSize": "11px", "fontWeight": "800", "color": INK}),
-                        html.Div("Quantity × unit cost or a direct amount · phased monthly · prior-year comparison by line",
+                        html.Div("Quantity × unit cost or direct amount · phased monthly · prior-year comparison by line",
                                  style={"fontSize": "9px", "color": MUTED}),
                     ]),
                     html.Div([
@@ -229,46 +288,48 @@ def layout():
                           "padding": "10px 12px", "gap": "8px", "flexWrap": "wrap"}),
                 html.Div([
                     html.Table([
-                        html.Thead(html.Tr([html.Th(x) for x in ["CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ"]],
-                            style={"background": PRIMARY, "color": "white"})),
+                        html.Thead(html.Tr([
+                            html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap"})
+                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", ""]
+                        ])),
+                        html.Tbody([html.Tr([html.Td([
+                            html.B("☑  EXPENSES", style={"fontSize": "9px"}),
+                            dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
+                                       style={"fontSize": "8px", "marginLeft": "8px"}),
+                        ], colSpan=10, style={"background": "#eaf1f8", "padding": "7px"})])]),
+                        html.Tbody(id="expense-lines-container", children=[line_row("expense", 0)]),
+                        html.Tbody([html.Tr([html.Td([html.B("Total expenses", style={"fontSize": "9px"}),
+                            html.Strong("$0.00", id="total-expenses-value", style={"float": "right"})],
+                            colSpan=10, style={"background": "#f3f6f9", "padding": "9px 10px"})])]),
+                        html.Tbody([html.Tr([html.Td([
+                            html.B("☑  REVENUE", style={"fontSize": "9px"}),
+                            dbc.Button("+ Add revenue line", id="add-revenue-line", color="light", outline=True, size="sm",
+                                       style={"fontSize": "8px", "marginLeft": "8px"}),
+                        ], colSpan=10, style={"background": "#f8fafb", "padding": "7px"})])]),
+                        html.Tbody(id="revenue-lines-container", children=[]),
                         html.Tbody([
-                            html.Tr([html.Td([
-                                html.B("▱  EXPENSES", style={"fontSize": "9px"}),
-                                dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
-                                           style={"fontSize": "8px", "marginLeft": "8px"}),
-                            ], colSpan=8, style={"background": "#eaf1f8", "padding": "7px"})]),
-                            html.Tr([
-                                html.Td(dropdown("new-budget-expense-category", [
-                                    {"label": "Repairs & maintenance", "value": "Repairs & maintenance"},
-                                    {"label": "Utilities", "value": "Utilities"},
-                                    {"label": "Insurance", "value": "Insurance"},
-                                    {"label": "Property taxes", "value": "Property taxes"},
-                                ], "Select category")),
-                                html.Td(text_input("new-budget-expense-description", "Description")),
-                                html.Td(dcc.Input(id="new-budget-qty", type="number", min=0, value=1, style={"width": "55px", "fontSize": "10px"})),
-                                html.Td(dcc.Input(id="new-budget-unit-cost", type="number", min=0, step=0.01, placeholder="0.00", style={"width": "85px", "fontSize": "10px"})),
-                                html.Td(dcc.Input(id="new-budget-amount", type="number", min=0.01, step=0.01, placeholder="0.00", style={"width": "85px", "fontSize": "10px"})),
-                                html.Td(dropdown("new-budget-phasing", [{"label": "Monthly", "value": "Monthly"}, {"label": "Quarterly", "value": "Quarterly"}, {"label": "Annual", "value": "Annual"}], "Phasing")),
-                                html.Td("—"), html.Td("—"),
-                            ], style={"background": "white"}),
-                            html.Tr([html.Td("No additional expense lines yet.", colSpan=8,
-                                             style={"textAlign": "center", "fontSize": "9px", "color": MUTED, "padding": "9px"})]),
-                            html.Tr([html.Td([html.B("TOTAL EXPENSES", style={"fontSize": "9px"}), html.Span("$0", style={"float": "right", "fontWeight": "700"})],
-                                             colSpan=8, style={"background": "#f3f6f9", "padding": "8px"})]),
-                            html.Tr([html.Td([html.B("▧  REVENUE", style={"fontSize": "9px"}),
-                                             dbc.Button("+ Add revenue line", id="add-revenue-line", color="light", outline=True, size="sm",
-                                                        style={"fontSize": "8px", "marginLeft": "8px"})],
-                                             colSpan=8, style={"background": "#f8fafb", "padding": "7px"})]),
-                            html.Tr([html.Td("No revenue lines yet.", colSpan=8,
-                                             style={"textAlign": "center", "fontSize": "9px", "color": MUTED, "padding": "9px"})]),
-                            html.Tr([html.Td([html.B("TOTAL REVENUE", style={"fontSize": "9px"}), html.Span("$0", style={"float": "right", "fontWeight": "700"})],
-                                             colSpan=8, style={"background": "#f3f6f9", "padding": "8px"})]),
-                            html.Tr([html.Td([html.B("NET (REVENUE − EXPENSES)", style={"fontSize": "9px"}), html.Span("$0", style={"float": "right", "fontWeight": "800", "color": "#39815a"})],
-                                             colSpan=8, style={"padding": "8px"})]),
+                            html.Tr([html.Td([html.B("Total revenue", style={"fontSize": "9px"}),
+                                html.Strong("$0.00", id="total-revenue-value", style={"float": "right"})],
+                                colSpan=10, style={"background": "#f3f6f9", "padding": "9px 10px"})]),
+                            html.Tr([html.Td([html.B("Net (revenue − expenses)", style={"fontSize": "9px"}),
+                                html.Strong("$0.00", id="net-budget-value", style={"float": "right", "color": "#247443"})],
+                                colSpan=10, style={"background": "white", "padding": "9px 10px"})]),
                         ]),
-                    ], style={"width": "100%", "borderCollapse": "collapse", "fontSize": "9px"}),
-                ], style={"overflowX": "auto"}),
-            ], style={**card_style, "padding": "0"}),
+                    ], style={"width": "100%", "borderCollapse": "collapse", "fontSize": "9px", "minWidth": "1000px"}),
+                ], style={"padding": "0 10px 10px", "overflowX": "auto"}),
+            ], style={**card_style, "padding": "0", "marginBottom": "12px"}),
+            html.Div([
+                html.Div([
+                    html.Div([html.B("Category rollup", style={"fontSize": "10px"}),
+                              html.Div(id="category-rollup-content", children="Add line items to see category totals.",
+                                       style={"fontSize": "9px", "color": MUTED, "paddingTop": "12px"})],
+                             style={"background": "white", "border": f"1px solid {BORDER}", "borderRadius": "9px", "padding": "12px"}),
+                    html.Div([html.B("Monthly rollup", style={"fontSize": "10px"}),
+                              html.Div(id="monthly-rollup-content", children="Monthly allocation will appear here.",
+                                       style={"fontSize": "9px", "color": MUTED, "paddingTop": "12px"})],
+                             style={"background": "white", "border": f"1px solid {BORDER}", "borderRadius": "9px", "padding": "12px"}),
+                ], style={"display": "grid", "gridTemplateColumns": "minmax(280px, .8fr) minmax(500px, 1.2fr)", "gap": "12px"}),
+            ], style={"marginBottom": "12px"}),
             html.Div(id="new-budget-message"),
             dcc.Input(id="new-budget-owner-fallback", type="text", value="", style={"display": "none"}),
             html.Div([

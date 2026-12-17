@@ -16,7 +16,7 @@ import dash_bootstrap_components as dbc
 
 import security
 
-dash_app = Dash(__name__, external_stylesheets=[
+dash_app = Dash(__name__, suppress_callback_exceptions=True, external_stylesheets=[
     dbc.themes.BOOTSTRAP,
     "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
 ])
@@ -283,6 +283,26 @@ def open_new_budget_page(_clicks):
 
 
 @dash_app.callback(
+    Output("ownership-completion-count", "children"),
+    Output("property-completion-count", "children"),
+    Output("notes-completion-count", "children"),
+    Input("new-budget-cost-center", "value"),
+    Input("new-budget-owner", "value"),
+    Input("new-budget-tier", "value"),
+    Input("new-budget-property-fiscal-year", "value"),
+    Input("new-budget-currency", "value"),
+    Input("new-budget-department", "value"),
+    Input("new-budget-assumptions", "value"),
+    Input("new-budget-notes", "value"),
+)
+def update_budget_detail_completion(cost_center, owner, tier, property_year, currency, department, assumptions, notes):
+    ownership_count = sum(bool(value) for value in (cost_center, owner, tier))
+    property_count = sum(value not in (None, "") for value in (property_year, currency, department))
+    notes_count = sum(bool((value or "").strip()) for value in (assumptions, notes))
+    return f"{ownership_count}/3", f"{property_count}/3", f"{notes_count}/2"
+
+
+@dash_app.callback(
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
@@ -308,6 +328,109 @@ def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
         return no_update, dbc.Alert(
             f"Unable to save budget: {exc}", color="danger", className="mt-3"
         )
+
+
+
+# New Budget: append editable expense and revenue rows without leaving the page.
+@dash_app.callback(
+    Output("expense-lines-container", "children"),
+    Input("add-expense-line", "n_clicks"),
+    State("expense-lines-container", "children"),
+    prevent_initial_call=True,
+)
+def append_expense_line(_clicks, current_rows):
+    from new_budget import line_row
+    rows = current_rows or []
+    return rows + [line_row("expense", len(rows))]
+
+
+@dash_app.callback(
+    Output("revenue-lines-container", "children"),
+    Input("add-revenue-line", "n_clicks"),
+    State("revenue-lines-container", "children"),
+    prevent_initial_call=True,
+)
+def append_revenue_line(_clicks, current_rows):
+    from new_budget import line_row
+    rows = current_rows or []
+    return rows + [line_row("revenue", len(rows))]
+
+
+@dash_app.callback(
+    Output("total-expenses-value", "children"),
+    Output("total-revenue-value", "children"),
+    Output("net-budget-value", "children"),
+    Output("category-rollup-content", "children"),
+    Output("monthly-rollup-content", "children"),
+    Input({"type": "budget-line-amount", "kind": "expense", "index": ALL}, "value"),
+    Input({"type": "budget-line-qty", "kind": "expense", "index": ALL}, "value"),
+    Input({"type": "budget-line-unit-cost", "kind": "expense", "index": ALL}, "value"),
+    Input({"type": "budget-line-category", "kind": "expense", "index": ALL}, "value"),
+    Input({"type": "budget-line-phasing", "kind": "expense", "index": ALL}, "value"),
+    Input({"type": "budget-line-amount", "kind": "revenue", "index": ALL}, "value"),
+    Input({"type": "budget-line-qty", "kind": "revenue", "index": ALL}, "value"),
+    Input({"type": "budget-line-unit-cost", "kind": "revenue", "index": ALL}, "value"),
+    Input({"type": "budget-line-category", "kind": "revenue", "index": ALL}, "value"),
+    Input({"type": "budget-line-phasing", "kind": "revenue", "index": ALL}, "value"),
+    prevent_initial_call=False,
+)
+def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, exp_phasing,
+                              rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing):
+    def build_lines(amounts, quantities, unit_costs, categories, phasings, kind):
+        lines = []
+        for i, amount in enumerate(amounts or []):
+            qty = (quantities or [])[i] if i < len(quantities or []) else 1
+            unit = (unit_costs or [])[i] if i < len(unit_costs or []) else None
+            explicit = float(amount) if amount not in (None, "") else None
+            calculated = explicit if explicit is not None else (float(qty or 0) * float(unit or 0))
+            category = (categories or [])[i] if i < len(categories or []) else None
+            phasing = (phasings or [])[i] if i < len(phasings or []) else "Even"
+            lines.append({"kind": kind, "category": category or "(none)",
+                          "amount": calculated, "phasing": phasing or "Even"})
+        return lines
+
+    expenses = build_lines(exp_amounts, exp_qty, exp_unit, exp_categories, exp_phasing, "Expense")
+    revenues = build_lines(rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing, "Revenue")
+    expense_total = sum(x["amount"] for x in expenses)
+    revenue_total = sum(x["amount"] for x in revenues)
+    net_total = revenue_total - expense_total
+    money = lambda value: f"${value:,.2f}"
+
+    category_totals = {}
+    for line in expenses + revenues:
+        key = (line["kind"], line["category"])
+        bucket = category_totals.setdefault(key, {"count": 0, "amount": 0.0})
+        bucket["count"] += 1
+        bucket["amount"] += line["amount"]
+    category_rows = [
+        html.Tr([
+            html.Td(kind), html.Td(category), html.Td(str(values["count"]), style={"textAlign": "right"}),
+            html.Td(money(values["amount"]), style={"textAlign": "right"}),
+        ]) for (kind, category), values in sorted(category_totals.items())
+    ]
+    category_rows.append(html.Tr([
+        html.Th("Total expenditure"), html.Td(""), html.Th(str(len(expenses)), style={"textAlign": "right"}),
+        html.Th(money(expense_total), style={"textAlign": "right"}),
+    ], style={"background": "#f3f6f9"}))
+    category_table = html.Table([
+        html.Thead(html.Tr([html.Th(x) for x in ["TYPE", "CATEGORY", "LINES", "AMOUNT"]])),
+        html.Tbody(category_rows),
+    ], style={"width": "100%", "fontSize": "9px", "borderCollapse": "collapse"})
+
+    months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+    monthly_totals = [0.0] * 12
+    for line in expenses + revenues:
+        if line["phasing"] == "Annual":
+            monthly_totals[0] += line["amount"]
+        else:
+            share = line["amount"] / 12.0
+            monthly_totals = [value + share for value in monthly_totals]
+    monthly_table = html.Table([
+        html.Thead(html.Tr([html.Th("TOTAL")] + [html.Th(m) for m in months] + [html.Th("YEAR")])),
+        html.Tbody([html.Tr([html.Th("All lines")] + [html.Td(money(v), style={"textAlign": "right"}) for v in monthly_totals] +
+                            [html.Th(money(sum(monthly_totals)), style={"textAlign": "right"})])]),
+    ], style={"width": "100%", "fontSize": "8px", "borderCollapse": "collapse"})
+    return money(expense_total), money(revenue_total), money(net_total), category_table, monthly_table
 
 
 @dash_app.callback(
