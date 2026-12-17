@@ -160,7 +160,7 @@ property_layout = html.Div([
                     dcc.Link([
                         html.Span("◎", style={"width": "22px", "fontSize": "15px",
                                                "color": "#6487a5"}),
-                        "Executive Summary",
+                        "Executive Dashboard",
                     ], href=get_relative_path("/executive-summary"),
                        style={"display": "flex", "alignItems": "center", "gap": "8px",
                               "color": "#243746", "fontSize": "12px", "fontWeight": "600",
