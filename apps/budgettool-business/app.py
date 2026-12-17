@@ -336,6 +336,7 @@ def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
 @dash_app.callback(
     Output("expense-lines-container", "children"),
     Output("revenue-lines-container", "children"),
+    Output("line-item-action-debug", "children"),
     Input("add-expense-line", "n_clicks"),
     Input("add-revenue-line", "n_clicks"),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
@@ -358,14 +359,14 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
         if (expense_rows and isinstance(expense_rows[0], dict)
                 and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
             expense_rows = []
-        return expense_rows + [line_row("expense", len(expense_rows))], no_update
+        return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row."
 
     if action == "add-revenue-line":
-        return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))]
+        return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row."
 
     # Ignore structural pattern-input changes caused by mounting newly added rows.
     if not isinstance(action, dict):
-        return no_update, no_update
+        return no_update, no_update, no_update
     if not ctx.triggered or not ctx.triggered[0].get("value"):
         return no_update, no_update
 
@@ -430,8 +431,8 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
             rows.append(cloned)
 
     if kind == "expense":
-        return rows, no_update
-    return no_update, rows
+        return rows, no_update, "Updated expense rows."
+    return no_update, rows, "Updated revenue rows."
 
 
 @dash_app.callback(
