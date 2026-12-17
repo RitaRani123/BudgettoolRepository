@@ -86,7 +86,9 @@ def layout():
     attention_properties = []
     risk_properties = []
     for prop in properties:
-        segment = prop.get("kind") or "Unclassified"
+        source_segment = str(prop.get("kind") or "Unclassified").strip()
+        # Present Office-type properties under the business-facing Product name.
+        segment = "Property" if source_segment.casefold() == "office" else source_segment
         row = segments.setdefault(segment, {
             "count": 0, "budget": 0.0, "actual": 0.0, "forecast": 0.0,
             "pending": 0, "alerts": 0, "properties": [],
