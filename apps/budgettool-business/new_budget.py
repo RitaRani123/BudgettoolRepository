@@ -214,19 +214,9 @@ def layout():
                             html.Span("⚙  Property details", style={"fontWeight": "700"}),
                             html.Span("0/3", id="property-completion-count", style={"marginLeft": "7px", "fontSize": "9px", "fontWeight": "700", "color": "#64748b", "background": "#edf1f5", "borderRadius": "10px", "padding": "2px 6px"}),
                         ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="property", children=html.Div([
-                            field("Fiscal year", dcc.Dropdown(id="new-budget-property-fiscal-year",
-                                  options=[{"label": f"FY{y}", "value": y} for y in range(fiscal_year-1, fiscal_year+4)],
-                                  value=None, placeholder="— Select fiscal year —", clearable=True, style={"fontSize": "11px"})),
-                            field("Currency", dropdown("new-budget-currency", [
-                                {"label": "USD — US Dollar", "value": "USD"},
-                                {"label": "CAD — Canadian Dollar", "value": "CAD"},
-                                {"label": "EUR — Euro", "value": "EUR"},
-                                {"label": "GBP — British Pound", "value": "GBP"},
-                            ], "— Select currency —")),
-                            field("Department", dropdown("new-budget-department", [
-                                {"label": "Operations", "value": "Operations"}, {"label": "Finance", "value": "Finance"},
-                                {"label": "Maintenance", "value": "Maintenance"}, {"label": "Leasing", "value": "Leasing"},
-                            ])),
+                            field("Property Type", text_input("new-budget-property-type", "Auto-filled from selected property")),
+                            field("Management Contract Ref", text_input("new-budget-management-contract-ref", "From selected property")),
+                            field("Owning Entity", text_input("new-budget-owning-entity", "From selected property")),
                         ], style={"display": "grid", "gridTemplateColumns": "repeat(3, minmax(0, 1fr))", "gap": "14px", "padding": "14px 13px 16px", "alignItems": "start"})),
                         dcc.Tab(style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap"},
                                 selected_style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap", "borderTop": f"2px solid {PRIMARY}", "backgroundColor": "#f4f7fa"},
