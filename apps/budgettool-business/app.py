@@ -263,7 +263,10 @@ def existing_budgets_layout():
             grouped.setdefault(str(budget.get("property_id")), []).append(budget)
 
         sections = []
-        for property_id, records in grouped.items():
+        for property_id, records in sorted(
+            grouped.items(),
+            key=lambda item: (property_by_id.get(item[0], {}).get("name") or f"Property {item[0]}").casefold(),
+        ):
             prop = property_by_id.get(property_id, {})
             property_name = prop.get("name") or f"Property {property_id}"
             property_subtitle = " · ".join(
