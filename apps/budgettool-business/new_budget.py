@@ -99,7 +99,7 @@ def layout():
                                  "alignItems": "center", "justifyContent": "center", "fontWeight": "800",
                                  "marginRight": "7px"}),
         html.Span([html.B(name), html.Div(sub, id=status_id, style={"fontSize": "8px", "color": MUTED})]),
-    ], style={"display": "flex", "alignItems": "center", "padding": "7px 11px",
+    ], href=f"#{target}", style={"display": "flex", "alignItems": "center", "padding": "7px 11px",
               "border": f"1px solid {BORDER}", "borderRadius": "20px", "background": "white",
               "fontSize": "10px", "minWidth": "120px", "textDecoration": "none", "color": INK, "cursor": "pointer"})
     card_style = {"border": f"1px solid {BORDER}", "borderRadius": "9px", "background": "white"}
