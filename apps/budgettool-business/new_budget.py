@@ -70,9 +70,6 @@ def line_row(kind, index):
         html.Td("—", style={"textAlign": "right", "color": MUTED}),
         html.Td("New", style={"textAlign": "right", "color": MUTED}),
         html.Td([
-            dbc.Button("≡", id={"type": "budget-line-menu", "kind": kind, "index": index},
-                       color="light", outline=True, size="sm", title="Line options",
-                       style={"fontSize": "9px", "padding": "2px 6px", "minWidth": "24px"}),
             dbc.Button("⧉", id={"type": "budget-line-duplicate", "kind": kind, "index": index},
                        color="light", outline=True, size="sm", title="Duplicate line",
                        style={"fontSize": "9px", "padding": "2px 6px", "minWidth": "24px", "marginLeft": "3px"}),
