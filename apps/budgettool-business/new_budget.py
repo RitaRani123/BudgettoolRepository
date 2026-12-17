@@ -174,9 +174,8 @@ def layout():
                     ], style={"minWidth": "0"}),
                     html.Div([
                         section("♧  Context", "from your data", [
-                            html.Div("▧", style={"fontSize": "25px", "color": "#b3c4d2", "textAlign": "center", "marginTop": "24px"}),
-                            html.Div("Pick a property to see its size, last year's budget and any other budgets already open for it.",
-                                     style={"fontSize": "9px", "color": MUTED, "textAlign": "center", "padding": "4px 12px 22px"}),
+                            html.Div(id="selected-property-context", children="Select a property to load its profile and budget history.",
+                                     style={"fontSize": "9px", "color": MUTED, "padding": "8px 4px 10px", "lineHeight": "1.7"}),
                         ]),
                     ], style={"minWidth": "0"}),
                 ], style={"display": "grid", "gridTemplateColumns": "minmax(0, 2fr) minmax(260px, 1fr)",
