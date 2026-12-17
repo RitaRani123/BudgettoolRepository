@@ -772,10 +772,12 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
     Input({"type": "budget-line-unit-cost", "kind": "revenue", "index": ALL}, "value"),
     Input({"type": "budget-line-category", "kind": "revenue", "index": ALL}, "value"),
     Input({"type": "budget-line-phasing", "kind": "revenue", "index": ALL}, "value"),
+    Input("new-budget-filter-period", "value"),
     prevent_initial_call=False,
 )
 def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, exp_phasing,
-                              rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing):
+                              rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing,
+                              selected_period):
     def build_lines(amounts, quantities, unit_costs, categories, phasings, kind):
         lines = []
         for i, amount in enumerate(amounts or []):
@@ -834,7 +836,12 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
         html.Tbody(category_rows),
     ], style={'width': '100%', 'fontSize': '9px', 'borderCollapse': 'separate', 'borderSpacing': '0 7px', 'tableLayout': 'auto'})
 
-    months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+    all_months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+    period_month_indexes = {
+        "Q1": [0, 1, 2], "Q2": [3, 4, 5], "Q3": [6, 7, 8], "Q4": [9, 10, 11],
+        "H1": [0, 1, 2, 3, 4, 5], "H2": [6, 7, 8, 9, 10, 11],
+    }.get(selected_period, list(range(12)))
+    months = [all_months[i] for i in period_month_indexes]
     monthly_by_category = {}
     for line in expenses:
         values = monthly_by_category.setdefault(line['category'], [0.0] * 12)
@@ -843,12 +850,13 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
         else:
             share = line['amount'] / 12.0
             values[:] = [value + share for value in values]
-    monthly_totals = [sum(values[i] for values in monthly_by_category.values()) for i in range(12)]
+    monthly_totals = [sum(values[i] for values in monthly_by_category.values()) for i in period_month_indexes]
     monthly_rows = []
     for category, values in sorted(monthly_by_category.items()):
+        selected_values = [values[i] for i in period_month_indexes]
         monthly_rows.append(html.Tr([html.Td(category, style=body_cell)] +
-            [html.Td(money(value), style=body_number) for value in values] +
-            [html.Td(money(sum(values)), style=body_number)]))
+            [html.Td(money(value), style=body_number) for value in selected_values] +
+            [html.Td(money(sum(selected_values)), style=body_number)]))
     monthly_rows.append(html.Tr([html.Th('Total', style={**total_cell, 'textAlign': 'left'})] +
         [html.Th(money(value), style=total_number) for value in monthly_totals] +
         [html.Th(money(sum(monthly_totals)), style=total_number)]))
