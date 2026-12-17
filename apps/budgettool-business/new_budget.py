@@ -288,6 +288,7 @@ def layout():
                       "gap": "1px", "background": BORDER, "border": f"1px solid {BORDER}",
                       "borderRadius": "8px", "overflowX": "auto", "marginBottom": "12px"}),
             # Dynamic line items and live financial totals
+            html.Div(id="line-item-action-debug", style={"fontSize": "9px", "color": "#247443", "padding": "0 10px 5px"}),
             dcc.Store(id="expense-add-last-click", data=0),
             dcc.Store(id="revenue-add-last-click", data=0),
             html.Div([
