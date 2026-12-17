@@ -189,7 +189,7 @@ property_layout = html.Div([
             html.Div("workspace: every property and where its budget stands.", style={"fontSize": "11px", "color": "#526579"}),
             html.Div([
                 dbc.Button("+ New budget", id="new-budget-button", color="primary", size="sm", className="me-2"),
-                dbc.Button("▱ Open existing", color="light", size="sm", className="me-2"),
+                dbc.Button("▱ Open existing", id="open-existing-budgets-button", color="light", size="sm", className="me-2"),
                 dbc.Button("◈ Submitted  11", color="light", size="sm", className="me-2"),
                 dbc.Button("↻ Rollover", color="light", size="sm", className="me-2"),
                 dbc.Button("⌁ Forecast", color="light", size="sm", className="me-2"),
@@ -247,6 +247,98 @@ property_layout = html.Div([
 ], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
 
 
+def existing_budgets_layout():
+    """Show current-year budget records grouped under each property."""
+    from services.budget_service import get_budgets
+
+    fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+    page_style = {"background": "#f3f6f9", "minHeight": "100vh",
+                  "fontFamily": "Arial, sans-serif", "padding": "22px"}
+    try:
+        properties = get_properties(fiscal_year=fiscal_year)
+        budgets = get_budgets(fiscal_year=fiscal_year)
+        property_by_id = {str(row["property_id"]): row for row in properties}
+        grouped = {}
+        for budget in budgets:
+            grouped.setdefault(str(budget.get("property_id")), []).append(budget)
+
+        sections = []
+        for property_id, records in grouped.items():
+            prop = property_by_id.get(property_id, {})
+            property_name = prop.get("name") or f"Property {property_id}"
+            property_subtitle = " · ".join(
+                value for value in (prop.get("kind"), prop.get("city")) if value
+            )
+            table_rows = []
+            for budget in sorted(records, key=lambda row: int(row.get("budget_id") or 0), reverse=True):
+                status = str(budget.get("budget_status") or "Unknown")
+                currency = str(budget.get("currency") or "USD")
+                try:
+                    amount = float(budget.get("budget_amount") or 0)
+                    amount_text = f"{currency} {amount:,.2f}"
+                except (TypeError, ValueError):
+                    amount_text = str(budget.get("budget_amount") or "—")
+                badge = status_badge(status) if status in STATUSES else html.Span(
+                    status, style={"background": "#eef0f3", "color": "#596575",
+                                   "borderRadius": "20px", "padding": "4px 8px",
+                                   "fontSize": "10px", "fontWeight": "700"}
+                )
+                table_rows.append(html.Tr([
+                    html.Td(str(budget.get("budget_id") or "—")),
+                    html.Td(str(budget.get("fiscal_year") or fiscal_year)),
+                    html.Td(badge),
+                    html.Td(amount_text, style={"textAlign": "right", "fontWeight": "700"}),
+                    html.Td(str(budget.get("owner_name") or "—")),
+                ], style={"borderBottom": "1px solid #edf0f3"}))
+            sections.append(html.Div([
+                html.Div([
+                    html.Div(property_name, style={"fontSize": "13px", "fontWeight": "800", "color": "#18344b"}),
+                    html.Div(property_subtitle, style={"fontSize": "10px", "color": "#718096"}),
+                ], style={"padding": "12px 14px", "borderBottom": "1px solid #e5eaf0"}),
+                html.Div([
+                    html.Table([
+                        html.Thead(html.Tr([
+                            html.Th(label) for label in
+                            ("BUDGET ID", "FISCAL YEAR", "STATUS", "BUDGET AMOUNT", "BUDGET OWNER")
+                        ])),
+                        html.Tbody(table_rows),
+                    ], style={"width": "100%", "fontSize": "10px", "borderCollapse": "collapse"}),
+                ], style={"padding": "0 14px 10px", "overflowX": "auto"}),
+            ], style={"background": "white", "border": "1px solid #e0e6eb",
+                      "borderRadius": "11px", "marginBottom": "12px",
+                      "boxShadow": "0 2px 7px rgba(20,45,70,.04)"}))
+
+        if not sections:
+            content = dbc.Alert(
+                f"No existing budgets were found for FY{fiscal_year}.",
+                color="info", className="mb-0"
+            )
+        else:
+            content = html.Div(sections)
+        return html.Div([
+            html.Div([
+                dcc.Link("← Back to Dashboard", href=get_relative_path("/"),
+                         style={"fontSize": "11px", "color": "#17618f", "textDecoration": "none"}),
+                html.H3("Existing Budgets", style={"fontSize": "21px", "fontWeight": "800",
+                                                    "color": "#173c59", "margin": "12px 0 3px"}),
+                html.Div(f"FY{fiscal_year} · {len(budgets)} budget record(s) across {len(grouped)} properties",
+                         style={"fontSize": "11px", "color": "#718096", "marginBottom": "16px"}),
+            ]),
+            content,
+        ], style=page_style)
+    except Exception as exc:
+        return html.Div([
+            dcc.Link("← Back to Dashboard", href=get_relative_path("/"),
+                     style={"fontSize": "11px", "color": "#17618f", "textDecoration": "none"}),
+            html.H3("Existing Budgets", style={"color": "#173c59"}),
+            dbc.Alert(
+                ["Unable to load existing budgets from Unity Catalog. Check app table permissions. ",
+                 html.Code(str(exc))],
+                color="danger",
+            ),
+        ], style=page_style)
+
+
 # Keep the original property dashboard as-is and route the new page separately.
 dash_app.layout = html.Div([
     dcc.Location(id="app-url", refresh=False),
@@ -262,6 +354,8 @@ def display_app_page(pathname):
     if normalized_path in ("/new-budget", "new-budget") or normalized_path.endswith("/new-budget"):
         from new_budget import layout as new_budget_layout
         return new_budget_layout()
+    if normalized_path in ("/existing-budgets", "existing-budgets") or normalized_path.endswith("/existing-budgets"):
+        return existing_budgets_layout()
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
@@ -276,9 +370,12 @@ def display_app_page(pathname):
 @dash_app.callback(
     Output("app-url", "pathname"),
     Input("new-budget-button", "n_clicks"),
+    Input("open-existing-budgets-button", "n_clicks"),
     prevent_initial_call=True,
 )
-def open_new_budget_page(_clicks):
+def open_budget_page(_new_clicks, _existing_clicks):
+    if ctx.triggered_id == "open-existing-budgets-button":
+        return get_relative_path("/existing-budgets")
     return get_relative_path("/new-budget")
 
 
