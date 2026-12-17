@@ -72,11 +72,9 @@ def line_row(kind, index):
         html.Td([
             dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index},
                        color="primary", outline=True, size="sm", title="Duplicate line",
-                       **{"aria-label": "Duplicate line"},
                        style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px", "marginRight": "4px"}),
             dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index},
                        color="danger", outline=True, size="sm", title="Delete line",
-                       **{"aria-label": "Delete line"},
                        style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"}),
         ], style={"whiteSpace": "nowrap"}),
     ], style={"background": "white", "verticalAlign": "middle"})
