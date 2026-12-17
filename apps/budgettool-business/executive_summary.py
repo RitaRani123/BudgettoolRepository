@@ -78,6 +78,7 @@ def layout():
 
     segments = {}
     attention_properties = []
+    risk_properties = []
     for prop in properties:
         segment = prop.get("kind") or "Unclassified"
         row = segments.setdefault(segment, {
@@ -95,11 +96,13 @@ def layout():
             row["pending"] += 1
         if forecast_value > budget_value and budget_value > 0:
             row["alerts"] += 1
+            risk_properties.append(prop)
         if str(prop.get("status") or "").casefold() in ("in review", "rejected", "no budget") or (
             forecast_value > budget_value and budget_value > 0
         ):
             attention_properties.append(prop)
 
+    risk_budget = sum(float(prop.get("amount") or 0) for prop in risk_properties)
     segment_names = sorted(segments)
     chart = go.Figure()
     chart.add_bar(name="Approved / planned", x=segment_names,
@@ -222,12 +225,24 @@ def layout():
                          style={"fontSize": "8px", "color": MUTED}),
             ], style={"marginBottom": "9px"}),
             dbc.Row([
-                dbc.Col(_metric("Approved budget", _money(approved, True), "Approved budgets", "#6c8eaa"), xs=6, md=4, xl=2),
-                dbc.Col(_metric("Actual spend", _money(actual, True), f"{utilization:.1f}% of approved", "#2f668b"), xs=6, md=4, xl=2),
-                dbc.Col(_metric("Year-end forecast", _money(forecast, True), "Current forecast", "#d99a36"), xs=6, md=4, xl=2),
-                dbc.Col(_metric("Forecast variance", _money(variance, True), f"{(variance / approved * 100):+.1f}% vs approved" if approved else "No approved budget", "#b66b55"), xs=6, md=4, xl=2),
-                dbc.Col(_metric("Pending approvals", f"{pending:,}", "Awaiting review", "#7b8fa3"), xs=6, md=4, xl=2),
-                dbc.Col(_metric("Open alerts", f"{open_alerts:,}", "Forecast above budget", "#c47b36"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Approved budget", _money(approved, True),
+                                f"{len(segments)} product types · {len(properties)} properties · FY{fiscal_year}",
+                                "#6c8eaa"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Spend to date", _money(actual, True),
+                                f"{utilization:.1f}% of approved budget",
+                                "#2f668b"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Committed", "—",
+                                "Commitment data is not available in the current Unity Catalog tables",
+                                "#7b8fa3"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Forecast year-end", _money(forecast, True),
+                                f"{(variance / approved * 100):+.1f}% vs approved" if approved else "No approved budget",
+                                "#d99a36"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Budget at risk", _money(risk_budget, True),
+                                f"{len(risk_properties)} properties forecast above approved budget",
+                                "#c47b36"), xs=6, md=4, xl=2),
+                dbc.Col(_metric("Pending approvals", f"{pending:,}",
+                                "Awaiting review · aging is not available",
+                                "#7b8fa3"), xs=6, md=4, xl=2),
             ], className="g-2 mb-2"),
             dbc.Row([
                 dbc.Col(_panel("Budget, spend and forecast by property type",
