@@ -352,7 +352,7 @@ def layout():
                                        style={"fontSize": "9px", "color": MUTED, "paddingTop": "12px"})],
                              id="monthly-rollup-card",
                              style={"display": "none", "background": "white", "border": f"1px solid {BORDER}", "borderRadius": "9px", "padding": "12px"}),
-                ], style={"display": "grid", "gridTemplateColumns": "minmax(0, 1fr)", "gap": "20px"}),
+                ], style={"display": "grid", "gridTemplateColumns": "minmax(280px, .8fr) minmax(500px, 1.2fr)", "gap": "20px", "alignItems": "start"}),
             ], style={"marginBottom": "12px"}),
             html.Div(id="new-budget-message"),
             dcc.Input(id="new-budget-owner-fallback", type="text", value="", style={"display": "none"}),
