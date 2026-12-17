@@ -1105,6 +1105,20 @@ def update_property_kpis(_pathname):
         return (message, message, message, message, message, message)
 
 
+
+@dash_app.callback(
+    Output("new-budget-filter-fiscal-year", "value"),
+    Output("new-budget-filter-period", "value"),
+    Output("new-budget-filter-business-unit", "value"),
+    Output("new-budget-filter-property", "value", allow_duplicate=True),
+    Input("new-budget-reset-filters", "n_clicks"),
+    prevent_initial_call=True,
+)
+def reset_new_budget_scope_filters(_clicks):
+    """Restore the default New Budget scope shown in the planning header."""
+    return int(os.environ.get("BUDGET_FISCAL_YEAR", "2026")), "Q1", "All business units", "ALL"
+
+
 security.init_app(server, extra_script_sources=dash_app.csp_hashes())
 
 if __name__ == "__main__":
