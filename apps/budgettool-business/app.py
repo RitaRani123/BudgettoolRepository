@@ -313,15 +313,19 @@ def update_budget_detail_completion(cost_center, owner, tier, property_year, cur
     Input('new-budget-function', 'value'),
     Input('new-budget-scenario', 'value'),
     Input('new-budget-period', 'value'),
+    Input('new-budget-property-fiscal-year', 'value'),
+    Input('new-budget-currency', 'value'),
+    Input('new-budget-department', 'value'),
     Input('new-budget-assumptions', 'value'),
     Input('new-budget-notes', 'value'),
     Input({'type': 'budget-line-amount', 'kind': ALL, 'index': ALL}, 'value'),
     Input({'type': 'budget-line-qty', 'kind': ALL, 'index': ALL}, 'value'),
     Input({'type': 'budget-line-unit-cost', 'kind': ALL, 'index': ALL}, 'value'),
 )
-def update_top_budget_workflow(name, property_id, function_name, scenario, period, assumptions, notes, amounts, quantities, unit_costs):
+def update_top_budget_workflow(name, property_id, function_name, scenario, period, property_year, currency, department, assumptions, notes, amounts, quantities, unit_costs):
     required_values = (name, property_id, function_name, scenario, period)
     details_count = sum(value not in (None, '') and (not isinstance(value, str) or value.strip() != '') for value in required_values)
+    property_count = sum(value not in (None, '') for value in (property_year, currency, department))
     assumptions_count = sum(bool((value or '').strip()) for value in (assumptions, notes))
     line_count = 0
     for i, amount in enumerate(amounts or []):
@@ -338,7 +342,7 @@ def update_top_budget_workflow(name, property_id, function_name, scenario, perio
     review_ready = details_count == 5 and line_count > 0
     progress = round(((details_count + assumptions_count + (1 if line_count else 0)) / 8) * 100)
     return (
-        f'{details_count}/5 required',
+        f'{details_count}/5 required · Property {property_count}/3',
         f'{assumptions_count}/2 completed' if assumptions_count else 'Empty',
         f'{line_count} with amounts',
         'Ready to review' if review_ready else 'Pending',
