@@ -128,7 +128,8 @@ def layout():
                   hovertemplate="<b>%{x}</b><br>Forecast year-end: $%{customdata[0]:,.0f}<extra></extra>",
                   marker_color="#e8a23b")
     chart.update_layout(
-        barmode="group", height=230,
+        barmode="group", hovermode="x unified", height=230,
+        hoverlabel={"bgcolor": "#17212b", "font": {"color": "white", "size": 10}},
         margin={"l": 28, "r": 8, "t": 8, "b": 35},
         paper_bgcolor="white", plot_bgcolor="white",
         font={"family": "Arial, sans-serif", "size": 8, "color": "#617386"},
