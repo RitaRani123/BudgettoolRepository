@@ -91,7 +91,8 @@ def layout():
         {"label": f'{row["name"]} · {row.get("city", "")}', "value": str(row["property_id"])}
         for row in properties
     ]
-    property_options.insert(0, {"label": "Central Plaza · Example property", "value": "1"})
+    # Use only real Unity Catalog properties; a hard-coded example ID can collide
+    # with a real property ID and make the dropdown selection ambiguous.
     select_style = {"fontSize": "11px"}
     step = lambda n, name, sub, target, status_id: html.A([
         html.Span(str(n), style={"background": "#e8f0f7", "color": PRIMARY, "borderRadius": "50%",
