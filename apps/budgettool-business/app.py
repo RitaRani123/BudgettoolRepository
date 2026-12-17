@@ -360,6 +360,85 @@ def append_revenue_line(_clicks, current_rows):
 
 
 @dash_app.callback(
+    Output("expense-lines-container", "children", allow_duplicate=True),
+    Output("revenue-lines-container", "children", allow_duplicate=True),
+    Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
+    Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
+    State("expense-lines-container", "children"),
+    State("revenue-lines-container", "children"),
+    prevent_initial_call=True,
+)
+def manage_budget_line_rows(_duplicate_clicks, _delete_clicks, expense_rows, revenue_rows):
+    import copy
+
+    action = ctx.triggered_id
+    if not isinstance(action, dict):
+        return no_update, no_update
+
+    kind = action.get("kind")
+    target_index = action.get("index")
+    rows = list(expense_rows or []) if kind == "expense" else list(revenue_rows or [])
+
+    def find_line_index(node):
+        if isinstance(node, dict):
+            props = node.get("props", {})
+            component_id = props.get("id")
+            if isinstance(component_id, dict) and component_id.get("type") == "budget-line-category":
+                return component_id.get("index")
+            for child in props.get("children", []) if isinstance(props.get("children"), list) else [props.get("children")]:
+                found = find_line_index(child)
+                if found is not None:
+                    return found
+        elif isinstance(node, list):
+            for child in node:
+                found = find_line_index(child)
+                if found is not None:
+                    return found
+        return None
+
+    def next_index(items):
+        indexes = [find_line_index(row) for row in items]
+        indexes = [value for value in indexes if isinstance(value, int)]
+        return max(indexes, default=-1) + 1
+
+    if action.get("type") == "budget-line-delete":
+        rows = [row for row in rows if find_line_index(row) != target_index]
+        if kind == "expense" and not rows:
+            rows = [html.Tr(html.Td("No expense lines yet.", colSpan=10,
+                style={"fontSize": "9px", "fontStyle": "italic", "color": "#718096",
+                       "padding": "12px 10px", "background": "white"}), id="expense-empty-state")]
+    elif action.get("type") == "budget-line-duplicate":
+        source = next((row for row in rows if find_line_index(row) == target_index), None)
+        if source is not None:
+            cloned = copy.deepcopy(source)
+            new_index = next_index(rows)
+
+            def replace_index(node):
+                if isinstance(node, dict):
+                    props = node.get("props", {})
+                    component_id = props.get("id")
+                    if isinstance(component_id, dict) and component_id.get("kind") == kind and "index" in component_id:
+                        component_id["index"] = new_index
+                    children = props.get("children")
+                    if isinstance(children, list):
+                        for child in children:
+                            replace_index(child)
+                    elif isinstance(children, dict):
+                        replace_index(children)
+
+            replace_index(cloned)
+            try:
+                cloned["props"]["children"][0]["props"]["children"] = str(len(rows) + 1)
+            except (KeyError, IndexError, TypeError):
+                pass
+            rows.append(cloned)
+
+    if kind == "expense":
+        return rows, no_update
+    return no_update, rows
+
+
+@dash_app.callback(
     Output("total-expenses-value", "children"),
     Output("total-revenue-value", "children"),
     Output("net-budget-value", "children"),
