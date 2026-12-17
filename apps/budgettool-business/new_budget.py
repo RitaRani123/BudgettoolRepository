@@ -104,56 +104,63 @@ def layout():
               "border": f"1px solid {BORDER}", "borderRadius": "20px", "background": "white",
               "fontSize": "10px", "minWidth": "120px", "textDecoration": "none", "color": INK, "cursor": "pointer"})
     card_style = {"border": f"1px solid {BORDER}", "borderRadius": "9px", "background": "white"}
-    def scope_pill(label, control, width):
-        return html.Div([
-            html.Span(label, style={"fontSize": "9px", "color": MUTED, "whiteSpace": "nowrap"}),
-            control,
-        ], style={"display": "flex", "alignItems": "center", "gap": "5px",
-                  "height": "32px", "padding": "3px 10px", "border": f"1px solid {BORDER}",
-                  "borderRadius": "18px", "background": "white", "width": width,
-                  "minWidth": "0", "boxSizing": "border-box"})
-
-    scope_dropdown_style = {"fontSize": "10px", "minWidth": "0"}
     return html.Div([
-        # Compact scope filters across the top, matching the supplied planning header.
+        # Header and workflow navigation
         html.Div([
             html.Div([
-                scope_pill("Fiscal year:", dropdown("new-budget-filter-fiscal-year", [
+                dcc.Link("‹ All budgets", href=get_relative_path("/"),
+                         style={"fontSize": "10px", "color": "#536a7e", "textDecoration": "none",
+                                "border": f"1px solid {BORDER}", "borderRadius": "18px", "padding": "5px 10px"}),
+                html.Span("BUD-PRP-26-065", style={"fontSize": "12px", "fontWeight": "800", "color": INK}),
+                html.Span("v1", style={"fontSize": "9px", "color": MUTED}),
+                html.Span("✦ Not saved yet", style={"fontSize": "9px", "color": "#9a7624"}),
+            ], style={"display": "flex", "alignItems": "center", "gap": "10px"}),
+            html.Div([
+                dbc.Button("Tools", color="light", outline=True, size="sm", style={"fontSize": "9px"}),
+                dcc.Link("Cancel", href=get_relative_path("/"),
+                         style={"fontSize": "10px", "color": "#4d6071", "padding": "7px 12px",
+                                "border": f"1px solid {BORDER}", "borderRadius": "6px", "textDecoration": "none"}),
+                dbc.Button("Save draft", color="light", outline=True, size="sm", style={"fontSize": "9px"}),
+                dbc.Button("➤ Save & submit", id="save-new-budget", color="primary", size="sm",
+                           style={"fontSize": "9px", "background": PRIMARY}),
+            ], style={"display": "flex", "alignItems": "center", "gap": "7px"}),
+        ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
+                  "padding": "10px 14px", "background": "white", "borderBottom": f"1px solid {BORDER}",
+                  "flexWrap": "wrap", "gap": "8px"}),
+        # New Budget page scope filters (calendar-year convention).
+        html.Div([
+            html.Div("BUDGET SCOPE", style={"fontSize": "9px", "fontWeight": "800",
+                                             "letterSpacing": ".6px", "color": MUTED,
+                                             "marginBottom": "7px"}),
+            html.Div([
+                field("Fiscal year", dropdown("new-budget-filter-fiscal-year", [
                     {"label": "FY2025", "value": 2025},
                     {"label": "FY2026", "value": 2026},
                     {"label": "FY2027", "value": 2027},
-                ], value=fiscal_year), "138px"),
-                scope_pill("Budget period:", dropdown("new-budget-filter-period", [
-                    {"label": "Q1", "value": "Q1"},
-                    {"label": "Q2", "value": "Q2"},
-                    {"label": "Q3", "value": "Q3"},
-                    {"label": "Q4", "value": "Q4"},
-                    {"label": "H1", "value": "H1"},
-                    {"label": "H2", "value": "H2"},
-                    {"label": "Annual", "value": "Full year"},
-                ], value="Q1"), "132px"),
-                scope_pill("Business unit:", dropdown("new-budget-filter-business-unit", [
+                ], value=fiscal_year)),
+                field("Budget period", dropdown("new-budget-filter-period", [
+                    {"label": "Q1 · Jan–Mar", "value": "Q1"},
+                    {"label": "Q2 · Apr–Jun", "value": "Q2"},
+                    {"label": "Q3 · Jul–Sep", "value": "Q3"},
+                    {"label": "Q4 · Oct–Dec", "value": "Q4"},
+                    {"label": "H1 · Jan–Jun", "value": "H1"},
+                    {"label": "H2 · Jul–Dec", "value": "H2"},
+                    {"label": "Full year · Jan–Dec", "value": "Full year"},
+                ], value="Full year")),
+                field("Business unit", dropdown("new-budget-filter-business-unit", [
                     {"label": "Residential Portfolio", "value": "Residential Portfolio"},
                     {"label": "Commercial Portfolio", "value": "Commercial Portfolio"},
                     {"label": "Corporate", "value": "Corporate"},
                     {"label": "All business units", "value": "All business units"},
-                ], value="All business units"), "210px"),
-                scope_pill("Property:", dropdown("new-budget-filter-property", [
+                ], value="All business units")),
+                field("Property", dropdown("new-budget-filter-property", [
                     {"label": "All property", "value": "ALL"},
-                ], value="ALL"), "160px"),
-                dbc.Button([html.I(className="bi bi-arrow-counterclockwise me-1"), "Reset"],
-                           id="new-budget-reset-filters", color="light", outline=True, size="sm",
-                           style={"fontSize": "9px", "height": "32px", "borderRadius": "18px",
-                                  "padding": "4px 11px", "whiteSpace": "nowrap"}),
-            ], style={"display": "flex", "alignItems": "center", "gap": "7px",
-                      "flexWrap": "wrap", "minWidth": "0"}),
-            dbc.Button([html.I(className="bi bi-bookmark me-1"), "Views"],
-                       id="new-budget-views", color="light", outline=True, size="sm",
-                       style={"fontSize": "9px", "height": "32px", "borderRadius": "18px",
-                              "padding": "4px 12px", "marginLeft": "auto", "whiteSpace": "nowrap"}),
-        ], style={"display": "flex", "alignItems": "center", "gap": "10px",
-                  "padding": "10px 14px", "background": "#f4f7fa",
-                  "flexWrap": "wrap"}),
+                ], value="ALL")),
+            ], style={"display": "grid", "gridTemplateColumns": "repeat(4, minmax(0, 1fr))",
+                      "gap": "12px"}),
+        ], style={"background": "white", "border": f"1px solid {BORDER}",
+                  "borderRadius": "9px", "padding": "10px 14px", "margin": "10px 14px",
+                  "boxShadow": "0 1px 4px rgba(20,45,65,.04)"}),
         # Page title and description.
         html.Div([
             html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800",
