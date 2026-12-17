@@ -143,20 +143,6 @@ def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
                 html.Div("Monthly budget, actual and forecast comparison",
                          style={"fontSize": "10px", "color": "#788696"}),
             ]),
-            html.Div([
-                html.Div([
-                    html.Div("ANNUAL APPROVED BUDGET",
-                             style={"fontSize": "8px", "fontWeight": "700", "color": "#788696"}),
-                    html.Div(_money(annual_budget),
-                             style={"fontSize": "14px", "fontWeight": "700", "color": "#18344b"}),
-                ], style={"padding": "8px 11px", "background": "#f2f6fa", "borderRadius": "7px"}),
-                html.Div([
-                    html.Div("YEAR-END FORECAST",
-                             style={"fontSize": "8px", "fontWeight": "700", "color": "#788696"}),
-                    html.Div(_money(annual_forecast),
-                             style={"fontSize": "14px", "fontWeight": "700", "color": "#18344b"}),
-                ], style={"padding": "8px 11px", "background": "#f2f6fa", "borderRadius": "7px"}),
-            ], style={"display": "flex", "gap": "8px", "flexWrap": "wrap"}),
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
                   "gap": "12px", "flexWrap": "wrap", "marginBottom": "8px"}),
         dcc.Graph(figure=figure, config={"displayModeBar": False}, responsive=True),
