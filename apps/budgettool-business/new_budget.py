@@ -70,12 +70,14 @@ def line_row(kind, index):
         html.Td("—", style={"textAlign": "right", "color": MUTED}),
         html.Td("New", style={"textAlign": "right", "color": MUTED}),
         html.Td([
-            dbc.Button("Duplicate", id={"type": "budget-line-duplicate", "kind": kind, "index": index},
-                       color="primary", outline=True, size="sm", title="Duplicate this line",
-                       style={"fontSize": "8px", "fontWeight": "700", "padding": "3px 6px", "minWidth": "58px", "marginRight": "4px"}),
-            dbc.Button("Delete", id={"type": "budget-line-delete", "kind": kind, "index": index},
-                       color="danger", outline=True, size="sm", title="Delete this line",
-                       style={"fontSize": "8px", "fontWeight": "700", "padding": "3px 6px", "minWidth": "48px"}),
+            dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index},
+                       color="primary", outline=True, size="sm", title="Duplicate line",
+                       **{"aria-label": "Duplicate line"},
+                       style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px", "marginRight": "4px"}),
+            dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index},
+                       color="danger", outline=True, size="sm", title="Delete line",
+                       **{"aria-label": "Delete line"},
+                       style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"}),
         ], style={"whiteSpace": "nowrap"}),
     ], style={"background": "white", "verticalAlign": "middle"})
 
