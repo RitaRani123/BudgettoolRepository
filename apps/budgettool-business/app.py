@@ -11,7 +11,7 @@ import app_diagnostics  # noqa: E402
 app_diagnostics.install_diagnostics()
 
 import os
-from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path
+from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path, no_update
 import dash_bootstrap_components as dbc
 
 import security
@@ -178,6 +178,7 @@ property_layout = html.Div([
     ], style={"height": "54px", "background": "#102f4b", "color": "white", "display": "flex",
               "alignItems": "center", "padding": "0 20px", "gap": "15px"}),
     html.Div([
+        html.Div(id="budget-created-message"),
         # Welcome banner
         html.Div([
             html.Div("▣  Tuesday, 15 December", style={"fontSize": "10px", "color": "#526d83",
@@ -187,7 +188,7 @@ property_layout = html.Div([
                      style={"fontSize": "11px", "color": "#526579"}),
             html.Div("workspace: every property and where its budget stands.", style={"fontSize": "11px", "color": "#526579"}),
             html.Div([
-                dbc.Button("+ New budget", color="primary", size="sm", className="me-2"),
+                dbc.Button("+ New budget", id="new-budget-button", color="primary", size="sm", className="me-2"),
                 dbc.Button("▱ Open existing", color="light", size="sm", className="me-2"),
                 dbc.Button("◈ Submitted  11", color="light", size="sm", className="me-2"),
                 dbc.Button("↻ Rollover", color="light", size="sm", className="me-2"),
@@ -258,6 +259,9 @@ dash_app.layout = html.Div([
 )
 def display_app_page(pathname):
     normalized_path = (pathname or "").split("?", 1)[0].rstrip("/")
+    if normalized_path in ("/new-budget", "new-budget") or normalized_path.endswith("/new-budget"):
+        from new_budget import layout as new_budget_layout
+        return new_budget_layout()
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
@@ -266,6 +270,58 @@ def display_app_page(pathname):
         from property_detail import layout as property_detail_layout
         return property_detail_layout(route_parts[-1])
     return property_layout
+
+
+
+@dash_app.callback(
+    Output("app-url", "pathname"),
+    Input("new-budget-button", "n_clicks"),
+    prevent_initial_call=True,
+)
+def open_new_budget_page(_clicks):
+    return get_relative_path("/new-budget")
+
+
+@dash_app.callback(
+    Output("app-url", "pathname", allow_duplicate=True),
+    Output("new-budget-message", "children"),
+    Input("save-new-budget", "n_clicks"),
+    State("new-budget-property", "value"),
+    State("new-budget-fiscal-year", "value"),
+    State("new-budget-amount", "value"),
+    State("new-budget-owner", "value"),
+    State("new-budget-currency", "value"),
+    prevent_initial_call=True,
+)
+def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
+    from services.budget_service import create_budget
+    try:
+        create_budget(
+            property_id=property_id,
+            fiscal_year=fiscal_year,
+            amount=amount,
+            owner_name=owner,
+            currency=currency,
+        )
+        return get_relative_path("/?budget_created=1"), ""
+    except Exception as exc:
+        return no_update, dbc.Alert(
+            f"Unable to save budget: {exc}", color="danger", className="mt-3"
+        )
+
+
+@dash_app.callback(
+    Output("budget-created-message", "children"),
+    Input("app-url", "search"),
+)
+def show_budget_created_message(search):
+    from urllib.parse import parse_qs
+    if "budget_created" in parse_qs((search or "").lstrip("?")):
+        return dbc.Alert(
+            "New budget saved successfully. Budget summary, table and KPIs have been refreshed.",
+            color="success", dismissable=True, className="mb-3"
+        )
+    return ""
 
 
 @dash_app.callback(
