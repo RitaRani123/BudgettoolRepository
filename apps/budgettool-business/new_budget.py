@@ -175,7 +175,9 @@ def layout():
                           "gap": "14px", "padding": "12px 14px"}),
                 html.Div([
                     dcc.Tabs(id="new-budget-detail-tabs", value="ownership", children=[
-                        dcc.Tab(label=html.Div([
+                        dcc.Tab(style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap"},
+                                selected_style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap", "borderTop": f"2px solid {PRIMARY}", "backgroundColor": "#f4f7fa"},
+                                label=html.Div([
                             html.Span("♙  Ownership", style={"fontWeight": "700"}),
                             html.Span("0/3", id="ownership-completion-count", style={"marginLeft": "7px", "fontSize": "9px", "fontWeight": "700", "color": "#64748b", "background": "#edf1f5", "borderRadius": "10px", "padding": "2px 6px"}),
                         ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="ownership", children=html.Div([
@@ -198,7 +200,9 @@ def layout():
                                 {"label": "Tier 3", "value": "Tier 3"},
                             ]), "Only for tiered properties."),
                         ], style={"display": "grid", "gridTemplateColumns": "repeat(3, minmax(0, 1fr))", "gap": "14px", "padding": "14px 13px 16px", "alignItems": "start"})),
-                        dcc.Tab(label=html.Div([
+                        dcc.Tab(style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap"},
+                                selected_style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap", "borderTop": f"2px solid {PRIMARY}", "backgroundColor": "#f4f7fa"},
+                                label=html.Div([
                             html.Span("⚙  Property details", style={"fontWeight": "700"}),
                             html.Span("0/3", id="property-completion-count", style={"marginLeft": "7px", "fontSize": "9px", "fontWeight": "700", "color": "#64748b", "background": "#edf1f5", "borderRadius": "10px", "padding": "2px 6px"}),
                         ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="property", children=html.Div([
@@ -216,7 +220,9 @@ def layout():
                                 {"label": "Maintenance", "value": "Maintenance"}, {"label": "Leasing", "value": "Leasing"},
                             ])),
                         ], style={"display": "grid", "gridTemplateColumns": "repeat(3, minmax(0, 1fr))", "gap": "14px", "padding": "14px 13px 16px", "alignItems": "start"})),
-                        dcc.Tab(label=html.Div([
+                        dcc.Tab(style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap"},
+                                selected_style={"width": "auto", "flex": "0 0 auto", "padding": "5px 11px", "fontSize": "10px", "whiteSpace": "nowrap", "borderTop": f"2px solid {PRIMARY}", "backgroundColor": "#f4f7fa"},
+                                label=html.Div([
                             html.Span("▤  Assumptions & notes", style={"fontWeight": "700"}),
                             html.Span("0/2", id="notes-completion-count", style={"marginLeft": "7px", "fontSize": "9px", "fontWeight": "700", "color": "#64748b", "background": "#edf1f5", "borderRadius": "10px", "padding": "2px 6px"}),
                         ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="notes", children=html.Div([
@@ -225,7 +231,8 @@ def layout():
                             field("Notes", dcc.Textarea(id="new-budget-notes", placeholder="Add notes for reviewers…",
                                   style={"width": "100%", "minHeight": "65px", "fontSize": "11px", "border": f"1px solid {BORDER}", "borderRadius": "7px", "padding": "8px"})),
                         ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "14px 13px 16px"})),
-                    ], parent_style={"border": f"1px solid {BORDER}", "borderRadius": "9px", "overflow": "hidden"},
+                    ], style={"display": "flex", "justifyContent": "flex-start", "alignItems": "stretch", "height": "34px", "fontSize": "10px"},
+                       parent_style={"border": f"1px solid {BORDER}", "borderRadius": "9px", "overflow": "hidden"},
                        colors={"border": BORDER, "primary": PRIMARY, "background": "white", "background": "#f4f7fa"}),
                 ], style={"margin": "0 14px 14px", **card_style}),
             ], style={**card_style, "marginBottom": "12px"}),
