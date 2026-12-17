@@ -458,16 +458,17 @@ def update_top_budget_workflow(name, property_id, function_name, scenario, perio
     Output("new-budget-owning-entity", "value"),
     Output("selected-property-context", "children"),
     Input("new-budget-property", "value"),
+    State("new-budget-fiscal-year", "value"),
     prevent_initial_call=True,
 )
-def populate_selected_property_details(property_id):
+def populate_selected_property_details(property_id, selected_fiscal_year):
     if property_id in (None, ""):
         return None, None, None, None, None, "Select a property to load its profile and budget history."
 
     try:
         from services.property_service import get_property_budget_context
         context = get_property_budget_context(
-            property_id, int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+            property_id, int(selected_fiscal_year or 2026)
         )
         if not context:
             return "Property Operations", "Demo Administrator", None, None, None, dbc.Alert(
@@ -561,6 +562,56 @@ def populate_selected_property_details(property_id):
         return "Property Operations", "Demo Administrator", None, None, None, dbc.Alert(
             f"Unable to load property context: {exc}", color="warning", className="mb-0"
         )
+
+
+@dash_app.callback(
+    Output("new-budget-property", "options"),
+    Output("new-budget-property", "value"),
+    Output("new-budget-filter-property", "options"),
+    Output("new-budget-filter-property", "value"),
+    Output("new-budget-fiscal-year", "value"),
+    Input("new-budget-filter-fiscal-year", "value"),
+    Input("new-budget-filter-business-unit", "value"),
+    Input("new-budget-filter-property", "value"),
+    State("new-budget-property", "value"),
+    prevent_initial_call=False,
+)
+def apply_new_budget_scope_filters(fiscal_year, business_unit, scoped_property, selected_property):
+    """Apply NewBudget-only scope filters and keep the actual property selector valid."""
+    from services.property_service import get_properties
+
+    year = int(fiscal_year or 2026)
+    properties = get_properties(fiscal_year=year)
+
+    def in_business_unit(row):
+        kind = str(row.get("kind") or "").strip().casefold()
+        name = str(row.get("name") or "").strip().casefold()
+        if business_unit == "Residential Portfolio":
+            return kind == "residential"
+        if business_unit == "Commercial Portfolio":
+            return kind in ("office", "retail")
+        if business_unit == "Corporate":
+            return name == "head office"
+        return True
+
+    filtered = [row for row in properties if in_business_unit(row)]
+    options = [
+        {"label": f'{row["name"]} · {row.get("city", "")}', "value": str(row["property_id"])}
+        for row in filtered
+    ]
+    filter_options = [{"label": "All property", "value": "ALL"}] + options
+    valid_ids = {option["value"] for option in options}
+
+    actual_value = str(selected_property) if selected_property not in (None, "") else None
+    if actual_value not in valid_ids:
+        actual_value = None
+    scope_value = str(scoped_property or "ALL")
+    if scope_value not in valid_ids and scope_value != "ALL":
+        scope_value = "ALL"
+    if scope_value != "ALL":
+        actual_value = scope_value
+
+    return options, actual_value, filter_options, scope_value, year
 
 
 @dash_app.callback(
