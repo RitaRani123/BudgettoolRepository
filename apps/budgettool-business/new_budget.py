@@ -105,28 +105,6 @@ def layout():
               "fontSize": "10px", "minWidth": "120px", "textDecoration": "none", "color": INK, "cursor": "pointer"})
     card_style = {"border": f"1px solid {BORDER}", "borderRadius": "9px", "background": "white"}
     return html.Div([
-        # Header and workflow navigation
-        html.Div([
-            html.Div([
-                dcc.Link("‹ All budgets", href=get_relative_path("/"),
-                         style={"fontSize": "10px", "color": "#536a7e", "textDecoration": "none",
-                                "border": f"1px solid {BORDER}", "borderRadius": "18px", "padding": "5px 10px"}),
-                html.Span("BUD-PRP-26-065", style={"fontSize": "12px", "fontWeight": "800", "color": INK}),
-                html.Span("v1", style={"fontSize": "9px", "color": MUTED}),
-                html.Span("✦ Not saved yet", style={"fontSize": "9px", "color": "#9a7624"}),
-            ], style={"display": "flex", "alignItems": "center", "gap": "10px"}),
-            html.Div([
-                dbc.Button("Tools", color="light", outline=True, size="sm", style={"fontSize": "9px"}),
-                dcc.Link("Cancel", href=get_relative_path("/"),
-                         style={"fontSize": "10px", "color": "#4d6071", "padding": "7px 12px",
-                                "border": f"1px solid {BORDER}", "borderRadius": "6px", "textDecoration": "none"}),
-                dbc.Button("Save draft", color="light", outline=True, size="sm", style={"fontSize": "9px"}),
-                dbc.Button("➤ Save & submit", id="save-new-budget", color="primary", size="sm",
-                           style={"fontSize": "9px", "background": PRIMARY}),
-            ], style={"display": "flex", "alignItems": "center", "gap": "7px"}),
-        ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
-                  "padding": "10px 14px", "background": "white", "borderBottom": f"1px solid {BORDER}",
-                  "flexWrap": "wrap", "gap": "8px"}),
         # Compact horizontal scope filters matching the supplied reference.
         html.Div([
             html.Div([
