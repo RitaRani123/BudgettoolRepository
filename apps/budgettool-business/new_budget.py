@@ -304,7 +304,12 @@ def layout():
                             dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
                                        style={"fontSize": "8px", "marginLeft": "8px"}),
                         ], colSpan=10, style={"background": "#eaf1f8", "padding": "7px"})])]),
-                        html.Tbody(id="expense-lines-container", children=[line_row("expense", 0)]),
+                        html.Tbody(id="expense-lines-container", children=[
+                            html.Tr(html.Td("No expense lines yet.", colSpan=10,
+                                style={"fontSize": "9px", "fontStyle": "italic", "color": MUTED,
+                                       "padding": "12px 10px", "background": "white"}),
+                                id="expense-empty-state")
+                        ]),
                         html.Tbody([html.Tr([html.Td([html.B("Total expenses", style={"fontSize": "9px"}),
                             html.Strong("$0.00", id="total-expenses-value", style={"float": "right"})],
                             colSpan=10, style={"background": "#f3f6f9", "padding": "9px 10px"})])]),
