@@ -389,15 +389,15 @@ def open_budget_page(_new_clicks, _existing_clicks):
     Input("new-budget-cost-center", "value"),
     Input("new-budget-owner", "value"),
     Input("new-budget-tier", "value"),
-    Input("new-budget-property-fiscal-year", "value"),
-    Input("new-budget-currency", "value"),
-    Input("new-budget-department", "value"),
+    Input("new-budget-property-type", "value"),
+    Input("new-budget-management-contract-ref", "value"),
+    Input("new-budget-owning-entity", "value"),
     Input("new-budget-assumptions", "value"),
     Input("new-budget-notes", "value"),
 )
-def update_budget_detail_completion(cost_center, owner, tier, property_year, currency, department, assumptions, notes):
+def update_budget_detail_completion(cost_center, owner, tier, property_type, contract_ref, owning_entity, assumptions, notes):
     ownership_count = sum(bool(value) for value in (cost_center, owner, tier))
-    property_count = sum(value not in (None, "") for value in (property_year, currency, department))
+    property_count = sum(bool((value or "").strip()) for value in (property_type, contract_ref, owning_entity))
     notes_count = sum(bool((value or "").strip()) for value in (assumptions, notes))
     return f"{ownership_count}/3", f"{property_count}/3", f"{notes_count}/2"
 
@@ -413,19 +413,19 @@ def update_budget_detail_completion(cost_center, owner, tier, property_year, cur
     Input('new-budget-function', 'value'),
     Input('new-budget-scenario', 'value'),
     Input('new-budget-period', 'value'),
-    Input('new-budget-property-fiscal-year', 'value'),
-    Input('new-budget-currency', 'value'),
-    Input('new-budget-department', 'value'),
+    Input('new-budget-property-type', 'value'),
+    Input('new-budget-management-contract-ref', 'value'),
+    Input('new-budget-owning-entity', 'value'),
     Input('new-budget-assumptions', 'value'),
     Input('new-budget-notes', 'value'),
     Input({'type': 'budget-line-amount', 'kind': ALL, 'index': ALL}, 'value'),
     Input({'type': 'budget-line-qty', 'kind': ALL, 'index': ALL}, 'value'),
     Input({'type': 'budget-line-unit-cost', 'kind': ALL, 'index': ALL}, 'value'),
 )
-def update_top_budget_workflow(name, property_id, function_name, scenario, period, property_year, currency, department, assumptions, notes, amounts, quantities, unit_costs):
+def update_top_budget_workflow(name, property_id, function_name, scenario, period, property_type, contract_ref, owning_entity, assumptions, notes, amounts, quantities, unit_costs):
     required_values = (name, property_id, function_name, scenario, period)
     details_count = sum(value not in (None, '') and (not isinstance(value, str) or value.strip() != '') for value in required_values)
-    property_count = sum(value not in (None, '') for value in (property_year, currency, department))
+    property_count = sum(bool((value or '').strip()) for value in (property_type, contract_ref, owning_entity))
     assumptions_count = sum(bool((value or '').strip()) for value in (assumptions, notes))
     line_count = 0
     for i, amount in enumerate(amounts or []):
@@ -453,13 +453,16 @@ def update_top_budget_workflow(name, property_id, function_name, scenario, perio
 @dash_app.callback(
     Output("new-budget-cost-center", "value"),
     Output("new-budget-owner", "value"),
+    Output("new-budget-property-type", "value"),
+    Output("new-budget-management-contract-ref", "value"),
+    Output("new-budget-owning-entity", "value"),
     Output("selected-property-context", "children"),
     Input("new-budget-property", "value"),
     prevent_initial_call=True,
 )
 def populate_selected_property_details(property_id):
     if property_id in (None, ""):
-        return None, None, "Select a property to load its profile and budget history."
+        return None, None, None, None, None, "Select a property to load its profile and budget history."
 
     try:
         from services.property_service import get_property_budget_context
@@ -467,7 +470,7 @@ def populate_selected_property_details(property_id):
             property_id, int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
         )
         if not context:
-            return "Property Operations", "Demo Administrator", dbc.Alert(
+            return "Property Operations", "Demo Administrator", None, None, None, dbc.Alert(
                 "Property details were not found for the selected fiscal year.",
                 color="warning", className="mb-0"
             )
@@ -493,6 +496,10 @@ def populate_selected_property_details(property_id):
 
         name = first_value(["property_name", "name"]) or "Selected property"
         kind = first_value(["property_type", "kind", "asset_type"])
+        contract_ref = first_value(["management_contract_ref", "management_contract_reference",
+                                    "management_contract_id", "contract_ref", "management_contract"])
+        owning_entity = first_value(["owning_entity", "owner_entity", "ownership_entity",
+                                     "legal_entity", "entity_name"])
         city = first_value(["city"])
         state = first_value(["state"])
         location = ", ".join(str(v) for v in (city, state) if v)
@@ -548,9 +555,10 @@ def populate_selected_property_details(property_id):
                          style={"fontSize": "9px", "color": "#34495e"}),
             ], style={"marginTop": "9px"}),
         ])
-        return "Property Operations", selected_owner, context_children
+        return ("Property Operations", selected_owner, str(kind or ""),
+                str(contract_ref or ""), str(owning_entity or ""), context_children)
     except Exception as exc:
-        return "Property Operations", "Demo Administrator", dbc.Alert(
+        return "Property Operations", "Demo Administrator", None, None, None, dbc.Alert(
             f"Unable to load property context: {exc}", color="warning", className="mb-0"
         )
 
