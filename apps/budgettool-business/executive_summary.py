@@ -332,6 +332,16 @@ def layout():
                     page_size=10,
                     export_format="csv",
                     export_headers="display",
+                    css=[
+                        {"selector": ".export",
+                         "rule": "float: right; display: block; margin: 0 0 8px auto; "
+                                 "font-size: 0; padding: 5px 10px; "
+                                 "border: 1px solid #dfe6ec; border-radius: 7px; "
+                                 "background: #fff; color: #173f5f; cursor: pointer;"},
+                        {"selector": ".export::after",
+                         "rule": "content: 'CSV'; font-size: 10px; font-weight: 700; "
+                                 "letter-spacing: .2px;"},
+                    ],
                     style_table={"overflowX": "auto", "minWidth": "100%"},
                     style_header={"backgroundColor": NAVY, "color": "white", "fontSize": "6px",
                                   "fontWeight": "800", "letterSpacing": ".2px", "padding": "6px 6px",
