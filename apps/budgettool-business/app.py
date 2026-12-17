@@ -485,61 +485,67 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
     money = lambda value: f"${value:,.2f}"
 
     category_totals = {}
-    for line in expenses + revenues:
-        key = (line["kind"], line["category"])
-        bucket = category_totals.setdefault(key, {"count": 0, "amount": 0.0})
-        bucket["count"] += 1
-        bucket["amount"] += line["amount"]
-    cell_style = {"padding": "7px 8px", "borderBottom": "1px solid #e8edf2", "verticalAlign": "middle"}
-    text_cell_style = {**cell_style, "textAlign": "left"}
-    number_cell_style = {**cell_style, "textAlign": "right", "fontVariantNumeric": "tabular-nums"}
-    header_text_style = {"textAlign": "left", "padding": "7px 8px", "background": "#f3f6f9"}
-    header_number_style = {"textAlign": "right", "padding": "7px 8px", "background": "#f3f6f9"}
+    for line in expenses:
+        category = line['category']
+        bucket = category_totals.setdefault(category, {'count': 0, 'amount': 0.0})
+        bucket['count'] += 1
+        bucket['amount'] += line['amount']
+
+    header_cell = {'background': '#1d4965', 'color': 'white', 'fontWeight': '700', 'fontSize': '8px', 'letterSpacing': '0.3px', 'padding': '12px 10px', 'textAlign': 'left', 'whiteSpace': 'nowrap', 'border': '0'}
+    header_number = {**header_cell, 'textAlign': 'right'}
+    body_cell = {'padding': '10px', 'borderBottom': '1px solid #e7edf2', 'fontSize': '9px', 'color': '#263746', 'background': 'white'}
+    body_number = {**body_cell, 'textAlign': 'right', 'fontVariantNumeric': 'tabular-nums', 'whiteSpace': 'nowrap'}
+    total_cell = {'padding': '11px 10px', 'fontSize': '9px', 'fontWeight': '700', 'background': '#f3f6f9', 'borderTop': '1px solid #e7edf2'}
+    total_number = {**total_cell, 'textAlign': 'right', 'fontVariantNumeric': 'tabular-nums', 'whiteSpace': 'nowrap'}
 
     category_rows = [
         html.Tr([
-            html.Td(kind, style=text_cell_style),
-            html.Td(category, style=text_cell_style),
-            html.Td(str(values["count"]), style=number_cell_style),
-            html.Td(money(values["amount"]), style=number_cell_style),
-        ]) for (kind, category), values in sorted(category_totals.items())
+            html.Td(category, style=body_cell),
+            html.Td(str(values['count']), style=body_number),
+            html.Td(money(values['amount']), style=body_number),
+            html.Td(f"{(values['amount'] / expense_total * 100):.1f}%" if expense_total else '—', style=body_number),
+        ]) for category, values in sorted(category_totals.items())
     ]
     category_rows.append(html.Tr([
-        html.Th("Total expenditure", style=text_cell_style),
-        html.Td("", style=text_cell_style),
-        html.Th(str(len(expenses)), style=number_cell_style),
-        html.Th(money(expense_total), style=number_cell_style),
-    ], style={"background": "#f3f6f9"}))
+        html.Th('Total expenditure', style={**total_cell, 'textAlign': 'left'}),
+        html.Th(str(len(expenses)), style=total_number),
+        html.Th(money(expense_total), style=total_number),
+        html.Th('100%' if expenses else '—', style=total_number),
+    ]))
     category_table = html.Table([
         html.Thead(html.Tr([
-            html.Th("TYPE", style=header_text_style),
-            html.Th("CATEGORY", style=header_text_style),
-            html.Th("LINES", style=header_number_style),
-            html.Th("AMOUNT", style=header_number_style),
+            html.Th('CATEGORY', style=header_cell),
+            html.Th('LINES', style=header_number),
+            html.Th('AMOUNT', style=header_number),
+            html.Th('SHARE', style=header_number),
         ])),
         html.Tbody(category_rows),
-    ], style={"width": "100%", "fontSize": "9px", "borderCollapse": "collapse", "tableLayout": "auto"})
+    ], style={'width': '100%', 'fontSize': '9px', 'borderCollapse': 'separate', 'borderSpacing': '0 7px', 'tableLayout': 'auto'})
 
-    months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
-    monthly_totals = [0.0] * 12
-    for line in expenses + revenues:
-        if line["phasing"] == "Annual":
-            monthly_totals[0] += line["amount"]
+    months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+    monthly_by_category = {}
+    for line in expenses:
+        values = monthly_by_category.setdefault(line['category'], [0.0] * 12)
+        if line['phasing'] == 'Annual':
+            values[0] += line['amount']
         else:
-            share = line["amount"] / 12.0
-            monthly_totals = [value + share for value in monthly_totals]
+            share = line['amount'] / 12.0
+            values[:] = [value + share for value in values]
+    monthly_totals = [sum(values[i] for values in monthly_by_category.values()) for i in range(12)]
+    monthly_rows = []
+    for category, values in sorted(monthly_by_category.items()):
+        monthly_rows.append(html.Tr([html.Td(category, style=body_cell)] +
+            [html.Td(money(value), style=body_number) for value in values] +
+            [html.Td(money(sum(values)), style=body_number)]))
+    monthly_rows.append(html.Tr([html.Th('Total', style={**total_cell, 'textAlign': 'left'})] +
+        [html.Th(money(value), style=total_number) for value in monthly_totals] +
+        [html.Th(money(sum(monthly_totals)), style=total_number)]))
     monthly_table = html.Table([
-        html.Thead(html.Tr(
-            [html.Th("TOTAL", style=header_text_style)] +
-            [html.Th(month, style=header_number_style) for month in months] +
-            [html.Th("YEAR", style=header_number_style)]
-        )),
-        html.Tbody([html.Tr(
-            [html.Th("All lines", style=text_cell_style)] +
-            [html.Td(money(value), style=number_cell_style) for value in monthly_totals] +
-            [html.Th(money(sum(monthly_totals)), style=number_cell_style)]
-        )]),
-    ], style={"width": "100%", "fontSize": "8px", "borderCollapse": "collapse", "tableLayout": "auto", "whiteSpace": "nowrap"})
+        html.Thead(html.Tr([html.Th('CATEGORY', style=header_cell)] +
+            [html.Th(month, style=header_number) for month in months] +
+            [html.Th('TOTAL', style=header_number)])),
+        html.Tbody(monthly_rows),
+    ], style={'width': '100%', 'fontSize': '8px', 'borderCollapse': 'separate', 'borderSpacing': '0 7px', 'tableLayout': 'auto', 'whiteSpace': 'nowrap'})
     category_style = {"display": "block"} if (expenses or revenues) else {"display": "none"}
     monthly_style = {"display": "block"} if expenses else {"display": "none"}
     return (money(expense_total), money(revenue_total), money(net_total),
