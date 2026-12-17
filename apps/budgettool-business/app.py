@@ -443,7 +443,6 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
 
 
 @dash_app.callback(
-    Output("total-expenses-value", "children"),@dash_app.callback(
     Output("total-expenses-value", "children"),
     Output("total-revenue-value", "children"),
     Output("net-budget-value", "children"),
