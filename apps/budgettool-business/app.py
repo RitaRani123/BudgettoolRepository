@@ -283,6 +283,26 @@ def open_new_budget_page(_clicks):
 
 
 @dash_app.callback(
+    Output("ownership-completion-count", "children"),
+    Output("property-completion-count", "children"),
+    Output("notes-completion-count", "children"),
+    Input("new-budget-cost-center", "value"),
+    Input("new-budget-owner", "value"),
+    Input("new-budget-tier", "value"),
+    Input("new-budget-property-fiscal-year", "value"),
+    Input("new-budget-currency", "value"),
+    Input("new-budget-department", "value"),
+    Input("new-budget-assumptions", "value"),
+    Input("new-budget-notes", "value"),
+)
+def update_budget_detail_completion(cost_center, owner, tier, property_year, currency, department, assumptions, notes):
+    ownership_count = sum(bool(value) for value in (cost_center, owner, tier))
+    property_count = sum(value not in (None, "") for value in (property_year, currency, department))
+    notes_count = sum(bool((value or "").strip()) for value in (assumptions, notes))
+    return f"{ownership_count}/3", f"{property_count}/3", f"{notes_count}/2"
+
+
+@dash_app.callback(
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
