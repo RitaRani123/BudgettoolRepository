@@ -132,7 +132,7 @@ def layout():
             html.Div([
                 html.Div([
                     html.Span("Fiscal year:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown("new-budget-filter-fiscal-year", [
+                    dcc.Dropdown(id="new-budget-filter-fiscal-year", options=[
                         {"label": "FY2025", "value": 2025},
                         {"label": "FY2026", "value": 2026},
                         {"label": "FY2027", "value": 2027},
@@ -143,7 +143,7 @@ def layout():
                           "border": f"1px solid {BORDER}", "borderRadius": "18px"}),
                 html.Div([
                     html.Span("Budget period:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown("new-budget-filter-period", [
+                    dcc.Dropdown(id="new-budget-filter-period", options=[
                         {"label": "Q1", "value": "Q1"},
                         {"label": "Q2", "value": "Q2"},
                         {"label": "Q3", "value": "Q3"},
@@ -158,7 +158,7 @@ def layout():
                           "border": f"1px solid {BORDER}", "borderRadius": "18px"}),
                 html.Div([
                     html.Span("Business unit:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown("new-budget-filter-business-unit", [
+                    dcc.Dropdown(id="new-budget-filter-business-unit", options=[
                         {"label": "Residential Portfolio", "value": "Residential Portfolio"},
                         {"label": "Commercial Portfolio", "value": "Commercial Portfolio"},
                         {"label": "Corporate", "value": "Corporate"},
@@ -170,7 +170,7 @@ def layout():
                           "border": f"1px solid {BORDER}", "borderRadius": "18px"}),
                 html.Div([
                     html.Span("Property:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown("new-budget-filter-property", [
+                    dcc.Dropdown(id="new-budget-filter-property", options=[
                         {"label": "All property", "value": "ALL"},
                     ], value="ALL", clearable=False, searchable=False,
                        style={"width": "92px", "fontSize": "10px", "fontWeight": "700"}),
