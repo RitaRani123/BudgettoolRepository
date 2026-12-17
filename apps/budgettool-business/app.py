@@ -351,6 +351,111 @@ def update_top_budget_workflow(name, property_id, function_name, scenario, perio
 
 
 @dash_app.callback(
+    Output("new-budget-cost-center", "value"),
+    Output("new-budget-owner", "value"),
+    Output("selected-property-context", "children"),
+    Input("new-budget-property", "value"),
+    prevent_initial_call=True,
+)
+def populate_selected_property_details(property_id):
+    if property_id in (None, ""):
+        return None, None, "Select a property to load its profile and budget history."
+
+    try:
+        from services.property_service import get_property_budget_context
+        context = get_property_budget_context(
+            property_id, int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+        )
+        if not context:
+            return "Property Operations", "Demo Administrator", dbc.Alert(
+                "Property details were not found for the selected fiscal year.",
+                color="warning", className="mb-0"
+            )
+
+        profile = context["profile"]
+        budgets = context["current_budgets"]
+        latest_owner = next(
+            (row.get("owner_name") for row in context["budgets"] if row.get("owner_name")),
+            None,
+        )
+        owner_options = {
+            "Priya Nair", "Marcus Chen", "Daniel Okafor",
+            "Liam Haddad", "Demo Administrator",
+        }
+        selected_owner = latest_owner if latest_owner in owner_options else "Demo Administrator"
+
+        def first_value(keys):
+            for key in keys:
+                value = next((v for k, v in profile.items() if k.casefold() == key.casefold()), None)
+                if value not in (None, ""):
+                    return value
+            return None
+
+        name = first_value(["property_name", "name"]) or "Selected property"
+        kind = first_value(["property_type", "kind", "asset_type"])
+        city = first_value(["city"])
+        state = first_value(["state"])
+        location = ", ".join(str(v) for v in (city, state) if v)
+        address_line = " · ".join(str(v) for v in (kind, location) if v)
+        units = first_value(["unit_count", "units", "number_of_units", "total_units"])
+        area = first_value(["square_feet", "sq_ft", "building_area_sqft", "total_square_feet"])
+        occupancy = first_value(["occupancy_rate", "occupancy_pct", "occupancy_percentage"])
+        size_parts = []
+        if units is not None:
+            size_parts.append(f"{units} units")
+        if area is not None:
+            try:
+                size_parts.append(f"{float(area):,.0f} sq ft")
+            except (TypeError, ValueError):
+                size_parts.append(f"{area} sq ft")
+        if occupancy is not None:
+            try:
+                occupancy_number = float(occupancy)
+                if occupancy_number <= 1:
+                    occupancy_number *= 100
+                size_parts.append(f"{occupancy_number:.0f}% occupied")
+            except (TypeError, ValueError):
+                size_parts.append(f"{occupancy} occupied")
+
+        previous_amount = context["approved_previous"]
+        current_statuses = {}
+        for row in budgets:
+            status = str(row.get("budget_status") or "Unspecified")
+            current_statuses[status] = current_statuses.get(status, 0) + 1
+        status_text = ", ".join(
+            f"{count} {status}" for status, count in sorted(current_statuses.items())
+        ) or "None"
+
+        money = lambda amount: f"${amount:,.0f}"
+        context_children = html.Div([
+            html.Div(name, style={"fontSize": "11px", "fontWeight": "800", "color": "#18344b"}),
+            html.Div(address_line or "Property profile", style={"fontSize": "9px", "color": "#718096"}),
+            html.Div([
+                html.Div("SIZE", style={"fontSize": "8px", "fontWeight": "700", "color": "#718096"}),
+                html.Div(" · ".join(size_parts) if size_parts else "Not available in property record",
+                         style={"fontSize": "9px", "color": "#34495e"}),
+            ], style={"marginTop": "9px"}),
+            html.Div([
+                html.Div(f"FY{int(os.environ.get('BUDGET_FISCAL_YEAR', '2026'))-1} APPROVED",
+                         style={"fontSize": "8px", "fontWeight": "700", "color": "#718096"}),
+                html.Div(money(previous_amount) if previous_amount else "No approved budget found",
+                         style={"fontSize": "10px", "fontWeight": "700", "color": "#18344b"}),
+            ], style={"marginTop": "9px"}),
+            html.Div([
+                html.Div(f"OTHER FY{int(os.environ.get('BUDGET_FISCAL_YEAR', '2026'))} BUDGETS",
+                         style={"fontSize": "8px", "fontWeight": "700", "color": "#718096"}),
+                html.Div(f"{len(budgets)} · {status_text}",
+                         style={"fontSize": "9px", "color": "#34495e"}),
+            ], style={"marginTop": "9px"}),
+        ])
+        return "Property Operations", selected_owner, context_children
+    except Exception as exc:
+        return "Property Operations", "Demo Administrator", dbc.Alert(
+            f"Unable to load property context: {exc}", color="warning", className="mb-0"
+        )
+
+
+@dash_app.callback(
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
