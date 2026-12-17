@@ -385,6 +385,12 @@ def append_revenue_line(_clicks, current_rows, last_click):
 def manage_budget_line_rows(_duplicate_clicks, _delete_clicks, expense_rows, revenue_rows):
     import copy
 
+    # Adding a row also inserts new pattern-matching Duplicate/Delete buttons.
+    # Dash reports those newly mounted controls as pattern-input changes with
+    # n_clicks=None/0. Ignore those structural changes; only act on a real click.
+    if not ctx.triggered or not ctx.triggered[0].get("value"):
+        return no_update, no_update
+
     action = ctx.triggered_id
     if not isinstance(action, dict):
         return no_update, no_update
