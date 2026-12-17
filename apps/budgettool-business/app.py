@@ -448,6 +448,8 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
     Output("net-budget-value", "children"),
     Output("category-rollup-content", "children"),
     Output("monthly-rollup-content", "children"),
+    Output("category-rollup-card", "style"),
+    Output("monthly-rollup-card", "style"),
     Input({"type": "budget-line-amount", "kind": "expense", "index": ALL}, "value"),
     Input({"type": "budget-line-qty", "kind": "expense", "index": ALL}, "value"),
     Input({"type": "budget-line-unit-cost", "kind": "expense", "index": ALL}, "value"),
@@ -516,7 +518,10 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
         html.Tbody([html.Tr([html.Th("All lines")] + [html.Td(money(v), style={"textAlign": "right"}) for v in monthly_totals] +
                             [html.Th(money(sum(monthly_totals)), style={"textAlign": "right"})])]),
     ], style={"width": "100%", "fontSize": "8px", "borderCollapse": "collapse"})
-    return money(expense_total), money(revenue_total), money(net_total), category_table, monthly_table
+    category_style = {"display": "block"} if (expenses or revenues) else {"display": "none"}
+    monthly_style = {"display": "block"} if expenses else {"display": "none"}
+    return (money(expense_total), money(revenue_total), net_total and money(net_total) or money(0),
+            category_table, monthly_table, category_style, monthly_style)
 
 
 @dash_app.callback(
