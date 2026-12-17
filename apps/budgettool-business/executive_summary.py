@@ -89,8 +89,9 @@ def layout():
         segment = prop.get("kind") or "Unclassified"
         row = segments.setdefault(segment, {
             "count": 0, "budget": 0.0, "actual": 0.0, "forecast": 0.0,
-            "pending": 0, "alerts": 0,
+            "pending": 0, "alerts": 0, "properties": [],
         })
+        row["properties"].append(prop)
         budget_value = float(prop.get("amount") or 0)
         actual_value = float(prop.get("actual_amount") or 0)
         forecast_value = float(prop.get("forecast_year_end") or 0)
@@ -111,14 +112,20 @@ def layout():
     risk_budget = sum(float(prop.get("amount") or 0) for prop in risk_properties)
     segment_names = sorted(segments)
     chart = go.Figure()
-    chart.add_bar(name="Approved / planned", x=segment_names,
+    chart.add_bar(name="Approved budget", x=segment_names,
                   y=[segments[x]["budget"] / 1_000_000 for x in segment_names],
-                  marker_color="#c8d7e4")
-    chart.add_bar(name="Actual spend", x=segment_names,
+                  customdata=[[segments[x]["budget"]] for x in segment_names],
+                  hovertemplate="<b>%{x}</b><br>Approved budget: $%{customdata[0]:,.0f}<extra></extra>",
+                  marker_color="#a9c4dc")
+    chart.add_bar(name="Spent to date", x=segment_names,
                   y=[segments[x]["actual"] / 1_000_000 for x in segment_names],
+                  customdata=[[segments[x]["actual"]] for x in segment_names],
+                  hovertemplate="<b>%{x}</b><br>Spent to date: $%{customdata[0]:,.0f}<extra></extra>",
                   marker_color="#285d83")
-    chart.add_bar(name="Forecast", x=segment_names,
+    chart.add_bar(name="Forecast year-end", x=segment_names,
                   y=[segments[x]["forecast"] / 1_000_000 for x in segment_names],
+                  customdata=[[segments[x]["forecast"]] for x in segment_names],
+                  hovertemplate="<b>%{x}</b><br>Forecast year-end: $%{customdata[0]:,.0f}<extra></extra>",
                   marker_color="#e8a23b")
     chart.update_layout(
         barmode="group", height=230,
@@ -152,35 +159,71 @@ def layout():
                   "borderRadius": "5px"}))
 
     segment_cards = []
+    product_icons = {
+        "property": "⌂", "manufacturing": "⚙", "it": "▣",
+        "retail": "▤", "logistics": "▣", "health": "✚",
+    }
+    product_descriptions = {
+        "property": "Property portfolio budgets, rental income, operating costs and maintenance.",
+        "manufacturing": "Production, materials, labour, machinery and operating costs.",
+        "it": "Technology projects, cloud services, licences and operating costs.",
+        "retail": "Store budgets, inventory, sales forecasts and operating costs.",
+        "logistics": "Fleet, transport, warehouse operations and delivery costs.",
+        "health": "Healthcare facilities, staffing, supplies and operating costs.",
+    }
     for name in segment_names:
         item = segments[name]
         variance_pct = ((item["forecast"] / item["budget"] - 1) * 100) if item["budget"] else 0
         variance_color = "#16804a" if variance_pct <= 0 else "#b54708"
+        name_key = name.casefold()
+        icon = next((v for k, v in product_icons.items() if k in name_key), "▦")
+        description = next((v for k, v in product_descriptions.items() if k in name_key),
+                           f"{name} budgets, actual spend and year-end forecast.")
+        first_property = item["properties"][0] if item["properties"] else {}
+        property_id = first_property.get("property_id")
+        open_control = (dcc.Link(f"↗ Open {name}",
+            href=get_relative_path(f"/property/{property_id}"),
+            style={"display": "inline-block", "fontSize": "8px", "fontWeight": "700",
+                   "color": NAVY, "border": f"1px solid {BLUE}", "borderRadius": "5px",
+                   "padding": "3px 7px", "textDecoration": "none", "marginTop": "7px"})
+            if property_id else html.Span(f"{item['count']} properties",
+                style={"fontSize": "7px", "color": MUTED, "marginTop": "7px"}))
         segment_cards.append(dbc.Col(dbc.Card([
             dbc.CardBody([
-                html.Div(name, style={"fontSize": "9px", "fontWeight": "800", "color": NAVY}),
-                html.Div(f"{item['count']} properties", style={"fontSize": "7px", "color": MUTED}),
                 html.Div([
-                    html.Div([html.Span("Budget", style={"color": MUTED}),
-                              html.Strong(_money(item["budget"], True), style={"float": "right"})],
-                             style={"fontSize": "8px", "marginTop": "8px"}),
-                    html.Div([html.Span("Actual", style={"color": MUTED}),
-                              html.Strong(_money(item["actual"], True), style={"float": "right"})],
-                             style={"fontSize": "8px", "marginTop": "4px"}),
-                    html.Div([html.Span("Forecast", style={"color": MUTED}),
-                              html.Strong(_money(item["forecast"], True), style={"float": "right"})],
-                             style={"fontSize": "8px", "marginTop": "4px"}),
-                ]),
+                    html.Div(icon, style={"width": "27px", "height": "27px", "minWidth": "27px",
+                        "borderRadius": "6px", "background": PALE, "color": BLUE,
+                        "display": "flex", "alignItems": "center", "justifyContent": "center",
+                        "fontSize": "15px", "marginRight": "8px"}),
+                    html.Div([
+                        html.Div(name, style={"fontSize": "9px", "fontWeight": "800", "color": NAVY}),
+                        html.Div(description, style={"fontSize": "7px", "color": MUTED,
+                            "overflow": "hidden", "textOverflow": "ellipsis", "whiteSpace": "nowrap"}),
+                    ], style={"minWidth": "0", "flex": "1"}),
+                    html.Span(f"{variance_pct:+.1f}% over" if variance_pct > 0 else f"{abs(variance_pct):.1f}% under",
+                        style={"fontSize": "7px", "fontWeight": "700",
+                               "color": variance_color, "background": "#f3f7f4",
+                               "borderRadius": "10px", "padding": "3px 6px"}),
+                ], style={"display": "flex", "alignItems": "center", "gap": "2px"}),
+                html.Div([
+                    html.Div([html.Div("Budget", style={"fontSize": "7px", "color": MUTED}),
+                              html.Strong(_money(item["budget"], True), style={"fontSize": "10px", "color": NAVY})],
+                             style={"flex": "1"}),
+                    html.Div([html.Div("Spent", style={"fontSize": "7px", "color": MUTED}),
+                              html.Strong(_money(item["actual"], True), style={"fontSize": "10px", "color": NAVY})],
+                             style={"flex": "1"}),
+                    html.Div([html.Div("Forecast", style={"fontSize": "7px", "color": MUTED}),
+                              html.Strong(_money(item["forecast"], True), style={"fontSize": "10px", "color": NAVY})],
+                             style={"flex": "1"}),
+                ], style={"display": "flex", "gap": "8px", "marginTop": "8px"}),
                 dbc.Progress(value=min(max(item["actual"] / item["budget"] * 100, 0), 100) if item["budget"] else 0,
-                             color="primary", style={"height": "5px", "marginTop": "8px"}),
-                html.Div([
-                    html.Span(f"{variance_pct:+.1f}% forecast variance",
-                              style={"fontSize": "7px", "fontWeight": "700", "color": variance_color}),
-                    html.Span(f"{item['pending']} pending · {item['alerts']} alerts",
-                              style={"fontSize": "7px", "color": MUTED, "float": "right"}),
-                ], style={"marginTop": "6px"}),
-            ], style={"padding": "10px 11px"}),
-        ], style={**PANEL, "height": "100%", "borderTop": "3px solid #9bb4c8"}), xs=12, sm=6, lg=4))
+                             color="primary", style={"height": "4px", "marginTop": "7px"}),
+                html.Div(f"{(item['actual'] / item['budget'] * 100):.1f}% spent · {item['pending']} pending approvals · {item['alerts']} open alerts"
+                         if item["budget"] else f"{item['count']} properties",
+                         style={"fontSize": "7px", "color": MUTED, "marginTop": "5px"}),
+                open_control,
+            ], style={"padding": "9px 10px"}),
+        ], style={**PANEL, "height": "100%", "borderLeft": f"3px solid {variance_color}"}), xs=12, sm=6, lg=4))
 
     comparison_rows = []
     for prop in properties:
@@ -260,7 +303,7 @@ def layout():
                                f"{len(attention_properties)} properties need review"), xs=12, lg=5),
             ], className="g-2 mb-3"),
             html.Div([
-                html.Div("PORTFOLIO SEGMENTS", style={"fontSize": "8px", "fontWeight": "800",
+                html.Div("PRODUCTS", style={"fontSize": "8px", "fontWeight": "800",
                          "letterSpacing": ".6px", "color": MUTED, "marginBottom": "7px"}),
                 dbc.Row(segment_cards, className="g-2"),
             ], style={"marginBottom": "12px"}),
@@ -283,7 +326,10 @@ def layout():
                     sort_action="native",
                     sort_mode="multi",
                     sort_by=[{"column_id": "approved_budget", "direction": "asc"}],
-                    page_action="none",
+                    page_action="native",
+                    page_size=10,
+                    export_format="csv",
+                    export_headers="display",
                     style_table={"overflowX": "auto"},
                     style_header={"backgroundColor": NAVY, "color": "white", "fontSize": "7px",
                                   "fontWeight": "800", "letterSpacing": ".25px", "padding": "8px 7px",
