@@ -70,13 +70,12 @@ def line_row(kind, index):
         html.Td("—", style={"textAlign": "right", "color": MUTED}),
         html.Td("New", style={"textAlign": "right", "color": MUTED}),
         html.Td([
-            dbc.Button("⧉", id={"type": "budget-line-duplicate", "kind": kind, "index": index},
-                       color="light", outline=True, size="sm", title="Duplicate line",
-                       style={"fontSize": "9px", "padding": "2px 6px", "minWidth": "24px", "marginLeft": "3px"}),
-            dbc.Button("×", id={"type": "budget-line-delete", "kind": kind, "index": index},
-                       color="light", outline=True, size="sm", title="Delete line",
-                       style={"fontSize": "11px", "fontWeight": "700", "padding": "1px 6px", "minWidth": "24px",
-                              "marginLeft": "3px", "color": "#b42318", "borderColor": "#d92d20"}),
+            dbc.Button("Duplicate", id={"type": "budget-line-duplicate", "kind": kind, "index": index},
+                       color="primary", outline=True, size="sm", title="Duplicate this line",
+                       style={"fontSize": "8px", "fontWeight": "700", "padding": "3px 6px", "minWidth": "58px", "marginRight": "4px"}),
+            dbc.Button("Delete", id={"type": "budget-line-delete", "kind": kind, "index": index},
+                       color="danger", outline=True, size="sm", title="Delete this line",
+                       style={"fontSize": "8px", "fontWeight": "700", "padding": "3px 6px", "minWidth": "48px"}),
         ], style={"whiteSpace": "nowrap"}),
     ], style={"background": "white", "verticalAlign": "middle"})
 
@@ -305,13 +304,15 @@ def layout():
                     html.Table([
                         html.Thead(html.Tr([
                             html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap"})
-                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", ""]
+                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
                             html.B("☑  EXPENSES", style={"fontSize": "9px"}),
                             dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
-                                       style={"fontSize": "8px", "marginLeft": "8px", "backgroundColor": "white", "color": PRIMARY, "border": f"1px solid {PRIMARY}", "fontWeight": "600", "opacity": "1"}),
+                                       style={"fontSize": "9px", "marginLeft": "8px", "backgroundColor": "white", "color": PRIMARY, "border": f"1px solid {PRIMARY}", "fontWeight": "700", "opacity": "1", "display": "inline-block", "visibility": "visible"}),
                         ], colSpan=10, style={"background": "#eaf1f8", "padding": "7px"})])]),
+                        dcc.Store(id="expense-add-last-click", data=0),
+                        dcc.Store(id="revenue-add-last-click", data=0),
                         html.Tbody(id="expense-lines-container", children=[
                             html.Tr(html.Td("No expense lines yet.", colSpan=10,
                                 style={"fontSize": "9px", "fontStyle": "italic", "color": MUTED,
@@ -324,7 +325,7 @@ def layout():
                         html.Tbody([html.Tr([html.Td([
                             html.B("☑  REVENUE", style={"fontSize": "9px"}),
                             dbc.Button("+ Add revenue line", id="add-revenue-line", color="light", outline=True, size="sm",
-                                       style={"fontSize": "8px", "marginLeft": "8px"}),
+                                       style={"fontSize": "9px", "marginLeft": "8px", "backgroundColor": "white", "color": "#247443", "border": "1px solid #247443", "fontWeight": "700", "opacity": "1", "display": "inline-block", "visibility": "visible"}),
                         ], colSpan=10, style={"background": "#f8fafb", "padding": "7px"})])]),
                         html.Tbody(id="revenue-lines-container", children=[]),
                         html.Tbody([
