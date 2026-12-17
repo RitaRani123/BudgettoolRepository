@@ -127,6 +127,40 @@ def layout():
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
                   "padding": "10px 14px", "background": "white", "borderBottom": f"1px solid {BORDER}",
                   "flexWrap": "wrap", "gap": "8px"}),
+        # New Budget page scope filters (calendar-year convention).
+        html.Div([
+            html.Div("BUDGET SCOPE", style={"fontSize": "9px", "fontWeight": "800",
+                                             "letterSpacing": ".6px", "color": MUTED,
+                                             "marginBottom": "7px"}),
+            html.Div([
+                field("Fiscal year", dropdown("new-budget-filter-fiscal-year", [
+                    {"label": "FY2025", "value": 2025},
+                    {"label": "FY2026", "value": 2026},
+                    {"label": "FY2027", "value": 2027},
+                ], value=fiscal_year)),
+                field("Budget period", dropdown("new-budget-filter-period", [
+                    {"label": "Q1 · Jan–Mar", "value": "Q1"},
+                    {"label": "Q2 · Apr–Jun", "value": "Q2"},
+                    {"label": "Q3 · Jul–Sep", "value": "Q3"},
+                    {"label": "Q4 · Oct–Dec", "value": "Q4"},
+                    {"label": "H1 · Jan–Jun", "value": "H1"},
+                    {"label": "H2 · Jul–Dec", "value": "H2"},
+                    {"label": "Full year · Jan–Dec", "value": "Full year"},
+                ], value="Full year")),
+                field("Business unit", dropdown("new-budget-filter-business-unit", [
+                    {"label": "Residential Portfolio", "value": "Residential Portfolio"},
+                    {"label": "Commercial Portfolio", "value": "Commercial Portfolio"},
+                    {"label": "Corporate", "value": "Corporate"},
+                    {"label": "All business units", "value": "All business units"},
+                ], value="All business units")),
+                field("Property", dropdown("new-budget-filter-property", [
+                    {"label": "All property", "value": "ALL"},
+                ], value="ALL")),
+            ], style={"display": "grid", "gridTemplateColumns": "repeat(4, minmax(0, 1fr))",
+                      "gap": "12px"}),
+        ], style={"background": "white", "border": f"1px solid {BORDER}",
+                  "borderRadius": "9px", "padding": "10px 14px", "margin": "10px 14px",
+                  "boxShadow": "0 1px 4px rgba(20,45,65,.04)"}),
         html.Div([
             step(1, "Details", "2/5 required", "budget-details-section", "top-details-status"),
             step(2, "Assumptions", "Empty", "budget-assumptions-section", "top-assumptions-status"),
