@@ -140,7 +140,7 @@ def layout():
                   customdata=chart_hover_data, hovertemplate=consolidated_hover,
                   marker_color="#e8a23b")
     chart.update_layout(
-        barmode="group", hovermode="closest", height=260,
+        barmode="group", hovermode="closest", height=230,
         hoverlabel={"bgcolor": "#17212b", "font": {"color": "white", "size": 10}},
         margin={"l": 28, "r": 8, "t": 8, "b": 35},
         paper_bgcolor="white", plot_bgcolor="white",
@@ -310,13 +310,13 @@ def layout():
             dbc.Row([
                 dbc.Col(_panel("Budget, actual and forecast by product",
                                dcc.Graph(figure=chart, config={"displayModeBar": False},
-                                         style={"height": "260px"}),
+                                         style={"height": "230px"}),
                                "Approved/planned budget compared with actual and year-end forecast"), xs=12, lg=7),
                 dbc.Col(_panel("Needs attention across portfolio",
                                attention_rows or [html.Div("No properties currently require attention.",
                                    style={"fontSize": "8px", "color": MUTED, "padding": "8px"})],
                                f"{len(attention_properties)} properties need review"), xs=12, lg=5),
-            ], className="g-2 mb-3"),
+            ], className="g-2 mb-3 align-items-start"),
             html.Div([
                 html.Div("PRODUCTS", style={"fontSize": "8px", "fontWeight": "800",
                          "letterSpacing": ".6px", "color": MUTED, "marginBottom": "7px"}),
