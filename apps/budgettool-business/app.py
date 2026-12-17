@@ -458,16 +458,17 @@ def update_top_budget_workflow(name, property_id, function_name, scenario, perio
     Output("new-budget-owning-entity", "value"),
     Output("selected-property-context", "children"),
     Input("new-budget-property", "value"),
+    State("new-budget-fiscal-year", "value"),
     prevent_initial_call=True,
 )
-def populate_selected_property_details(property_id):
+def populate_selected_property_details(property_id, selected_fiscal_year):
     if property_id in (None, ""):
         return None, None, None, None, None, "Select a property to load its profile and budget history."
 
     try:
         from services.property_service import get_property_budget_context
         context = get_property_budget_context(
-            property_id, int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+            property_id, int(selected_fiscal_year or 2026)
         )
         if not context:
             return "Property Operations", "Demo Administrator", None, None, None, dbc.Alert(
@@ -561,6 +562,56 @@ def populate_selected_property_details(property_id):
         return "Property Operations", "Demo Administrator", None, None, None, dbc.Alert(
             f"Unable to load property context: {exc}", color="warning", className="mb-0"
         )
+
+
+@dash_app.callback(
+    Output("new-budget-property", "options"),
+    Output("new-budget-property", "value"),
+    Output("new-budget-filter-property", "options"),
+    Output("new-budget-filter-property", "value"),
+    Output("new-budget-fiscal-year", "value"),
+    Input("new-budget-filter-fiscal-year", "value"),
+    Input("new-budget-filter-business-unit", "value"),
+    Input("new-budget-filter-property", "value"),
+    State("new-budget-property", "value"),
+    prevent_initial_call=False,
+)
+def apply_new_budget_scope_filters(fiscal_year, business_unit, scoped_property, selected_property):
+    """Apply NewBudget-only scope filters and keep the actual property selector valid."""
+    from services.property_service import get_properties
+
+    year = int(fiscal_year or 2026)
+    properties = get_properties(fiscal_year=year)
+
+    def in_business_unit(row):
+        kind = str(row.get("kind") or "").strip().casefold()
+        name = str(row.get("name") or "").strip().casefold()
+        if business_unit == "Residential Portfolio":
+            return kind == "residential"
+        if business_unit == "Commercial Portfolio":
+            return kind in ("office", "retail")
+        if business_unit == "Corporate":
+            return name == "head office"
+        return True
+
+    filtered = [row for row in properties if in_business_unit(row)]
+    options = [
+        {"label": f'{row["name"]} · {row.get("city", "")}', "value": str(row["property_id"])}
+        for row in filtered
+    ]
+    filter_options = [{"label": "All property", "value": "ALL"}] + options
+    valid_ids = {option["value"] for option in options}
+
+    actual_value = str(selected_property) if selected_property not in (None, "") else None
+    if actual_value not in valid_ids:
+        actual_value = None
+    scope_value = str(scoped_property or "ALL")
+    if scope_value not in valid_ids and scope_value != "ALL":
+        scope_value = "ALL"
+    if scope_value != "ALL":
+        actual_value = scope_value
+
+    return options, actual_value, filter_options, scope_value, year
 
 
 @dash_app.callback(
@@ -721,10 +772,12 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
     Input({"type": "budget-line-unit-cost", "kind": "revenue", "index": ALL}, "value"),
     Input({"type": "budget-line-category", "kind": "revenue", "index": ALL}, "value"),
     Input({"type": "budget-line-phasing", "kind": "revenue", "index": ALL}, "value"),
+    Input("new-budget-filter-period", "value"),
     prevent_initial_call=False,
 )
 def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, exp_phasing,
-                              rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing):
+                              rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing,
+                              selected_period):
     def build_lines(amounts, quantities, unit_costs, categories, phasings, kind):
         lines = []
         for i, amount in enumerate(amounts or []):
@@ -783,7 +836,12 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
         html.Tbody(category_rows),
     ], style={'width': '100%', 'fontSize': '9px', 'borderCollapse': 'separate', 'borderSpacing': '0 7px', 'tableLayout': 'auto'})
 
-    months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+    all_months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+    period_month_indexes = {
+        "Q1": [0, 1, 2], "Q2": [3, 4, 5], "Q3": [6, 7, 8], "Q4": [9, 10, 11],
+        "H1": [0, 1, 2, 3, 4, 5], "H2": [6, 7, 8, 9, 10, 11],
+    }.get(selected_period, list(range(12)))
+    months = [all_months[i] for i in period_month_indexes]
     monthly_by_category = {}
     for line in expenses:
         values = monthly_by_category.setdefault(line['category'], [0.0] * 12)
@@ -792,12 +850,13 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
         else:
             share = line['amount'] / 12.0
             values[:] = [value + share for value in values]
-    monthly_totals = [sum(values[i] for values in monthly_by_category.values()) for i in range(12)]
+    monthly_totals = [sum(values[i] for values in monthly_by_category.values()) for i in period_month_indexes]
     monthly_rows = []
     for category, values in sorted(monthly_by_category.items()):
+        selected_values = [values[i] for i in period_month_indexes]
         monthly_rows.append(html.Tr([html.Td(category, style=body_cell)] +
-            [html.Td(money(value), style=body_number) for value in values] +
-            [html.Td(money(sum(values)), style=body_number)]))
+            [html.Td(money(value), style=body_number) for value in selected_values] +
+            [html.Td(money(sum(selected_values)), style=body_number)]))
     monthly_rows.append(html.Tr([html.Th('Total', style={**total_cell, 'textAlign': 'left'})] +
         [html.Th(money(value), style=total_number) for value in monthly_totals] +
         [html.Th(money(sum(monthly_totals)), style=total_number)]))
