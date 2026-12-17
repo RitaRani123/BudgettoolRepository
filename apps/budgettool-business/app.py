@@ -334,29 +334,43 @@ def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
 # New Budget: append editable expense and revenue rows without leaving the page.
 @dash_app.callback(
     Output("expense-lines-container", "children"),
+    Output("expense-add-last-click", "data"),
     Input("add-expense-line", "n_clicks"),
     State("expense-lines-container", "children"),
+    State("expense-add-last-click", "data"),
     prevent_initial_call=True,
 )
-def append_expense_line(_clicks, current_rows):
+def append_expense_line(_clicks, current_rows, last_click):
     from new_budget import line_row
-    rows = current_rows or []
-    # Remove the initial empty-state row on the first click, then append an editable line.
+    rows = list(current_rows or [])
+    # Ignore duplicate callback deliveries for the same button click.
+    clicks = int(_clicks or 0)
+    last_click = int(last_click or 0)
+    if clicks <= last_click:
+        return no_update, no_update
+    # Remove the initial empty-state row before adding the first editable line.
     if rows and isinstance(rows[0], dict) and rows[0].get("props", {}).get("id") == "expense-empty-state":
         rows = []
-    return rows + [line_row("expense", len(rows))]
+    return rows + [line_row("expense", len(rows))], clicks
 
 
 @dash_app.callback(
     Output("revenue-lines-container", "children"),
+    Output("revenue-add-last-click", "data"),
     Input("add-revenue-line", "n_clicks"),
     State("revenue-lines-container", "children"),
+    State("revenue-add-last-click", "data"),
     prevent_initial_call=True,
 )
-def append_revenue_line(_clicks, current_rows):
+def append_revenue_line(_clicks, current_rows, last_click):
     from new_budget import line_row
-    rows = current_rows or []
-    return rows + [line_row("revenue", len(rows))]
+    rows = list(current_rows or [])
+    # Ignore duplicate callback deliveries for the same button click.
+    clicks = int(_clicks or 0)
+    last_click = int(last_click or 0)
+    if clicks <= last_click:
+        return no_update, no_update
+    return rows + [line_row("revenue", len(rows))], clicks
 
 
 @dash_app.callback(
