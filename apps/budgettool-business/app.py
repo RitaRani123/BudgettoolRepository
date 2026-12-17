@@ -331,73 +331,49 @@ def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
 
 
 
-# New Budget: append editable expense and revenue rows without leaving the page.
+# New Budget line items: one callback owns both table containers.
+# This avoids competing callbacks writing to the same children properties.
 @dash_app.callback(
     Output("expense-lines-container", "children"),
-    Output("expense-add-last-click", "data"),
-    Input("add-expense-line", "n_clicks"),
-    State("expense-lines-container", "children"),
-    State("expense-add-last-click", "data"),
-    prevent_initial_call=True,
-)
-def append_expense_line(_clicks, current_rows, last_click):
-    from new_budget import line_row
-    rows = list(current_rows or [])
-    # Ignore duplicate callback deliveries for the same button click.
-    clicks = int(_clicks or 0)
-    last_click = int(last_click or 0)
-    if clicks <= last_click:
-        return no_update, no_update
-    # Remove the initial empty-state row before adding the first editable line.
-    if rows and isinstance(rows[0], dict) and rows[0].get("props", {}).get("id") == "expense-empty-state":
-        rows = []
-    return rows + [line_row("expense", len(rows))], clicks
-
-
-@dash_app.callback(
     Output("revenue-lines-container", "children"),
-    Output("revenue-add-last-click", "data"),
+    Input("add-expense-line", "n_clicks"),
     Input("add-revenue-line", "n_clicks"),
-    State("revenue-lines-container", "children"),
-    State("revenue-add-last-click", "data"),
-    prevent_initial_call=True,
-)
-def append_revenue_line(_clicks, current_rows, last_click):
-    from new_budget import line_row
-    rows = list(current_rows or [])
-    # Ignore duplicate callback deliveries for the same button click.
-    clicks = int(_clicks or 0)
-    last_click = int(last_click or 0)
-    if clicks <= last_click:
-        return no_update, no_update
-    return rows + [line_row("revenue", len(rows))], clicks
-
-
-@dash_app.callback(
-    Output("expense-lines-container", "children", allow_duplicate=True),
-    Output("revenue-lines-container", "children", allow_duplicate=True),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
     Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
     State("expense-lines-container", "children"),
     State("revenue-lines-container", "children"),
     prevent_initial_call=True,
 )
-def manage_budget_line_rows(_duplicate_clicks, _delete_clicks, expense_rows, revenue_rows):
+def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _delete_clicks,
+                            expense_rows, revenue_rows):
     import copy
+    from new_budget import line_row
 
-    # Adding a row also inserts new pattern-matching Duplicate/Delete buttons.
-    # Dash reports those newly mounted controls as pattern-input changes with
-    # n_clicks=None/0. Ignore those structural changes; only act on a real click.
-    if not ctx.triggered or not ctx.triggered[0].get("value"):
-        return no_update, no_update
-
+    expense_rows = list(expense_rows or [])
+    revenue_rows = list(revenue_rows or [])
     action = ctx.triggered_id
+
+    # Add buttons are handled directly; exactly one row is appended per click.
+    if action == "add-expense-line":
+        if (expense_rows and isinstance(expense_rows[0], dict)
+                and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
+            expense_rows = []
+        return expense_rows + [line_row("expense", len(expense_rows))], no_update
+
+    if action == "add-revenue-line":
+        return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))]
+
+    # Ignore structural pattern-input changes caused by mounting newly added rows.
     if not isinstance(action, dict):
+        return no_update, no_update
+    if not ctx.triggered or not ctx.triggered[0].get("value"):
         return no_update, no_update
 
     kind = action.get("kind")
     target_index = action.get("index")
-    rows = list(expense_rows or []) if kind == "expense" else list(revenue_rows or [])
+    if kind not in ("expense", "revenue"):
+        return no_update, no_update
+    rows = expense_rows if kind == "expense" else revenue_rows
 
     def find_line_index(node):
         if isinstance(node, dict):
@@ -405,7 +381,9 @@ def manage_budget_line_rows(_duplicate_clicks, _delete_clicks, expense_rows, rev
             component_id = props.get("id")
             if isinstance(component_id, dict) and component_id.get("type") == "budget-line-category":
                 return component_id.get("index")
-            for child in props.get("children", []) if isinstance(props.get("children"), list) else [props.get("children")]:
+            children = props.get("children")
+            children = children if isinstance(children, list) else [children]
+            for child in children:
                 found = find_line_index(child)
                 if found is not None:
                     return found
@@ -416,22 +394,20 @@ def manage_budget_line_rows(_duplicate_clicks, _delete_clicks, expense_rows, rev
                     return found
         return None
 
-    def next_index(items):
-        indexes = [find_line_index(row) for row in items]
-        indexes = [value for value in indexes if isinstance(value, int)]
-        return max(indexes, default=-1) + 1
-
     if action.get("type") == "budget-line-delete":
         rows = [row for row in rows if find_line_index(row) != target_index]
         if kind == "expense" and not rows:
             rows = [html.Tr(html.Td("No expense lines yet.", colSpan=10,
                 style={"fontSize": "9px", "fontStyle": "italic", "color": "#718096",
                        "padding": "12px 10px", "background": "white"}), id="expense-empty-state")]
+
     elif action.get("type") == "budget-line-duplicate":
         source = next((row for row in rows if find_line_index(row) == target_index), None)
         if source is not None:
             cloned = copy.deepcopy(source)
-            new_index = next_index(rows)
+            indexes = [find_line_index(row) for row in rows]
+            indexes = [value for value in indexes if isinstance(value, int)]
+            new_index = max(indexes, default=-1) + 1
 
             def replace_index(node):
                 if isinstance(node, dict):
