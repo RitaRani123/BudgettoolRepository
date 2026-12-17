@@ -341,6 +341,9 @@ def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
 def append_expense_line(_clicks, current_rows):
     from new_budget import line_row
     rows = current_rows or []
+    # Remove the initial empty-state row on the first click, then append an editable line.
+    if rows and isinstance(rows[0], dict) and rows[0].get("props", {}).get("id") == "expense-empty-state":
+        rows = []
     return rows + [line_row("expense", len(rows))]
 
 
