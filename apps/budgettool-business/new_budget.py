@@ -286,6 +286,8 @@ def layout():
                       "gap": "1px", "background": BORDER, "border": f"1px solid {BORDER}",
                       "borderRadius": "8px", "overflowX": "auto", "marginBottom": "12px"}),
             # Dynamic line items and live financial totals
+            dcc.Store(id="expense-add-last-click", data=0),
+            dcc.Store(id="revenue-add-last-click", data=0),
             html.Div([
                 html.Div([
                     html.Div([
@@ -311,8 +313,6 @@ def layout():
                             dbc.Button("+ Add expense line", id="add-expense-line", color="light", outline=True, size="sm",
                                        style={"fontSize": "9px", "marginLeft": "8px", "backgroundColor": "white", "color": PRIMARY, "border": f"1px solid {PRIMARY}", "fontWeight": "700", "opacity": "1", "display": "inline-block", "visibility": "visible"}),
                         ], colSpan=10, style={"background": "#eaf1f8", "padding": "7px"})])]),
-                        dcc.Store(id="expense-add-last-click", data=0),
-                        dcc.Store(id="revenue-add-last-click", data=0),
                         html.Tbody(id="expense-lines-container", children=[
                             html.Tr(html.Td("No expense lines yet.", colSpan=10,
                                 style={"fontSize": "9px", "fontStyle": "italic", "color": MUTED,
