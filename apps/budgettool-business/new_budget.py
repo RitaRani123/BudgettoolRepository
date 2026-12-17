@@ -127,56 +127,23 @@ def layout():
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
                   "padding": "10px 14px", "background": "white", "borderBottom": f"1px solid {BORDER}",
                   "flexWrap": "wrap", "gap": "8px"}),
-        html.Style("""
-        .new-budget-filter-select, .new-budget-filter-select > div {
-            border: 0 !important;
-            box-shadow: none !important;
-            background: transparent !important;
-        }
-        .new-budget-filter-select .Select-control,
-        .new-budget-filter-select .Select__control {
-            border: 0 !important;
-            box-shadow: none !important;
-            background: transparent !important;
-            min-height: 22px !important;
-            height: 22px !important;
-        }
-        .new-budget-filter-select .Select-value,
-        .new-budget-filter-select .Select__single-value {
-            font-weight: 700 !important;
-            color: #243b50 !important;
-            line-height: 22px !important;
-        }
-        .new-budget-filter-select .Select-input,
-        .new-budget-filter-select .Select__input-container {
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        .new-budget-filter-select .Select-placeholder {
-            line-height: 22px !important;
-        }
-        .new-budget-filter-select .Select-arrow-zone,
-        .new-budget-filter-select .Select__indicator {
-            padding: 0 2px !important;
-        }
-        """),
         # Compact horizontal scope filters matching the supplied reference.
         html.Div([
             html.Div([
                 html.Div([
                     html.Span("Fiscal year:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown(id="new-budget-filter-fiscal-year", className="new-budget-filter-select", options=[
+                    dbc.Select(id="new-budget-filter-fiscal-year", options=[
                         {"label": "FY2025", "value": 2025},
                         {"label": "FY2026", "value": 2026},
                         {"label": "FY2027", "value": 2027},
                     ], value=fiscal_year, clearable=False, searchable=False,
-                       style={"width": "88px", "fontSize": "10px", "fontWeight": "700"}),
+                       style={"width": "88px", "fontSize": "10px", "fontWeight": "700", "border": "0", "boxShadow": "none", "background": "transparent", "padding": "0 18px 0 0", "height": "22px", "minHeight": "22px", "color": "#243b50"}),
                 ], style={"display": "flex", "alignItems": "center", "gap": "5px",
                           "height": "29px", "padding": "0 10px", "background": "white",
                           "border": f"1px solid {BORDER}", "borderRadius": "18px"}),
                 html.Div([
                     html.Span("Budget period:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown(id="new-budget-filter-period", className="new-budget-filter-select", options=[
+                    dbc.Select(id="new-budget-filter-period", options=[
                         {"label": "Q1", "value": "Q1"},
                         {"label": "Q2", "value": "Q2"},
                         {"label": "Q3", "value": "Q3"},
@@ -185,28 +152,28 @@ def layout():
                         {"label": "H2", "value": "H2"},
                         {"label": "Full year", "value": "Full year"},
                     ], value="Full year", clearable=False, searchable=False,
-                       style={"width": "100px", "fontSize": "10px", "fontWeight": "700"}),
+                       style={"width": "100px", "fontSize": "10px", "fontWeight": "700", "border": "0", "boxShadow": "none", "background": "transparent", "padding": "0 18px 0 0", "height": "22px", "minHeight": "22px", "color": "#243b50"}),
                 ], style={"display": "flex", "alignItems": "center", "gap": "5px",
                           "height": "29px", "padding": "0 10px", "background": "white",
                           "border": f"1px solid {BORDER}", "borderRadius": "18px"}),
                 html.Div([
                     html.Span("Business unit:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown(id="new-budget-filter-business-unit", className="new-budget-filter-select", options=[
+                    dbc.Select(id="new-budget-filter-business-unit", options=[
                         {"label": "Residential Portfolio", "value": "Residential Portfolio"},
                         {"label": "Commercial Portfolio", "value": "Commercial Portfolio"},
                         {"label": "Corporate", "value": "Corporate"},
                         {"label": "All business units", "value": "All business units"},
                     ], value="All business units", clearable=False, searchable=False,
-                       style={"width": "145px", "fontSize": "10px", "fontWeight": "700"}),
+                       style={"width": "145px", "fontSize": "10px", "fontWeight": "700", "border": "0", "boxShadow": "none", "background": "transparent", "padding": "0 18px 0 0", "height": "22px", "minHeight": "22px", "color": "#243b50"}),
                 ], style={"display": "flex", "alignItems": "center", "gap": "5px",
                           "height": "29px", "padding": "0 10px", "background": "white",
                           "border": f"1px solid {BORDER}", "borderRadius": "18px"}),
                 html.Div([
                     html.Span("Property:", style={"fontSize": "9px", "color": "#667586", "whiteSpace": "nowrap"}),
-                    dcc.Dropdown(id="new-budget-filter-property", className="new-budget-filter-select", options=[
+                    dbc.Select(id="new-budget-filter-property", options=[
                         {"label": "All property", "value": "ALL"},
                     ], value="ALL", clearable=False, searchable=False,
-                       style={"width": "115px", "fontSize": "10px", "fontWeight": "700"}),
+                       style={"width": "115px", "fontSize": "10px", "fontWeight": "700", "border": "0", "boxShadow": "none", "background": "transparent", "padding": "0 18px 0 0", "height": "22px", "minHeight": "22px", "color": "#243b50"}),
                 ], style={"display": "flex", "alignItems": "center", "gap": "5px",
                           "height": "29px", "padding": "0 10px", "background": "white",
                           "border": f"1px solid {BORDER}", "borderRadius": "18px"}),
