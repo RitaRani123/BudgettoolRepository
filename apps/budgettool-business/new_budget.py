@@ -34,10 +34,10 @@ def dropdown(id_, options, placeholder="— Select —", value=None):
 def section(title, subtitle, children):
     return dbc.Card([
         dbc.CardHeader([
-            html.Div(title, style={"fontSize": "11px", "fontWeight": "800", "color": INK}),
-            html.Span(subtitle, style={"fontSize": "9px", "color": MUTED, "marginLeft": "8px"}),
-        ], style={"background": "white", "padding": "10px 13px", "borderBottom": f"1px solid {BORDER}"}),
-        dbc.CardBody(children, style={"padding": "12px"}),
+            html.Div(title, style={"fontSize": "10px", "fontWeight": "800", "color": INK}),
+            html.Span(subtitle, style={"fontSize": "9px", "color": MUTED, "marginLeft": "9px"}),
+        ], style={"display": "flex", "alignItems": "center", "background": "white", "padding": "6px 12px", "minHeight": "30px", "borderBottom": f"1px solid {BORDER}"}),
+        dbc.CardBody(children, style={"padding": "10px 12px"}),
     ], style={"border": f"1px solid {BORDER}", "borderRadius": "9px", "boxShadow": "none"})
 
 
@@ -216,13 +216,13 @@ def layout():
                         ], style={"display": "flex", "alignItems": "center", "gap": "2px"}), value="property", children=html.Div([
                             field("Fiscal year", dcc.Dropdown(id="new-budget-property-fiscal-year",
                                   options=[{"label": f"FY{y}", "value": y} for y in range(fiscal_year-1, fiscal_year+4)],
-                                  value=fiscal_year, clearable=False, style={"fontSize": "11px"})),
+                                  value=None, placeholder="— Select fiscal year —", clearable=True, style={"fontSize": "11px"})),
                             field("Currency", dropdown("new-budget-currency", [
                                 {"label": "USD — US Dollar", "value": "USD"},
                                 {"label": "CAD — Canadian Dollar", "value": "CAD"},
                                 {"label": "EUR — Euro", "value": "EUR"},
                                 {"label": "GBP — British Pound", "value": "GBP"},
-                            ], value="USD")),
+                            ], "— Select currency —")),
                             field("Department", dropdown("new-budget-department", [
                                 {"label": "Operations", "value": "Operations"}, {"label": "Finance", "value": "Finance"},
                                 {"label": "Maintenance", "value": "Maintenance"}, {"label": "Leasing", "value": "Leasing"},
