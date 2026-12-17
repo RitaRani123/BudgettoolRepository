@@ -303,6 +303,50 @@ def update_budget_detail_completion(cost_center, owner, tier, property_year, cur
 
 
 @dash_app.callback(
+    Output('top-details-status', 'children'),
+    Output('top-assumptions-status', 'children'),
+    Output('top-line-items-status', 'children'),
+    Output('top-review-status', 'children'),
+    Output('top-budget-progress', 'children'),
+    Input('new-budget-name', 'value'),
+    Input('new-budget-property', 'value'),
+    Input('new-budget-function', 'value'),
+    Input('new-budget-scenario', 'value'),
+    Input('new-budget-period', 'value'),
+    Input('new-budget-assumptions', 'value'),
+    Input('new-budget-notes', 'value'),
+    Input({'type': 'budget-line-amount', 'kind': ALL, 'index': ALL}, 'value'),
+    Input({'type': 'budget-line-qty', 'kind': ALL, 'index': ALL}, 'value'),
+    Input({'type': 'budget-line-unit-cost', 'kind': ALL, 'index': ALL}, 'value'),
+)
+def update_top_budget_workflow(name, property_id, function_name, scenario, period, assumptions, notes, amounts, quantities, unit_costs):
+    required_values = (name, property_id, function_name, scenario, period)
+    details_count = sum(value not in (None, '') and (not isinstance(value, str) or value.strip() != '') for value in required_values)
+    assumptions_count = sum(bool((value or '').strip()) for value in (assumptions, notes))
+    line_count = 0
+    for i, amount in enumerate(amounts or []):
+        qty = (quantities or [])[i] if i < len(quantities or []) else 1
+        unit = (unit_costs or [])[i] if i < len(unit_costs or []) else None
+        try:
+            has_amount = amount not in (None, '') and float(amount) > 0
+            if not has_amount:
+                has_amount = float(qty or 0) * float(unit or 0) > 0
+        except (TypeError, ValueError):
+            has_amount = False
+        if has_amount:
+            line_count += 1
+    review_ready = details_count == 5 and line_count > 0
+    progress = round(((details_count + assumptions_count + (1 if line_count else 0)) / 8) * 100)
+    return (
+        f'{details_count}/5 required',
+        f'{assumptions_count}/2 completed' if assumptions_count else 'Empty',
+        f'{line_count} with amounts',
+        'Ready to review' if review_ready else 'Pending',
+        f'{progress}%',
+    )
+
+
+@dash_app.callback(
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
