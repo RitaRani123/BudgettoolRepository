@@ -340,7 +340,7 @@ def layout():
                                  "border: 1px solid #dfe6ec; border-radius: 7px; "
                                  "background: #fff; color: #173f5f; cursor: pointer;"},
                         {"selector": ".export::before",
-                         "rule": "content: '\\\\2193'; font-size: 11px; font-weight: 700;"},
+                         "rule": "content: '↓'; font-size: 12px; font-weight: 700;"},
                         {"selector": ".export::after",
                          "rule": "content: 'CSV'; font-size: 10px; font-weight: 700; "
                                  "letter-spacing: .2px;"},
