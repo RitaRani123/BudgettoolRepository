@@ -308,14 +308,15 @@ def update_budget_detail_completion(cost_center, owner, tier, property_year, cur
     Input("save-new-budget", "n_clicks"),
     State("new-budget-property", "value"),
     State("new-budget-fiscal-year", "value"),
-    State("new-budget-amount", "value"),
+    State("total-expenses-value", "children"),
     State("new-budget-owner", "value"),
     State("new-budget-currency", "value"),
     prevent_initial_call=True,
 )
-def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
+def save_new_budget(_clicks, property_id, fiscal_year, amount_text, owner, currency):
     from services.budget_service import create_budget
     try:
+        amount = float(str(amount_text or "").replace("$", "").replace(",", "").strip() or 0)
         create_budget(
             property_id=property_id,
             fiscal_year=fiscal_year,
