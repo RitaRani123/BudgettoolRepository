@@ -351,92 +351,99 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
     import copy
     from new_budget import line_row
 
-    expense_rows = list(expense_rows or [])
-    revenue_rows = list(revenue_rows or [])
-    action = ctx.triggered_id
+    import traceback
 
-    # Add buttons are handled directly; exactly one row is appended per click.
-    if action == "add-expense-line":
-        if (expense_rows and isinstance(expense_rows[0], dict)
-                and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
-            expense_rows = []
-        return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row."
+    try:
+        expense_rows = list(expense_rows or [])
+        revenue_rows = list(revenue_rows or [])
+        action = ctx.triggered_id
 
-    if action == "add-revenue-line":
-        return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row."
+        # Add buttons are handled directly; exactly one row is appended per click.
+        if action == "add-expense-line":
+            if (expense_rows and isinstance(expense_rows[0], dict)
+                    and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
+                expense_rows = []
+            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row."
 
-    # Ignore structural pattern-input changes caused by mounting newly added rows.
-    if not isinstance(action, dict):
-        return no_update, no_update, no_update
-    if not ctx.triggered or not ctx.triggered[0].get("value"):
-        return no_update, no_update, no_update
+        if action == "add-revenue-line":
+            return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row."
 
-    kind = action.get("kind")
-    target_index = action.get("index")
-    if kind not in ("expense", "revenue"):
-        return no_update, no_update, no_update
-    rows = expense_rows if kind == "expense" else revenue_rows
+        # Ignore structural pattern-input changes caused by mounting newly added rows.
+        if not isinstance(action, dict):
+            return no_update, no_update, no_update
+        if not ctx.triggered or not ctx.triggered[0].get("value"):
+            return no_update, no_update, no_update
 
-    def find_line_index(node):
-        if isinstance(node, dict):
-            props = node.get("props", {})
-            component_id = props.get("id")
-            if isinstance(component_id, dict) and component_id.get("type") == "budget-line-category":
-                return component_id.get("index")
-            children = props.get("children")
-            children = children if isinstance(children, list) else [children]
-            for child in children:
-                found = find_line_index(child)
-                if found is not None:
-                    return found
-        elif isinstance(node, list):
-            for child in node:
-                found = find_line_index(child)
-                if found is not None:
-                    return found
-        return None
+        kind = action.get("kind")
+        target_index = action.get("index")
+        if kind not in ("expense", "revenue"):
+            return no_update, no_update, no_update
+        rows = expense_rows if kind == "expense" else revenue_rows
 
-    if action.get("type") == "budget-line-delete":
-        rows = [row for row in rows if find_line_index(row) != target_index]
-        if kind == "expense" and not rows:
-            rows = [html.Tr(html.Td("No expense lines yet.", colSpan=10,
-                style={"fontSize": "9px", "fontStyle": "italic", "color": "#718096",
-                       "padding": "12px 10px", "background": "white"}), id="expense-empty-state")]
+        def find_line_index(node):
+            if isinstance(node, dict):
+                props = node.get("props", {})
+                component_id = props.get("id")
+                if isinstance(component_id, dict) and component_id.get("type") == "budget-line-category":
+                    return component_id.get("index")
+                children = props.get("children")
+                children = children if isinstance(children, list) else [children]
+                for child in children:
+                    found = find_line_index(child)
+                    if found is not None:
+                        return found
+            elif isinstance(node, list):
+                for child in node:
+                    found = find_line_index(child)
+                    if found is not None:
+                        return found
+            return None
 
-    elif action.get("type") == "budget-line-duplicate":
-        source = next((row for row in rows if find_line_index(row) == target_index), None)
-        if source is not None:
-            cloned = copy.deepcopy(source)
-            indexes = [find_line_index(row) for row in rows]
-            indexes = [value for value in indexes if isinstance(value, int)]
-            new_index = max(indexes, default=-1) + 1
+        if action.get("type") == "budget-line-delete":
+            rows = [row for row in rows if find_line_index(row) != target_index]
+            if kind == "expense" and not rows:
+                rows = [html.Tr(html.Td("No expense lines yet.", colSpan=10,
+                    style={"fontSize": "9px", "fontStyle": "italic", "color": "#718096",
+                           "padding": "12px 10px", "background": "white"}), id="expense-empty-state")]
 
-            def replace_index(node):
-                if isinstance(node, dict):
-                    props = node.get("props", {})
-                    component_id = props.get("id")
-                    if isinstance(component_id, dict) and component_id.get("kind") == kind and "index" in component_id:
-                        component_id["index"] = new_index
-                    children = props.get("children")
-                    if isinstance(children, list):
-                        for child in children:
-                            replace_index(child)
-                    elif isinstance(children, dict):
-                        replace_index(children)
+        elif action.get("type") == "budget-line-duplicate":
+            source = next((row for row in rows if find_line_index(row) == target_index), None)
+            if source is not None:
+                cloned = copy.deepcopy(source)
+                indexes = [find_line_index(row) for row in rows]
+                indexes = [value for value in indexes if isinstance(value, int)]
+                new_index = max(indexes, default=-1) + 1
 
-            replace_index(cloned)
-            try:
-                cloned["props"]["children"][0]["props"]["children"] = str(len(rows) + 1)
-            except (KeyError, IndexError, TypeError):
-                pass
-            rows.append(cloned)
+                def replace_index(node):
+                    if isinstance(node, dict):
+                        props = node.get("props", {})
+                        component_id = props.get("id")
+                        if isinstance(component_id, dict) and component_id.get("kind") == kind and "index" in component_id:
+                            component_id["index"] = new_index
+                        children = props.get("children")
+                        if isinstance(children, list):
+                            for child in children:
+                                replace_index(child)
+                        elif isinstance(children, dict):
+                            replace_index(children)
 
-    if kind == "expense":
-        return rows, no_update, "Updated expense rows."
-    return no_update, rows, "Updated revenue rows."
+                replace_index(cloned)
+                try:
+                    cloned["props"]["children"][0]["props"]["children"] = str(len(rows) + 1)
+                except (KeyError, IndexError, TypeError):
+                    pass
+                rows.append(cloned)
+
+        if kind == "expense":
+            return rows, no_update, "Updated expense rows."
+        return no_update, rows, "Updated revenue rows."
+    except Exception as exc:
+        traceback.print_exc()
+        return no_update, no_update, f"Line-item callback error: {type(exc).__name__}: {exc}"
 
 
 @dash_app.callback(
+    Output("total-expenses-value", "children"),@dash_app.callback(
     Output("total-expenses-value", "children"),
     Output("total-revenue-value", "children"),
     Output("net-budget-value", "children"),
