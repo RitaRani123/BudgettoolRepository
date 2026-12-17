@@ -6,7 +6,7 @@ business dimension in the current application schema.
 """
 import os
 import plotly.graph_objects as go
-from dash import dcc, html, get_relative_path
+from dash import dcc, html, dash_table, get_relative_path
 import dash_bootstrap_components as dbc
 from services.property_service import get_properties, get_property_kpis
 
@@ -28,14 +28,20 @@ def _money(value, compact=False):
     return f"${value:,.0f}"
 
 
-def _metric(label, value, note, accent=BLUE):
+def _metric(label, value, note, accent=BLUE, icon="▣"):
     return dbc.Card(dbc.CardBody([
-        html.Div(label.upper(), style={"fontSize": "8px", "fontWeight": "800",
-                 "letterSpacing": ".35px", "color": MUTED}),
-        html.Div(value, style={"fontSize": "19px", "fontWeight": "800",
-                 "color": NAVY, "marginTop": "4px"}),
-        html.Div(note, style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
-    ], style={"padding": "10px 12px"}),
+        html.Div(icon, style={"width": "34px", "height": "34px", "minWidth": "34px",
+                 "display": "flex", "alignItems": "center", "justifyContent": "center",
+                 "borderRadius": "8px", "background": f"{accent}18", "color": accent,
+                 "fontSize": "17px", "fontWeight": "700", "marginRight": "10px"}),
+        html.Div([
+            html.Div(label.upper(), style={"fontSize": "8px", "fontWeight": "800",
+                     "letterSpacing": ".35px", "color": MUTED}),
+            html.Div(value, style={"fontSize": "19px", "fontWeight": "800",
+                     "color": NAVY, "marginTop": "2px"}),
+            html.Div(note, style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+        ], style={"minWidth": "0", "flex": "1"}),
+    ], style={"padding": "10px 10px", "display": "flex", "alignItems": "center"}),
         style={**PANEL, "height": "100%", "borderTop": f"3px solid {accent}"})
 
 
@@ -183,19 +189,18 @@ def layout():
         forecast_value = float(prop.get("forecast_year_end") or 0)
         delta = forecast_value - budget_value
         status = str(prop.get("status") or "No budget")
-        comparison_rows.append(html.Tr([
-            _table_cell(str(prop.get("name") or "—"), bold=True),
-            _table_cell(_money(budget_value), align="right"),
-            _table_cell(_money(actual_value), align="right"),
-            _table_cell("—", align="right"),
-            _table_cell(_money(forecast_value), align="right"),
-            _table_cell(f"{_money(delta)} ({(delta / budget_value * 100):+.1f}%)" if budget_value else "—",
-                        color="#b42318" if delta > 0 else "#16804a", align="right"),
-            _table_cell("—", align="right"),
-            _table_cell("—", align="right"),
-            _table_cell("1" if status == "In review" else "0", align="center"),
-            _table_cell("1" if forecast_value > budget_value and budget_value > 0 else "0", align="center"),
-        ]))
+        comparison_rows.append({
+            "property": str(prop.get("name") or "—"),
+            "approved_budget": budget_value,
+            "spend": actual_value,
+            "committed": "—",
+            "forecast": forecast_value,
+            "forecast_vs_budget": delta,
+            "revenue": "—",
+            "margin": "—",
+            "pending": 1 if status == "In review" else 0,
+            "open_alerts": 1 if forecast_value > budget_value and budget_value > 0 else 0,
+        })
 
     return html.Div([
         html.Div([
@@ -227,22 +232,22 @@ def layout():
             dbc.Row([
                 dbc.Col(_metric("Approved budget", _money(approved, True),
                                 f"{len(segments)} product types · {len(properties)} properties · FY{fiscal_year}",
-                                "#6c8eaa"), xs=6, md=4, xl=2),
+                                "#6c8eaa", "▱"), xs=6, md=4, xl=2),
                 dbc.Col(_metric("Spend to date", _money(actual, True),
                                 f"{utilization:.1f}% of approved budget",
-                                "#2f668b"), xs=6, md=4, xl=2),
+                                "#2f668b", "▤"), xs=6, md=4, xl=2),
                 dbc.Col(_metric("Committed", "—",
                                 "Commitment data is not available in the current Unity Catalog tables",
-                                "#7b8fa3"), xs=6, md=4, xl=2),
+                                "#7b8fa3", "☑"), xs=6, md=4, xl=2),
                 dbc.Col(_metric("Forecast year-end", _money(forecast, True),
                                 f"{(variance / approved * 100):+.1f}% vs approved" if approved else "No approved budget",
-                                "#d99a36"), xs=6, md=4, xl=2),
+                                "#d99a36", "↗"), xs=6, md=4, xl=2),
                 dbc.Col(_metric("Budget at risk", _money(risk_budget, True),
                                 f"{len(risk_properties)} properties forecast above approved budget",
-                                "#c47b36"), xs=6, md=4, xl=2),
+                                "#c47b36", "◉"), xs=6, md=4, xl=2),
                 dbc.Col(_metric("Pending approvals", f"{pending:,}",
                                 "Awaiting review · aging is not available",
-                                "#7b8fa3"), xs=6, md=4, xl=2),
+                                "#7b8fa3", "➤"), xs=6, md=4, xl=2),
             ], className="g-2 mb-2"),
             dbc.Row([
                 dbc.Col(_panel("Budget, spend and forecast by property type",
@@ -260,17 +265,38 @@ def layout():
                 dbc.Row(segment_cards, className="g-2"),
             ], style={"marginBottom": "12px"}),
             _panel("Comparison table",
-                html.Div(dbc.Table([
-                    html.Thead(html.Tr([_header_cell(x) for x in [
-                        "PROPERTY", "APPROVED BUDGET", "SPEND", "COMMITTED",
-                        "FORECAST", "FORECAST VS BUDGET", "REVENUE", "MARGIN",
-                        "PENDING", "OPEN ALERTS"
-                    ]])),
-                    html.Tbody(comparison_rows or [html.Tr(html.Td("No property records found.",
-                        colSpan=10, style={"padding": "12px", "fontSize": "9px", "color": MUTED}))]),
-                ], bordered=False, hover=True, responsive=True, size="sm",
-                   style={"marginBottom": "0", "fontSize": "8px"})),
-                f"{len(properties)} properties · FY{fiscal_year}"),
+                dash_table.DataTable(
+                    id="executive-comparison-table",
+                    columns=[
+                        {"name": "PROPERTY", "id": "property", "type": "text"},
+                        {"name": "APPROVED BUDGET", "id": "approved_budget", "type": "numeric", "format": {"specifier": "$,.0f"}},
+                        {"name": "SPENT", "id": "spend", "type": "numeric", "format": {"specifier": "$,.0f"}},
+                        {"name": "COMMITTED", "id": "committed", "type": "text"},
+                        {"name": "FORECAST YE", "id": "forecast", "type": "numeric", "format": {"specifier": "$,.0f"}},
+                        {"name": "FORECAST VS BUDGET", "id": "forecast_vs_budget", "type": "numeric", "format": {"specifier": "$,.0f"}},
+                        {"name": "REVENUE", "id": "revenue", "type": "text"},
+                        {"name": "MARGIN", "id": "margin", "type": "text"},
+                        {"name": "PENDING", "id": "pending", "type": "numeric"},
+                        {"name": "OPEN ALERTS", "id": "open_alerts", "type": "numeric"},
+                    ],
+                    data=comparison_rows,
+                    sort_action="native",
+                    sort_mode="multi",
+                    sort_by=[{"column_id": "approved_budget", "direction": "asc"}],
+                    page_action="none",
+                    style_table={"overflowX": "auto"},
+                    style_header={"backgroundColor": NAVY, "color": "white", "fontSize": "7px",
+                                  "fontWeight": "800", "letterSpacing": ".25px", "padding": "8px 7px",
+                                  "whiteSpace": "nowrap", "border": "none"},
+                    style_cell={"fontSize": "8px", "padding": "7px 8px", "whiteSpace": "nowrap",
+                                "border": "none", "borderBottom": "1px solid #edf1f4",
+                                "color": "#34495e", "textAlign": "right"},
+                    style_cell_conditional=[{"if": {"column_id": "property"},
+                                             "textAlign": "left", "fontWeight": "700"}],
+                    style_data_conditional=[{"if": {"row_index": "odd"}, "backgroundColor": "#fbfcfd"}],
+                    style_as_list_view=True,
+                ),
+                f"{len(properties)} properties · FY{fiscal_year} · Select any column heading to sort"),
             html.Div("LIVE UNITY CATALOG DATA · Values unavailable in the current schema are shown as —",
                      style={"fontSize": "7px", "color": "#8a96a2", "textAlign": "center", "padding": "9px"}),
         ], style={"padding": "12px 14px", "maxWidth": "1600px", "margin": "0 auto"}),
