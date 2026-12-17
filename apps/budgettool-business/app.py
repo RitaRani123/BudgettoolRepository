@@ -283,7 +283,7 @@ def open_new_budget_page(_clicks):
 
 
 @dash_app.callback(
-    Output("app-url", "pathname", allow_duplicate=True),
+    Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
     State("new-budget-property", "value"),
@@ -303,7 +303,7 @@ def save_new_budget(_clicks, property_id, fiscal_year, amount, owner, currency):
             owner_name=owner,
             currency=currency,
         )
-        return get_relative_path("/?budget_created=1"), ""
+        return get_relative_path("/") + "?budget_created=1", ""
     except Exception as exc:
         return no_update, dbc.Alert(
             f"Unable to save budget: {exc}", color="danger", className="mt-3"
