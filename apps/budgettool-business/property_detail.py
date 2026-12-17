@@ -67,7 +67,13 @@ def _section_table(title, rows, preferred_columns=None):
 
 
 def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
-    monthly_totals = {month: 0.0 for month in range(1, 13)}
+    """Show monthly actuals alongside evenly allocated annual budget/forecast references.
+
+    The source tables contain monthly actuals, but budget and forecast tables only
+    contain annual totals. Their monthly bars are therefore annual totals / 12,
+    clearly identified as evenly allocated monthly reference values.
+    """
+    monthly_actuals = {month: 0.0 for month in range(1, 13)}
     for row in actuals:
         period = row.get("period_start")
         try:
@@ -75,25 +81,37 @@ def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
                 month = period.month
             else:
                 month = datetime.fromisoformat(str(period)[:10]).month
-            monthly_totals[month] += float(row.get("actual_amount") or 0)
+            monthly_actuals[month] += float(row.get("actual_amount") or 0)
         except (TypeError, ValueError):
             continue
 
     months = [calendar.month_abbr[month] for month in range(1, 13)]
+    monthly_budget = float(annual_budget or 0) / 12
+    monthly_forecast = float(annual_forecast or 0) / 12
     figure = go.Figure()
     figure.add_trace(go.Bar(
-        x=months,
-        y=[monthly_totals[month] for month in range(1, 13)],
-        name="Actual expenditure",
-        marker_color="#2878a8",
+        x=months, y=[monthly_budget] * 12, name="Budget",
+        marker_color="#8aa6bd",
+        hovertemplate="%{x}<br>Monthly budget reference: $%{y:,.2f}<extra></extra>",
+    ))
+    figure.add_trace(go.Bar(
+        x=months, y=[monthly_actuals[month] for month in range(1, 13)],
+        name="Actual", marker_color="#2878a8",
         hovertemplate="%{x}<br>Actual: $%{y:,.2f}<extra></extra>",
     ))
+    figure.add_trace(go.Bar(
+        x=months, y=[monthly_forecast] * 12, name="Forecast",
+        marker_color="#e0a64b",
+        hovertemplate="%{x}<br>Monthly forecast reference: $%{y:,.2f}<extra></extra>",
+    ))
     figure.update_layout(
+        barmode="group",
         height=310,
         margin={"l": 55, "r": 20, "t": 18, "b": 40},
         paper_bgcolor="white",
         plot_bgcolor="white",
-        showlegend=False,
+        showlegend=True,
+        legend={"orientation": "h", "y": 1.12, "x": 0},
         yaxis={"title": "Expenditure", "tickprefix": "$", "gridcolor": "#edf1f5"},
         xaxis={"title": "", "categoryorder": "array", "categoryarray": months},
         font={"family": "Arial, sans-serif", "color": "#425466", "size": 11},
@@ -105,7 +123,7 @@ def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
                 html.H6("Budget vs actual by month",
                         style={"fontSize": "14px", "fontWeight": "700", "color": PRIMARY,
                                "margin": "0 0 4px"}),
-                html.Div("Expenditure · budget, actual and forecast",
+                html.Div("Monthly budget, actual and forecast comparison",
                          style={"fontSize": "10px", "color": "#788696"}),
             ]),
             html.Div([
@@ -125,11 +143,10 @@ def _monthly_actual_chart(actuals, annual_budget, annual_forecast):
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
                   "gap": "12px", "flexWrap": "wrap", "marginBottom": "8px"}),
         dcc.Graph(figure=figure, config={"displayModeBar": False}, responsive=True),
-        html.Div("Monthly bars show recorded actual expenditure. Approved budget and year-end forecast are shown as annual reference totals, not distributed across months.",
+        html.Div("Actual bars use recorded monthly spending. The source stores budget and forecast as annual totals, so those two series are shown as evenly allocated monthly reference values (annual total ÷ 12), not as recorded monthly plans.",
                  style={"fontSize": "9px", "color": "#788696", "marginTop": "-8px"}),
     ], style={"background": "white", "border": "1px solid #e0e6eb",
               "borderRadius": "10px", "padding": "16px", "marginBottom": "16px"})
-
 
 def layout(property_id):
     fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
