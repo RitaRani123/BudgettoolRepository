@@ -61,6 +61,7 @@ def get_properties(fiscal_year=2026):
     rows = query_rows(query)
     for row in rows:
         row["amount"] = float(row.get("amount") or 0)
+        row["approved_amount"] = float(row.get("approved_amount") or 0)
         row["utilization"] = float(row["utilization"]) if row.get("utilization") is not None else None
         row["budgets"] = int(row.get("budgets") or 0)
         row["status"] = row.get("status") or "No budget"
