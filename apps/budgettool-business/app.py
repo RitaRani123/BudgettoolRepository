@@ -424,6 +424,7 @@ def show_alert_action_status(action_state, status_ids):
 
 @dash_app.callback(
     Output("alerts-list", "children"),
+    Output("alerts-pagination", "children"),
     Input("alerts-records-store", "data"),
     Input("alerts-search", "value"),
     Input("alerts-severity-filter", "value"),
@@ -431,8 +432,9 @@ def show_alert_action_status(action_state, status_ids):
     Input("alerts-type-filter", "value"),
     Input("alerts-action-state", "data"),
     Input("alerts-sort-state", "data"),
+    Input("alerts-page-store", "data"),
 )
-def filter_alerts_table(records, search, severity, status, alert_type, action_state, sort_state):
+def filter_alerts_table(records, search, severity, status, alert_type, action_state, sort_state, page_state):
     from alerts_recommendations import build_alert_table
     visible = []
     action_state = action_state or {}
@@ -463,7 +465,85 @@ def filter_alerts_table(records, search, severity, status, alert_type, action_st
         ),
         reverse=(sort_state.get("direction") == "desc"),
     )
-    return build_alert_table(visible, action_state, sort_state)
+    page_size = 6
+    total_pages = max(1, (len(visible) + page_size - 1) // page_size)
+    page = min(max(int((page_state or {}).get("page", 0)), 0), total_pages - 1)
+    page_rows = visible[page * page_size:(page + 1) * page_size]
+
+    button_style = {
+        "border": "1px solid #dfe6ec", "borderRadius": "5px", "background": "white",
+        "color": "#173f5f", "padding": "5px 9px", "fontSize": "12px",
+        "fontWeight": "700", "cursor": "pointer",
+    }
+    disabled_style = {**button_style, "color": "#b8c2cc", "background": "#f7f9fb"}
+    pagination = [
+        html.Button("«", id="alerts-page-first", n_clicks=0,
+                    disabled=page == 0, style=disabled_style if page == 0 else button_style),
+        html.Button("‹", id="alerts-page-prev", n_clicks=0,
+                    disabled=page == 0, style=disabled_style if page == 0 else button_style),
+        html.Span(f"{page + 1} / {total_pages}",
+                  style={"fontSize": "11px", "fontWeight": "700", "color": "#34495e",
+                         "minWidth": "48px", "textAlign": "center"}),
+        html.Button("›", id="alerts-page-next", n_clicks=0,
+                    disabled=page >= total_pages - 1,
+                    style=disabled_style if page >= total_pages - 1 else button_style),
+        html.Button("»", id="alerts-page-last", n_clicks=0,
+                    disabled=page >= total_pages - 1,
+                    style=disabled_style if page >= total_pages - 1 else button_style),
+    ]
+    return build_alert_table(page_rows, action_state, sort_state), pagination
+
+
+@dash_app.callback(
+    Output("alerts-page-store", "data"),
+    Input("alerts-page-first", "n_clicks"),
+    Input("alerts-page-prev", "n_clicks"),
+    Input("alerts-page-next", "n_clicks"),
+    Input("alerts-page-last", "n_clicks"),
+    Input("alerts-search", "value"),
+    Input("alerts-severity-filter", "value"),
+    Input("alerts-status-filter", "value"),
+    Input("alerts-type-filter", "value"),
+    State("alerts-page-store", "data"),
+    State("alerts-records-store", "data"),
+    State("alerts-action-state", "data"),
+    prevent_initial_call=True,
+)
+def change_alerts_page(_first, _prev, _next, _last, search, severity, status, alert_type,
+                       page_state, records, action_state):
+    triggered = ctx.triggered_id
+    page = int((page_state or {}).get("page", 0))
+    if triggered in ("alerts-search", "alerts-severity-filter", "alerts-status-filter", "alerts-type-filter"):
+        return {"page": 0}
+
+    visible_count = 0
+    action_state = action_state or {}
+    for record in (records or []):
+        current_status = action_state.get(str(record.get("id")), record.get("status", "Open"))
+        if status and current_status != status:
+            continue
+        if severity and record.get("severity") != severity:
+            continue
+        if alert_type and record.get("type") != alert_type:
+            continue
+        if search:
+            term = search.strip().casefold()
+            searchable = " ".join(str(record.get(key) or "") for key in
+                ("severity", "type", "title", "explanation", "business_unit", "location", "property"))
+            if term not in searchable.casefold():
+                continue
+        visible_count += 1
+
+    last_page = max(0, (visible_count - 1) // 6)
+    if triggered == "alerts-page-first":
+        page = 0
+    elif triggered == "alerts-page-prev":
+        page -= 1
+    elif triggered == "alerts-page-next":
+        page += 1
+    elif triggered == "alerts-page-last":
+        page = last_page
+    return {"page": min(max(page, 0), last_page)}
 
 
 @dash_app.callback(
