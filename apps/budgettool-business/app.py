@@ -311,6 +311,42 @@ def existing_budgets_layout(search_query=""):
             {"name": "BUDGET", "id": "budget_amount", "type": "numeric", "format": {"specifier": "$,.0f"}},
         ]
         return html.Div([
+            html.Div([
+                html.Div([
+                    html.Span("▣", style={"fontSize": "24px", "marginRight": "9px", "color": "#8cc5e9"}),
+                    html.Div([
+                        html.Div("Budget Intelligence", style={"fontSize": "13px", "fontWeight": "800"}),
+                        html.Div("Property edition", style={"fontSize": "9px", "opacity": ".75"}),
+                    ]),
+                ], style={"display": "flex", "alignItems": "center", "minWidth": "230px"}),
+                html.Div([
+                    dcc.Link("◉  Dashboard", href=get_relative_path("/"),
+                        style={"color": "#dce8f4", "fontSize": "12px", "fontWeight": "600", "padding": "9px 12px", "textDecoration": "none"}),
+                    html.Details([
+                        html.Summary("▤  Plan ⌄", style={"color": "#18344b", "background": "white",
+                            "fontSize": "12px", "fontWeight": "700", "padding": "9px 13px",
+                            "borderRadius": "18px", "cursor": "pointer", "listStyle": "none"}),
+                        html.Div([
+                            html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800", "color": "#788391", "padding": "4px 8px 8px"}),
+                            dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"),
+                                style={"display": "block", "padding": "10px 9px", "background": "#eaf1f8", "borderRadius": "8px", "color": "#244e70", "fontSize": "12px", "fontWeight": "700", "textDecoration": "none"}),
+                            dcc.Link("▦  Budget Estimator", href=get_relative_path("/budget-estimator"),
+                                style={"display": "block", "padding": "10px 9px", "color": "#243746", "fontSize": "12px", "textDecoration": "none"}),
+                            dcc.Link("☷  Resource & Usage Drivers", href=get_relative_path("/resource-usage-drivers"),
+                                style={"display": "block", "padding": "10px 9px", "color": "#243746", "fontSize": "12px", "textDecoration": "none"}),
+                        ], style={"position": "absolute", "top": "calc(100% + 8px)", "left": "0", "width": "210px",
+                            "padding": "10px 8px", "background": "white", "border": "1px solid #e0e6ec",
+                            "borderRadius": "13px", "boxShadow": "0 8px 22px rgba(20,45,70,.18)", "zIndex": "1300"}),
+                    ], style={"position": "relative", "zIndex": "1300"}),
+                    html.Span("◩  Analyze ⌄", style=NAV_STYLE),
+                    html.Span("◇  Control  15", style=NAV_STYLE),
+                    html.Span("⌕  Jump to…   Ctrl K", style=NAV_STYLE),
+                ], style={"display": "flex", "alignItems": "center", "justifyContent": "center", "gap": "8px", "flex": "1"}),
+                html.Div("◉  " + _get_logged_in_username(), id="authenticated-user-name",
+                    style={"fontSize": "11px", "fontWeight": "600", "whiteSpace": "nowrap"}),
+                html.Div(id="welcome-greeting", style={"display": "none"}),
+            ], style={"height": "54px", "background": "#102f4b", "color": "white", "display": "flex",
+                "alignItems": "center", "padding": "0 20px", "gap": "15px", "margin": "-14px -14px 14px"}),
             dcc.Store(id="budget-planning-records", data=records),
             dcc.Store(id="budget-planning-status", data=initial_status),
             html.Div([
