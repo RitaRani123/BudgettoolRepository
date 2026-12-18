@@ -173,6 +173,8 @@ def layout():
             html.Div("Create, version and submit budgets. Approved budgets are never overwritten.",
                      style={"fontSize": "10px", "color": MUTED, "marginTop": "3px"}),
         ], style={"padding": "5px 14px 9px", "background": "#f4f7fa"}),
+        # Sticky budget identity/actions and workflow progress.
+        html.Div([
         # Budget identity and action buttons.
         html.Div([
             html.Div([
@@ -221,6 +223,8 @@ def layout():
                                   "borderRadius": "20px", "padding": "6px 25px", "fontSize": "9px"}),
         ], style={"display": "flex", "alignItems": "center", "gap": "7px", "padding": "10px 14px",
                   "background": "#f7f9fb", "flexWrap": "wrap"}),
+        ], style={"position": "sticky", "top": "0", "zIndex": "1000",
+                  "background": "white", "boxShadow": "0 3px 8px rgba(20,45,70,.10)"}),
         html.Div([
             html.Div([
                 html.Div([
@@ -448,25 +452,7 @@ def layout():
             ], style={"marginBottom": "12px"}),
             html.Div(id="new-budget-message"),
             dcc.Input(id="new-budget-owner-fallback", type="text", value="", style={"display": "none"}),
-            html.Div([
-                dcc.Link("Cancel", href=get_relative_path("/"),
-                         style={"fontSize": "9px", "fontWeight": "600", "color": "#40566b",
-                                "width": "112px", "height": "34px", "padding": "0",
-                                "display": "inline-flex", "alignItems": "center", "justifyContent": "center",
-                                "boxSizing": "border-box", "border": f"1px solid {BORDER}",
-                                "borderRadius": "7px", "textDecoration": "none", "background": "white"}),
-                dbc.Button("Save draft", id="save-new-budget-draft-bottom", color="light", outline=True, size="sm",
-                           style={"fontSize": "9px", "fontWeight": "600", "width": "112px", "height": "34px",
-                                  "padding": "0", "borderRadius": "7px", "color": "#40566b",
-                                  "backgroundColor": "#ffffff", "border": f"1px solid {BORDER}",
-                                  "opacity": "1", "visibility": "visible", "display": "inline-flex",
-                                  "alignItems": "center", "justifyContent": "center", "boxSizing": "border-box"}),
-                dbc.Button("Save & submit", id="save-new-budget-bottom", color="primary", size="sm",
-                           style={"fontSize": "9px", "fontWeight": "600", "width": "112px", "height": "34px",
-                                  "padding": "0", "background": PRIMARY, "borderRadius": "7px",
-                                  "display": "inline-flex", "alignItems": "center",
-                                  "justifyContent": "center", "boxSizing": "border-box"}),
-            ], style={"display": "flex", "justifyContent": "flex-end", "gap": "8px", "padding": "12px 0"}),
+
         ], style={"padding": "12px 14px", "maxWidth": "1600px", "margin": "0 auto"}),
     ], style={"background": "#f4f7fa", "minHeight": "100vh", "fontFamily": "Arial, sans-serif",
               "color": INK})

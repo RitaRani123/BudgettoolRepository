@@ -1075,9 +1075,7 @@ def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scope
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
-    Input("save-new-budget-bottom", "n_clicks"),
     Input("save-new-budget-draft-top", "n_clicks"),
-    Input("save-new-budget-draft-bottom", "n_clicks"),
     State("new-budget-property", "value"),
     State("new-budget-fiscal-year", "value"),
     State("new-budget-owner", "value"),
@@ -1147,7 +1145,7 @@ def save_new_budget(
 
     try:
         triggered = ctx.triggered_id
-        is_draft = triggered in ("save-new-budget-draft-top", "save-new-budget-draft-bottom")
+        is_draft = triggered == "save-new-budget-draft-top"
         expense_lines = collect_lines(exp_categories, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing)
         revenue_lines = collect_lines(rev_categories, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing)
         saved_id = save_budget(
