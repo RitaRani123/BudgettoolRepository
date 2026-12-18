@@ -24,7 +24,9 @@ def get_budget_planning_records(fiscal_year=2026):
         "b.budget_status, b.owner_name, b.currency, "
         "p.property_name, p.property_type, p.city, "
         "d.budget_name, d.budget_function, d.scenario, d.budget_period, "
-        "d.business_unit, d.created_at "
+        "d.business_unit, d.created_at, "
+        "COALESCE((SELECT SUM(e.amount) FROM " + EXPENSE_TABLE + " e WHERE e.budget_id = b.budget_id), 0) AS expenditure, "
+        "COALESCE((SELECT SUM(r.amount) FROM " + REVENUE_TABLE + " r WHERE r.budget_id = b.budget_id), 0) AS revenue "
         "FROM budget_catalog.budget_schema.budgets b "
         "LEFT JOIN budget_catalog.budget_schema.properties p "
         "ON b.property_id = p.property_id AND b.fiscal_year = p.fiscal_year "
@@ -53,6 +55,16 @@ def get_budget_planning_records(fiscal_year=2026):
         record["budget_id_label"] = "BUD-" + str(record.get("budget_id") or "")
         record["actions"] = "[View](/property/" + str(record.get("property_id") or "") + ") · [New budget](/new-budget)"
         record["budget_amount"] = float(record.get("budget_amount") or 0)
+        record["expenditure"] = float(record.get("expenditure") or 0)
+        record["revenue"] = float(record.get("revenue") or 0)
+        updated_value = record.get("created_at")
+        if updated_value:
+            try:
+                record["updated"] = updated_value.strftime("%b %d, %Y")
+            except AttributeError:
+                record["updated"] = str(updated_value)[:10]
+        else:
+            record["updated"] = "—"
         result.append(record)
     return result
 
