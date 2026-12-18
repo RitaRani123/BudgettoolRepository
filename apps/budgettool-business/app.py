@@ -1679,7 +1679,10 @@ def update_property_budget_assistant(property_id, fiscal_year):
     active = {"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px", "opacity": "1", "filter": "none", "pointerEvents": "auto"}
     inactive = {**active, "opacity": "0.45", "filter": "grayscale(1)", "pointerEvents": "none"}
     if property_id in (None, ""):
-        return inactive, True, True, True, "Select a property to load its previous-year budget.", dbc.Alert("Select a property to view its previous-year budget and checks.", color="secondary", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
+        # Keep the Smart Checks boxes/lines rendered. On first load the layout
+        # placeholders remain visible; after a property is cleared, the last
+        # displayed property figures remain visible but greyed out.
+        return inactive, True, True, True, "Select a property to load its previous-year budget.", no_update
     try:
         history = get_previous_property_budget_assistant(property_id, fiscal_year or 2026)
         prior, budget = history["fiscal_year"], history.get("budget")
