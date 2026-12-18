@@ -423,6 +423,77 @@ def show_alert_action_status(action_state, status_ids):
 
 
 @dash_app.callback(
+    Output("alerts-list", "children"),
+    Input("alerts-records-store", "data"),
+    Input("alerts-search", "value"),
+    Input("alerts-severity-filter", "value"),
+    Input("alerts-status-filter", "value"),
+    Input("alerts-type-filter", "value"),
+    Input("alerts-action-state", "data"),
+)
+def filter_alerts_table(records, search, severity, status, alert_type, action_state):
+    from alerts_recommendations import build_alert_table
+    visible = []
+    action_state = action_state or {}
+    for record in (records or []):
+        current_status = action_state.get(str(record.get("id")), record.get("status", "Open"))
+        if status and current_status != status:
+            continue
+        if severity and record.get("severity") != severity:
+            continue
+        if alert_type and record.get("type") != alert_type:
+            continue
+        if search:
+            term = search.strip().casefold()
+            searchable = " ".join(str(record.get(key) or "") for key in
+                ("severity", "type", "title", "explanation", "business_unit", "location", "property"))
+            if term not in searchable.casefold():
+                continue
+        visible.append(record)
+    return build_alert_table(visible, action_state)
+
+
+@dash_app.callback(
+    Output("alerts-csv-download", "data"),
+    Input("alerts-csv-button", "n_clicks"),
+    State("alerts-records-store", "data"),
+    State("alerts-search", "value"),
+    State("alerts-severity-filter", "value"),
+    State("alerts-status-filter", "value"),
+    State("alerts-type-filter", "value"),
+    State("alerts-action-state", "data"),
+    prevent_initial_call=True,
+)
+def download_alerts_csv(_clicks, records, search, severity, status, alert_type, action_state):
+    import csv
+    import io
+    action_state = action_state or {}
+    output = io.StringIO()
+    fields = ["severity", "type", "title", "explanation", "business_unit",
+              "location", "property", "financial_impact", "status", "action"]
+    writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    for record in (records or []):
+        current_status = action_state.get(str(record.get("id")), record.get("status", "Open"))
+        if status and current_status != status:
+            continue
+        if severity and record.get("severity") != severity:
+            continue
+        if alert_type and record.get("type") != alert_type:
+            continue
+        if search:
+            term = search.strip().casefold()
+            searchable = " ".join(str(record.get(key) or "") for key in
+                ("severity", "type", "title", "explanation", "business_unit", "location", "property"))
+            if term not in searchable.casefold():
+                continue
+        row = dict(record)
+        row["status"] = current_status
+        writer.writerow(row)
+    return dcc.send_string(output.getvalue(), "alerts.csv")
+
+
+@dash_app.callback(
     Output("welcome-greeting", "children"),
     Output("authenticated-user-name", "children"),
     Input("app-url", "pathname"),
