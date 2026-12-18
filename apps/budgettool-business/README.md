@@ -27,6 +27,18 @@ The app reads from:
 
 The selected fiscal year defaults to 2026. Set `BUDGET_FISCAL_YEAR` in the Databricks App environment to change it.
 
+## Sign-in and current-user display
+
+Databricks Apps handles application sign-in before the dashboard is served. When a user opens the app without an active Databricks session, the Databricks platform redirects them through the workspace identity provider (SSO) or workspace one-time-password flow, depending on workspace configuration. Do not add a separate app password form or store user passwords in this repository.
+
+The dashboard reads the authenticated user's identity from the Databricks Apps reverse-proxy headers:
+- `X-Forwarded-Preferred-Username` (preferred display name)
+- `X-Forwarded-Email` (fallback; the email local part is displayed)
+
+The welcome banner and top-right user label use this request identity rather than a hardcoded demo account. These headers are supplied when the app is accessed through Databricks Apps; local development displays "Workspace user" unless the headers are simulated.
+
+To control who can open the app, grant the appropriate users or groups `CAN_USE` permission on the Databricks App. Authentication is provided by the Databricks platform, while app permissions determine who is authorized to launch it.
+
 ## Databricks App configuration
 
 Configure these environment variables in the Databricks App configuration. Store the token as a Databricks secret / secret-backed environment variable; never commit credentials to Git.
