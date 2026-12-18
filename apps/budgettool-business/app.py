@@ -395,6 +395,34 @@ def _get_logged_in_username():
 
 
 @dash_app.callback(
+    Output("alerts-action-state", "data"),
+    Input({"type": "alert-ack", "id": ALL}, "n_clicks"),
+    Input({"type": "alert-dismiss", "id": ALL}, "n_clicks"),
+    State("alerts-action-state", "data"),
+    prevent_initial_call=True,
+)
+def update_alert_action_state(_ack_clicks, _dismiss_clicks, current_state):
+    triggered = ctx.triggered_id
+    if not isinstance(triggered, dict):
+        return no_update
+    state = dict(current_state or {})
+    state[str(triggered.get("id"))] = (
+        "Acknowledged" if triggered.get("type") == "alert-ack" else "Dismissed"
+    )
+    return state
+
+
+@dash_app.callback(
+    Output({"type": "alert-action-status", "id": ALL}, "children"),
+    Input("alerts-action-state", "data"),
+    State({"type": "alert-action-status", "id": ALL}, "id"),
+)
+def show_alert_action_status(action_state, status_ids):
+    state = action_state or {}
+    return [state.get(str(item.get("id")), "") for item in (status_ids or [])]
+
+
+@dash_app.callback(
     Output("welcome-greeting", "children"),
     Output("authenticated-user-name", "children"),
     Input("app-url", "pathname"),
