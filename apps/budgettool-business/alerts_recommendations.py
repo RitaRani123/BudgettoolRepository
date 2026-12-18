@@ -65,6 +65,8 @@ def get_alert_records(fiscal_year=2026, product=None):
 
 def build_alert_table(alerts, action_state=None, sort_state=None):
     action_state = action_state or {}
+    # The initial page render has no user-selected sort yet; always provide a safe default.
+    sort_state = sort_state or {"column": "severity", "direction": "asc"}
     col_widths = ["10%", "39%", "17%", "10%", "7%", "17%"]
     headers = [("SEVERITY", "severity"), ("ALERT & EXPLANATION", "title"), ("BUSINESS UNIT", "business_unit"), ("FINANCIAL IMPACT", "financial_impact"), ("STATUS", "status"), ("ACTIONS", None)]
     header_style = {
