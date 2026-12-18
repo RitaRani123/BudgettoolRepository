@@ -187,13 +187,13 @@ def _page_content(year, rows, error, populated, metrics_missing=False):
     # UI factory kept separate so the page remains easy to maintain.
     return html.Div([
         dbc.Alert(["Unable to load the property portfolio. Verify the app service principal has SELECT on properties and budgets. ", html.Code(error)], color="danger") if error else (dbc.Alert(["Property list loaded. Operating metric values and editing are enabled after you run ", html.Code("notebooks/04_create_property_metrics_table.py"), " in Databricks and grant the app service principal SELECT and MODIFY on ", html.Code("budget_catalog.budget_schema.property_metrics"), "."], color="warning", dismissable=True) if metrics_missing else html.Div()),
-        dcc.Store(id="pm-refresh", data=0), dcc.Store(id="pm-selected-property"),
+        dcc.Store(id="pm-refresh", data=0), dcc.Store(id="pm-selected-property"), dcc.Store(id="pm-page", data=1),
         dcc.Download(id="pm-csv-download"),
         html.Div([html.Div([html.Div("PLAN",className="pm-eyebrow"),html.H3("Property Metrics",className="pm-title"),html.Div("Operating volumes that feed the Estimator, forecasts and Budget Planning.",className="pm-subtitle")]),
         html.Div([dcc.Dropdown(id="pm-year",options=[{"label":f"FY{year}","value":year}],value=year,clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-period",options=[{"label":"Full year","value":"Full year"}],value="Full year",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-business-unit",options=[{"label":"All business units","value":"All"}],value="All",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-property-filter",options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in rows],value="All",clearable=False,className="pm-filter")],className="pm-filters")],className="pm-heading-row"),
         html.Div([_metric_card("Rentable area",_fmt(sum(float(r.get("rentable_area_sq_ft") or 0) for r in rows)) if populated else "—","sq ft","bi-box","#eaf2f8"),_metric_card("Units / suites",_fmt(sum(float(r.get("units_suites") or 0) for r in rows)) if any(r.get("units_suites") is not None for r in rows) else "—","units","bi-speedometer2","#eaf2f8"),_metric_card("Occupancy (avg)",_fmt(sum(float(r["occupancy_pct"]) for r in rows if r.get("occupancy_pct") is not None)/max(1,sum(1 for r in rows if r.get("occupancy_pct") is not None)),"%") if any(r.get("occupancy_pct") is not None for r in rows) else "—","average","bi-percent","#eaf2f8"),_metric_card("Energy consumption",_fmt(sum(float(r.get("energy_consumption_kwh") or 0) for r in rows)) if any(r.get("energy_consumption_kwh") is not None for r in rows) else "—","kWh","bi-lightning-charge","#eaf2f8"),_metric_card("Maintenance requests",_fmt(sum(float(r.get("maintenance_requests") or 0) for r in rows)) if any(r.get("maintenance_requests") is not None for r in rows) else "—","requests","bi-tools","#eaf2f8"),_metric_card("Lease renewals / new leases",_fmt(sum(float(r.get("lease_renewals") or 0) for r in rows)) if any(r.get("lease_renewals") is not None for r in rows) else "—","leases","bi-file-earmark-text","#eaf2f8"),_metric_card("Volume factor vs plan","—","Applied to variable cost forecasts","bi-arrows-expand","#edf5ee")],className="pm-kpi-grid",id="pm-kpis"),
         html.Div([html.Div([html.Strong("♧ Connected data flow"),html.Span(f"  Estimator: {len(populated)} properties have metric inputs · {len(rows)} properties in portfolio.",id="pm-flow-status")]),html.Div([dcc.Link("Open Estimator",href="/budget-estimator",className="pm-outline-button"),dcc.Link("Forecasting",href="/executive-summary",className="pm-outline-button")],className="pm-flow-actions")],className="pm-flow-bar"),
-        html.Div([html.Div([html.Div([html.Strong(f"Property · FY{year}"),html.Div("Annual operating volumes. Editing a value updates the estimator inputs.",className="pm-subtext")]),dbc.Button("+ Add property",id="pm-add-property",color="primary",size="sm",className="pm-add-button")],className="pm-table-title"),html.Div([dbc.Input(id="pm-search",placeholder="⌕  Search...",type="search",debounce=True,className="pm-search"),dbc.Button("⇩ CSV",id="pm-export",color="light",outline=True,size="sm")],className="pm-table-tools"),html.Div(id="pm-table-wrap",children=_table(rows)),html.Div(id="pm-message",className="pm-message")],className="pm-table-card"),
+        html.Div([html.Div([html.Div([html.Strong(f"Property · FY{year}"),html.Div("Annual operating volumes. Editing a value updates the estimator inputs.",className="pm-subtext")]),dbc.Button("+ Add property",id="pm-add-property",color="primary",size="sm",className="pm-add-button")],className="pm-table-title"),html.Div([dbc.Input(id="pm-search",placeholder="⌕  Search...",type="search",debounce=True,className="pm-search"),dbc.Button("⇩ CSV",id="pm-export",color="light",outline=True,size="sm")],className="pm-table-tools"),html.Div(id="pm-table-wrap",children=_table(rows[:10])),html.Div([html.Div("Showing 1–" + str(min(10,len(rows))) + " of " + str(len(rows)) + " properties",id="pm-page-info",className="pm-subtext"),html.Div([dbc.Button("Previous",id="pm-prev",color="light",outline=True,size="sm",disabled=True),dbc.Button("Next",id="pm-next",color="light",outline=True,size="sm",disabled=len(rows)<=10)],className="d-flex gap-2")],className="d-flex justify-content-between align-items-center px-3 py-2",id="pm-pagination"),html.Div(id="pm-message",className="pm-message")],className="pm-table-card"),
         dbc.Modal([dbc.ModalHeader(dbc.ModalTitle(id="pm-modal-title")),dbc.ModalBody([dbc.Row([dbc.Col([dbc.Label("Property name"),dbc.Input(id="pm-name",placeholder="Property name")],md=6),dbc.Col([dbc.Label("Property type"),dcc.Dropdown(id="pm-kind",options=[{"label":x,"value":x} for x in ["Residential","Office","Retail","Industrial","Mixed Use"]],placeholder="Select type")],md=6),dbc.Col([dbc.Label("City"),dbc.Input(id="pm-city")],md=6),dbc.Col([dbc.Label("State"),dbc.Input(id="pm-state")],md=6),dbc.Col([dbc.Label("Property manager"),dbc.Input(id="pm-manager")],md=12)],className="g-2 mb-3",id="pm-property-fields"),html.Div("OPERATING METRICS",className="pm-modal-section"),dbc.Row([dbc.Col([dbc.Label(label),dbc.Input(id={"type":"pm-field","field":key},type="number",min=0,step="any")],md=6) for key,label,_ in METRIC_FIELDS],className="g-2")]),dbc.ModalFooter([dbc.Button("Cancel",id="pm-cancel",color="light"),dbc.Button("Save metrics",id="pm-save",color="primary")])],id="pm-modal",is_open=False,size="lg",centered=True)
     ],className="pm-page")
 
@@ -220,18 +220,53 @@ def register_callbacks(app):
             _metric_card("Volume factor vs plan", "—", "Not available until driver-to-plan mapping is configured", "bi-arrows-expand", "#edf5ee"),
         ]
 
-    @app.callback(Output("pm-table-wrap","children"),Output("pm-flow-status","children"),Output("pm-property-filter","options"),Input("pm-search","value"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
-    def refresh_table(search, refresh, year, property_filter):
-        try: rows=get_rows(year)
-        except Exception as exc: return dbc.Alert(f"Could not load property portfolio: {exc}",color="danger"),"Unity Catalog query failed",no_update
+    @app.callback(
+        Output("pm-table-wrap","children"),
+        Output("pm-flow-status","children"),
+        Output("pm-property-filter","options"),
+        Output("pm-page","data"),
+        Output("pm-page-info","children"),
+        Output("pm-prev","disabled"),
+        Output("pm-next","disabled"),
+        Input("pm-search","value"),
+        Input("pm-refresh","data"),
+        Input("pm-year","value"),
+        Input("pm-property-filter","value"),
+        Input("pm-prev","n_clicks"),
+        Input("pm-next","n_clicks"),
+        State("pm-page","data"),
+    )
+    def refresh_table(search, refresh, year, property_filter, prev_clicks, next_clicks, current_page):
+        page_size = 10
+        try:
+            all_rows = get_rows(year)
+        except Exception as exc:
+            return dbc.Alert(f"Could not load property portfolio: {exc}",color="danger"),"Unity Catalog query failed",no_update,1,"",True,True
+        options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in all_rows]
+        rows = all_rows
         if property_filter and property_filter != "All":
             rows=[r for r in rows if str(r.get("property_id")) == str(property_filter)]
         if search:
             q=search.casefold()
             rows=[r for r in rows if any(q in str(r.get(k) or "").casefold() for k in ("property_name","property_type","city","state","property_manager"))]
+        total = len(rows)
+        pages = max(1, (total + page_size - 1) // page_size)
+        triggered = ctx.triggered_id
+        page = int(current_page or 1)
+        if triggered in ("pm-search", "pm-refresh", "pm-year", "pm-property-filter"):
+            page = 1
+        elif triggered == "pm-prev":
+            page = max(1, page - 1)
+        elif triggered == "pm-next":
+            page = min(pages, page + 1)
+        page = min(page, pages)
+        start = (page - 1) * page_size
+        end = min(start + page_size, total)
         count=sum(1 for r in rows if r.get("rentable_area_sq_ft") is not None)
-        options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in get_rows(year)]
-        return _table(rows), (f"Property list loaded · run notebook 04 to enable operating metrics · {len(rows)} properties in portfolio." if metrics_missing else f"Estimator: {count} properties have metric inputs · {len(rows)} properties in portfolio."), options
+        metrics_missing=any(r.get("_metrics_table_missing") for r in rows)
+        status = (f"Property list loaded · run notebook 04 to enable operating metrics · {total} properties in portfolio." if metrics_missing else f"Estimator: {count} properties have metric inputs · {total} properties in portfolio.")
+        info = f"Showing {start + 1 if total else 0}–{end} of {total} properties · Page {page} of {pages} · 10 per page"
+        return _table(rows[start:end]), status, options, page, info, page <= 1, page >= pages
 
     @app.callback(Output("pm-modal","is_open"),Output("pm-modal-title","children"),Output("pm-selected-property","data"),Output("pm-name","value"),Output("pm-kind","value"),Output("pm-city","value"),Output("pm-state","value"),Output("pm-manager","value"),Output({"type":"pm-field","field":ALL},"value"),Input("pm-add-property","n_clicks"),Input({"type":"pm-edit","id":ALL},"n_clicks"),Input("pm-cancel","n_clicks"),State("pm-year","value"),prevent_initial_call=True)
     def open_modal(add_click, edit_clicks, cancel_click, year):
