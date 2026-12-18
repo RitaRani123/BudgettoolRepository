@@ -78,3 +78,23 @@ Also grant CAN USE on the SQL Warehouse to the same application identity.
 4. Deploy/redeploy and inspect application logs if startup fails.
 
 The app reads the `PORT` environment variable supplied by Databricks Apps.
+
+
+## Property Metrics workspace
+
+The Plan > Property Metrics page reads the property portfolio from `properties` and joins annual operating measures from `property_metrics`.
+
+Before using the page, run `notebooks/04_create_property_metrics_table.py` once in the `budget_catalog.budget_schema` catalog. The metrics table is intentionally created empty so the app does not invent operating values. Users can enter verified values through the Add property / Edit metrics dialogs.
+
+The Databricks App service principal requires:
+- `SELECT` on `properties` and `property_metrics`
+- `MODIFY` on `properties` and `property_metrics` to add properties and save metrics
+
+Example grants (run as an authorized catalog owner; replace the principal):
+
+```sql
+GRANT SELECT, MODIFY ON TABLE budget_catalog.budget_schema.properties TO `<app-principal>`;
+GRANT SELECT, MODIFY ON TABLE budget_catalog.budget_schema.property_metrics TO `<app-principal>`;
+```
+
+Property Metrics includes portfolio KPI rollups, property search/filter, CSV export, add-property and edit-metrics workflows, and a direct link to Budget Estimator. The Forecasting shortcut currently opens Executive Dashboard.

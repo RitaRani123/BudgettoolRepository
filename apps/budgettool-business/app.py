@@ -29,6 +29,9 @@ server = dash_app.server
 from budget_estimator import register_callbacks as register_budget_estimator_callbacks
 register_budget_estimator_callbacks(dash_app)
 
+from property_metrics import register_callbacks as register_property_metrics_callbacks
+register_property_metrics_callbacks(dash_app)
+
 
 from services.property_service import get_properties, get_property_kpis, STATUSES
 
@@ -494,12 +497,8 @@ def display_app_page(pathname, search):
         from budget_estimator import layout as budget_estimator_layout
         return budget_estimator_layout()
     if normalized_path == "/resource-usage-drivers" or normalized_path.endswith("/resource-usage-drivers"):
-        return html.Div([
-            dcc.Link("← Budget Planning", href=get_relative_path("/budget-planning")),
-            html.H3("Resource & Usage Drivers", style={"color": "#183b56", "marginTop": "14px"}),
-            html.P("Resource and usage assumptions are maintained in the budget assumptions and line-item sections."),
-            dbc.Button("Open Budget Planning", href=get_relative_path("/budget-planning"), color="primary"),
-        ], style={"padding": "24px", "background": "#f3f6f9", "minHeight": "100vh"})
+        from property_metrics import layout as property_metrics_layout
+        return property_metrics_layout()
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
