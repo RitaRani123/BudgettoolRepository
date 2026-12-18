@@ -16,29 +16,6 @@ def get_budgets(fiscal_year=2026, property_id=None):
     return query_rows(f"SELECT * FROM {TABLE} WHERE " + " AND ".join(where) + " ORDER BY property_id, budget_id")
 
 
-def _ensure_budget_tables(cursor):
-    """Create the NewBudget detail tables if the setup notebook has not created them yet."""
-    cursor.execute(f"""
-        CREATE TABLE IF NOT EXISTS {DETAIL_TABLE} (
-            budget_id BIGINT, budget_name STRING, budget_function STRING,
-            scenario STRING, budget_period STRING, assumptions STRING, notes STRING,
-            cost_center STRING, tier STRING, property_type STRING,
-            management_contract_ref STRING, owning_entity STRING,
-            scope_period STRING, business_unit STRING, scope_property STRING,
-            created_at TIMESTAMP
-        ) USING DELTA
-    """)
-    for table in (EXPENSE_TABLE, REVENUE_TABLE):
-        cursor.execute(f"""
-            CREATE TABLE IF NOT EXISTS {table} (
-                budget_id BIGINT, property_id BIGINT, line_number INT,
-                category STRING, description STRING, quantity DOUBLE,
-                unit_cost DOUBLE, amount DOUBLE, phasing STRING,
-                currency STRING, created_at TIMESTAMP
-            ) USING DELTA
-        """)
-
-
 def _clean_lines(lines, label):
     cleaned = []
     for number, line in enumerate(lines or [], start=1):
@@ -107,7 +84,6 @@ def save_budget(
 
     with get_connection() as connection:
         with connection.cursor() as cursor:
-            _ensure_budget_tables(cursor)
             cursor.execute(
                 f"SELECT COUNT(*) FROM budget_catalog.budget_schema.properties "
                 "WHERE property_id = ? AND fiscal_year = ?",
