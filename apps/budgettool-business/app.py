@@ -350,12 +350,6 @@ def existing_budgets_layout(search_query=""):
             dcc.Store(id="budget-planning-records", data=records),
             dcc.Store(id="budget-planning-status", data=initial_status),
             html.Div([
-                html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800", "color": "#56738a"}),
-                html.H3("Budget Planning", style={"fontSize": "21px", "fontWeight": "800", "color": "#183b56", "margin": "0 0 3px"}),
-                html.Div("Create, version and submit budgets. Approved budgets are never overwritten.",
-                         style={"fontSize": "10px", "color": "#718096"}),
-            ], style={"margin": "4px 0 14px"}),
-            html.Div([
                 dcc.Dropdown(id="budget-fiscal-year-filter",
                     options=[{"label": "FY" + str(fiscal_year), "value": fiscal_year}],
                     value=fiscal_year, clearable=False, searchable=False,
@@ -371,6 +365,12 @@ def existing_budgets_layout(search_query=""):
                     placeholder="Property: All property", clearable=True, searchable=True, style={"width": "190px", "fontSize": "10px"}),
                 dbc.Button("▤ Views", color="light", outline=True, size="sm", className="ms-auto"),
             ], style={"display": "flex", "gap": "9px", "flexWrap": "wrap", "alignItems": "center", "marginBottom": "14px"}),
+            html.Div([
+                html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800", "color": "#56738a"}),
+                html.H3("Budget Planning", style={"fontSize": "21px", "fontWeight": "800", "color": "#183b56", "margin": "0 0 3px"}),
+                html.Div("Create, version and submit budgets. Approved budgets are never overwritten.",
+                         style={"fontSize": "10px", "color": "#718096"}),
+            ], style={"margin": "4px 0 14px"}),
             html.Div([
                 html.Div([
                     html.Div([
