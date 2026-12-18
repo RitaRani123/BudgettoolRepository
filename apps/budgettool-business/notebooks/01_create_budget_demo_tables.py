@@ -191,3 +191,28 @@ for table_name in ["properties", "budgets", "budget_actuals", "budget_forecasts"
 # MAGIC - users
 # MAGIC
 # MAGIC All tables are Delta tables. Re-running this notebook overwrites these demo tables.
+
+
+# COMMAND ----------
+# NewBudget persistence tables. The app service also creates these lazily,
+# so the save workflow remains resilient if this notebook is not rerun.
+spark.sql(f"""
+CREATE TABLE IF NOT EXISTS {FULL_SCHEMA}.budget_details (
+    budget_id BIGINT, budget_name STRING, budget_function STRING,
+    scenario STRING, budget_period STRING, assumptions STRING, notes STRING,
+    cost_center STRING, tier STRING, property_type STRING,
+    management_contract_ref STRING, owning_entity STRING,
+    scope_period STRING, business_unit STRING, scope_property STRING,
+    created_at TIMESTAMP
+) USING DELTA
+""")
+for table_name in ["budget_expense_lines", "budget_revenue_lines"]:
+    spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS {FULL_SCHEMA}.{table_name} (
+        budget_id BIGINT, property_id BIGINT, line_number INT,
+        category STRING, description STRING, quantity DOUBLE,
+        unit_cost DOUBLE, amount DOUBLE, phasing STRING,
+        currency STRING, created_at TIMESTAMP
+    ) USING DELTA
+    """)
+
