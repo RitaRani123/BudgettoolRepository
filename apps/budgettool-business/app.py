@@ -181,7 +181,7 @@ property_layout = html.Div([
                 html.Div([
                     html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800",
                         "letterSpacing": ".8px", "color": "#788391", "padding": "4px 8px 8px"}),
-                    dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"),
+                    dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"), refresh=True,
                         style={"display": "block", "padding": "10px 9px", "borderRadius": "8px",
                                "background": "#eaf1f8", "color": "#244e70", "fontSize": "12px",
                                "fontWeight": "700", "textDecoration": "none"}),
@@ -329,7 +329,7 @@ def existing_budgets_layout(search_query=""):
                             "borderRadius": "18px", "cursor": "pointer", "listStyle": "none"}),
                         html.Div([
                             html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800", "color": "#788391", "padding": "4px 8px 8px"}),
-                            dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"),
+                            dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"), refresh=True,
                                 style={"display": "block", "padding": "10px 9px", "background": "#eaf1f8", "borderRadius": "8px", "color": "#244e70", "fontSize": "12px", "fontWeight": "700", "textDecoration": "none"}),
                             dcc.Link("▦  Budget Estimator", href=get_relative_path("/budget-estimator"),
                                 style={"display": "block", "padding": "10px 9px", "color": "#243746", "fontSize": "12px", "textDecoration": "none"}),
