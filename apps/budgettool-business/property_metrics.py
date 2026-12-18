@@ -133,72 +133,8 @@ def layout():
     except Exception as exc:
         rows, error = [], str(exc)
     populated = [r for r in rows if r.get("rentable_area_sq_ft") is not None]
-    def total(field):
-        return sum(float(r.get(field) or 0) for r in rows)
-    avg_occ = (sum(float(r["occupancy_pct"]) for r in rows if r.get("occupancy_pct") is not None) /
-               max(1, sum(1 for r in rows if r.get("occupancy_pct") is not None)))
-    return html.Div([
-        dcc.Store(id="pm-refresh", data=0),
-        dcc.Store(id="pm-selected-property"),
-        dcc.Download(id="pm-csv-download"),
-        html.Div([
-            html.Div([html.Div("PLAN", className="pm-eyebrow"), html.H3("Property Metrics", className="pm-title"),
-                      html.Div("Operating volumes that feed the Estimator, forecasts and Budget Planning.", className="pm-subtitle")]),
-            html.Div([
-                dcc.Dropdown(id="pm-year", options=[{"label":f"FY{year}","value":year}], value=year, clearable=False, className="pm-filter", placeholder="Fiscal year"),
-                dcc.Dropdown(id="pm-period", options=[{"label":"Full year","value":"Full year"},{"label":"Monthly","value":"Monthly"},{"label":"Quarterly","value":"Quarterly"}], value="Full year", clearable=False, className="pm-filter"),
-                dcc.Dropdown(id="pm-business-unit", options=[{"label":"All business units","value":"All"}], value="All", clearable=False, className="pm-filter"),
-                dcc.Dropdown(id="pm-property-filter", options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in rows], value="All", clearable=False, className="pm-filter"),
-            ], className="pm-filters"),
-        ], className="pm-heading-row"),
-        html.Div([
-            _metric_card("Rentable area", _fmt(total("rentable_area_sq_ft")), "sq ft", "bi-box", "#eaf2f8"),
-            _metric_card("Units / suites", _fmt(total("units_suites")), "units", "bi-speedometer2", "#eaf2f8"),
-            _metric_card("Occupancy (avg)", _fmt(avg_occ, "%") if any(r.get("occupancy_pct") is not None for r in rows) else "—", "average", "bi-percent", "#eaf2f8"),
-            _metric_card("Energy consumption", _fmt(total("energy_consumption_kwh")), "kWh", "bi-lightning-charge", "#eaf2f8"),
-            _metric_card("Maintenance requests", _fmt(total("maintenance_requests")), "requests", "bi-tools", "#eaf2f8"),
-            _metric_card("Lease renewals / new leases", _fmt(total("lease_renewals")), "leases", "bi-file-earmark-text", "#eaf2f8"),
-            _metric_card("Volume factor vs plan", "—", "Applied to variable cost forecasts", "bi-arrows-expand", "#edf5ee"),
-        ], className="pm-kpi-grid", id="pm-kpis"),
-        html.Div([
-            html.Div([html.Strong("♧ Connected data flow"), html.Span(f"  Estimator: {len(populated)} properties have metric inputs · {len(rows)} properties in portfolio.", id="pm-flow-status")]),
-            html.Div([dcc.Link("Open Estimator", href="/budget-estimator", className="pm-outline-button"), dcc.Link("Forecasting", href="/executive-summary", className="pm-outline-button")], className="pm-flow-actions")
-        ], className="pm-flow-bar"),
-        html.Div([
-            html.Div([html.Div([html.Strong(f"Property · FY{year}"), html.Div("Annual operating volumes. Editing a value updates the estimator inputs.", className="pm-subtext")]),
-                      dbc.Button("+ Add property", id="pm-add-property", color="primary", size="sm", className="pm-add-button")], className="pm-table-title"),
-            html.Div([
-                dbc.Input(id="pm-search", placeholder="⌕  Search...", type="search", debounce=True, className="pm-search"),
-                dbc.Button("⇩ CSV", id="pm-export", color="light", outline=True, size="sm"),
-            ], className="pm-table-tools"),
-            html.Div(id="pm-table-wrap", children=_table(rows)),
-            html.Div(id="pm-message", className="pm-message"),
-        ], className="pm-table-card"),
-        dbc.Modal([
-            dbc.ModalHeader(dbc.ModalTitle(id="pm-modal-title")),
-            dbc.ModalBody([
-                dbc.Row([
-                    dbc.Col([dbc.Label("Property name"), dbc.Input(id="pm-name", placeholder="Property name")], md=6),
-                    dbc.Col([dbc.Label("Property type"), dcc.Dropdown(id="pm-kind", options=[{"label":x,"value":x} for x in ["Residential","Office","Retail","Industrial","Mixed Use"]], placeholder="Select type")], md=6),
-                    dbc.Col([dbc.Label("City"), dbc.Input(id="pm-city")], md=6),
-                    dbc.Col([dbc.Label("State"), dbc.Input(id="pm-state")], md=6),
-                    dbc.Col([dbc.Label("Property manager"), dbc.Input(id="pm-manager")], md=12),
-                ], className="g-2 mb-3", id="pm-property-fields"),
-                html.Div("OPERATING METRICS", className="pm-modal-section"),
-                dbc.Row([dbc.Col([dbc.Label(label), dbc.Input(id={"type":"pm-field","field":key}, type="number", min=0, step="any")], md=6) for key,label,_ in METRIC_FIELDS], className="g-2"),
-            ]),
-            dbc.ModalFooter([dbc.Button("Cancel", id="pm-cancel", color="light"), dbc.Button("Save metrics", id="pm-save", color="primary")])
-        ], id="pm-modal", is_open=False, size="lg", centered=True),
-    ], className="pm-page", **{"data-fiscal-year":str(year)}, children=None) if False else _wrap_layout(year, rows, error, populated)
-
-def _wrap_layout(year, rows, error, populated):
-    # Build the same visible page without duplicating its child tree.
-    page = layout_base(year, rows, error, populated)
-    return page
-
-def layout_base(year, rows, error, populated):
-    # Re-enter the layout builder through the declarative helper.
     return _page_content(year, rows, error, populated)
+
 
 def _page_content(year, rows, error, populated):
     # UI factory kept separate so the page remains easy to maintain.
@@ -215,7 +151,7 @@ def _page_content(year, rows, error, populated):
 
 def register_callbacks(app):
     @app.callback(Output("pm-table-wrap","children"),Output("pm-flow-status","children"),Input("pm-search","value"),Input("pm-refresh","data"),Input("pm-year","value"))
-    def refresh_table(search, refresh, year):
+    def refresh_table(search, refresh, year, property_filter=None):
         try: rows=get_rows(year)
         except Exception as exc: return dbc.Alert(f"Could not load property metrics: {exc}",color="danger"),"Unity Catalog query failed"
         if search:
