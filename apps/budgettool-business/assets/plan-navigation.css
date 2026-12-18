@@ -222,3 +222,91 @@
   top: 100%;
   margin-top: 7px;
 }
+
+
+/* Reference default state: one shared rounded capsule around all nav items. */
+.nav-pill-container {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  padding: 5px 7px;
+  border: 1px solid rgba(205,224,242,.22);
+  border-radius: 30px;
+  background: rgba(222,237,250,.10);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  overflow: visible;
+  white-space: nowrap;
+}
+.nav-pill-container .dashboard-nav-dropdown,
+.nav-pill-container .plan-nav-dropdown {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.nav-pill-container .dashboard-nav-trigger,
+.nav-pill-container .plan-nav-trigger,
+.nav-pill-container .nav-pill-item {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  border-radius: 22px;
+  color: #e4edf6;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background .16s ease,color .16s ease,box-shadow .16s ease;
+}
+.nav-pill-container .nav-current-dashboard > .dashboard-nav-trigger {
+  background: #fff;
+  color: #18344b;
+  box-shadow: 0 2px 5px rgba(0,0,0,.13);
+}
+.nav-pill-container .plan-nav-dropdown:hover > .plan-nav-trigger,
+.nav-pill-container .plan-nav-dropdown:focus-within > .plan-nav-trigger,
+.nav-pill-container .dashboard-nav-dropdown:hover > .dashboard-nav-trigger,
+.nav-pill-container .dashboard-nav-dropdown:focus-within > .dashboard-nav-trigger {
+  background: #fff;
+  color: #18344b;
+  box-shadow: 0 2px 5px rgba(0,0,0,.13);
+}
+.nav-pill-container .dashboard-nav-arrow,
+.nav-pill-container .plan-nav-arrow,
+.nav-pill-container .nav-static-arrow {
+  margin-left: 1px;
+  font-size: 10px;
+}
+.nav-pill-container .nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 12px;
+  padding: 0 4px;
+  color: #fff;
+  background: #e23d4e;
+  font-size: 10px;
+  font-weight: 800;
+}
+.nav-pill-container .nav-shortcut {
+  margin-left: 3px;
+  padding: 2px 6px;
+  border: 1px solid rgba(255,255,255,.3);
+  border-radius: 6px;
+  color: #e4edf6;
+  font-size: 10px;
+}
+.nav-pill-container .dashboard-nav-menu,
+.nav-pill-container .plan-nav-menu {
+  z-index: 5000;
+}
