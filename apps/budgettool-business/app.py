@@ -285,7 +285,7 @@ property_layout = html.Div([
         html.Div("LIVE DATA · Property and budget information is read from Databricks Unity Catalog.",
                  style={"fontSize": "9px", "color": "#8a96a2", "textAlign": "center", "padding": "14px"}),
     ], style={"padding": "14px 18px", "maxWidth": "1600px", "margin": "0 auto"}),
-], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Inter, Segoe UI, sans-serif"})
+], style={"background": "#f4f7fa", "minHeight": "100vh", "fontFamily": "Inter, Segoe UI, sans-serif"})
 
 
 def existing_budgets_layout(search_query=""):
@@ -464,13 +464,13 @@ def existing_budgets_layout(search_query=""):
             ], style={"background": "white", "border": "1px solid #e0e6eb", "borderRadius": "12px",
                       "boxShadow": "0 2px 7px rgba(20,45,70,.04)", "overflow": "hidden"}),
             html.Div(id="budget-planning-action-message", style={"fontSize": "10px", "color": "#718096", "marginTop": "8px"}),
-        ], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif",
+        ], style={"background": "#f4f7fa", "minHeight": "100vh", "fontFamily": "Arial, sans-serif",
                   "padding": "14px", "maxWidth": "1600px", "margin": "0 auto"})
     except Exception as exc:
         return html.Div([
             html.H3("Budget Planning", style={"color": "#173c59"}),
             dbc.Alert(["Unable to load budgets from Unity Catalog. Check app table permissions. ", html.Code(str(exc))], color="danger"),
-        ], style={"padding": "22px", "background": "#f3f6f9", "minHeight": "100vh"})
+        ], style={"padding": "22px", "background": "#f4f7fa", "minHeight": "100vh"})
 
 
 

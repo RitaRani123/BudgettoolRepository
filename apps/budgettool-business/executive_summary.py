@@ -439,4 +439,4 @@ def layout():
             html.Div("LIVE UNITY CATALOG DATA · Values unavailable in the current schema are shown as —",
                      style={"fontSize": "7px", "color": "#8a96a2", "textAlign": "center", "padding": "9px"}),
         ], style={"padding": "12px 14px", "maxWidth": "1600px", "margin": "0 auto"}),
-    ], style={"background": "#f1f4f8", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
+    ], style={"background": "#f4f7fa", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})

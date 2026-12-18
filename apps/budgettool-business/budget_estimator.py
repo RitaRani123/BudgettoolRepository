@@ -145,7 +145,7 @@ def layout():
                 html.Div([html.Div("Monthly distribution",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-monthly-distribution",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),
             ]),
         ],style={"display":"grid","gridTemplateColumns":"minmax(350px,.9fr) minmax(480px,1.1fr)","gap":"12px","padding":"8px","alignItems":"start"}),
-    ],style={"background":"#f3f6f9","minHeight":"100vh","fontFamily":"Inter,Arial,sans-serif","color":INK})
+    ],style={"background":"#f4f7fa","minHeight":"100vh","fontFamily":"Inter,Arial,sans-serif","color":INK})
 
 def register_callbacks(app):
     @app.callback(
