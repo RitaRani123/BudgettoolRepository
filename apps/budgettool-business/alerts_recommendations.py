@@ -63,10 +63,10 @@ def get_alert_records(fiscal_year=2026, product=None):
     return alerts
 
 
-def build_alert_table(alerts, action_state=None):
+def build_alert_table(alerts, action_state=None, sort_state=None):
     action_state = action_state or {}
     col_widths = ["10%", "39%", "17%", "10%", "7%", "17%"]
-    headers = ["SEVERITY", "ALERT & EXPLANATION", "BUSINESS UNIT", "FINANCIAL IMPACT", "STATUS", "ACTIONS"]
+    headers = [("SEVERITY", "severity"), ("ALERT & EXPLANATION", "title"), ("BUSINESS UNIT", "business_unit"), ("FINANCIAL IMPACT", "financial_impact"), ("STATUS", "status"), ("ACTIONS", None)]
     header_style = {
         "background": NAVY, "color": "white", "fontSize": "9px",
         "fontWeight": "800", "letterSpacing": ".25px", "padding": "11px 10px",
@@ -103,7 +103,7 @@ def build_alert_table(alerts, action_state=None):
             ], style={"padding": "10px", "whiteSpace": "normal", "verticalAlign": "middle"}),
             html.Td([
                 html.Div(alert["business_unit"], style={"fontSize": "9px", "fontWeight": "700", "color": "#34495e"}),
-                html.Div(alert.get("location", alert["property"]), style={"fontSize": "8px", "color": MUTED, "marginTop": "3px"}),
+                html.Div(alert["property"], style={"fontSize": "8px", "color": MUTED, "marginTop": "3px"}),
             ], style={"padding": "10px", "verticalAlign": "middle", "whiteSpace": "normal"}),
             html.Td(_money(alert["financial_impact"]), style={"padding": "10px", "fontSize": "9px",
                 "fontWeight": "700", "textAlign": "right", "whiteSpace": "nowrap", "verticalAlign": "middle"}),
@@ -131,7 +131,21 @@ def build_alert_table(alerts, action_state=None):
             style={"padding": "28px", "textAlign": "center", "color": MUTED, "fontSize": "10px"}))]
     return html.Table([
         html.Colgroup([html.Col(style={"width": width}) for width in col_widths]),
-        html.Thead(html.Tr([html.Th(label, style=header_style) for label in headers])),
+        html.Thead(html.Tr([
+            html.Th(
+                html.Button(
+                    label + (" ▲" if sort_state.get("column") == key and sort_state.get("direction") == "asc"
+                             else " ▼" if sort_state.get("column") == key else " ↕"),
+                    id={"type": "alert-sort", "column": key}, n_clicks=0, disabled=(key is None),
+                    style={"background": "transparent", "border": "0", "color": "white",
+                           "fontSize": "9px", "fontWeight": "800", "padding": "0",
+                           "whiteSpace": "nowrap", "cursor": "pointer"} if key else
+                           {"background": "transparent", "border": "0", "color": "white",
+                            "fontSize": "9px", "fontWeight": "800", "padding": "0"},
+                ) if key else label,
+                style=header_style
+            ) for label, key in headers
+        ])),
         html.Tbody(rows),
     ], style={"width": "100%", "minWidth": "1080px", "tableLayout": "fixed",
               "borderCollapse": "separate", "borderSpacing": "0", "background": "white"})
@@ -217,6 +231,7 @@ def layout(product=None):
     return html.Div([
         dcc.Store(id="alerts-records-store", data=alerts),
         dcc.Store(id="alerts-action-state", data={}),
+        dcc.Store(id="alerts-sort-state", data={"column": "severity", "direction": "asc"}),
         html.Div([
             html.Div([
                 html.Div("Budget Intelligence", style={"fontSize": "13px", "fontWeight": "800", "color": "white"}),
