@@ -40,6 +40,7 @@ def get_properties(fiscal_year=2026):
         CONCAT(p.city, ', ', p.state) AS city,
         COALESCE(b.status, 'No budget') AS status, COALESCE(b.budgets, 0) AS budgets,
         COALESCE(b.owner, '—') AS owner,
+        COALESCE(b.approved_amount, 0) AS approved_amount,
         CASE WHEN COALESCE(b.status, 'No budget') = 'Approved'
              THEN COALESCE(b.approved_amount, 0) ELSE COALESCE(b.total_amount, 0) END AS amount,
         CASE WHEN COALESCE(b.approved_amount, 0) > 0
