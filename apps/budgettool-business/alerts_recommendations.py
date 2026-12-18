@@ -36,7 +36,10 @@ def get_alert_records(fiscal_year=2026, product=None):
         base = {
             "property_id": pid,
             "property": p.get("name") or "—",
-            "business_unit": p.get("kind") or "Property",
+            "business_unit": (
+                "Property" if str(p.get("kind") or "").casefold() == "office"
+                else p.get("kind") or "Property"
+            ),
             "location": p.get("city") or "—",
             "financial_impact": abs(delta) if delta else max(actual - budget, 0),
             "status": "Open",
