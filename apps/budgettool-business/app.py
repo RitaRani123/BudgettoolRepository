@@ -308,7 +308,9 @@ def existing_budgets_layout(search_query=""):
             {"name": "SCENARIO", "id": "scenario"},
             {"name": "VER.", "id": "version"},
             {"name": "STATUS", "id": "budget_status"},
-            {"name": "BUDGET", "id": "budget_amount", "type": "numeric", "format": {"specifier": "$,.0f"}},
+            {"name": "EXPENDITURE", "id": "expenditure", "type": "numeric", "format": {"specifier": "$,.0f"}},
+            {"name": "REVENUE", "id": "revenue", "type": "numeric", "format": {"specifier": "$,.0f"}},
+            {"name": "UPDATED", "id": "updated"},
             {"name": "ACTIONS", "id": "actions", "presentation": "markdown"},
         ]
         return html.Div([
@@ -561,7 +563,8 @@ def download_budget_planning_csv(_clicks, rows, table_rows):
     import io
     output = io.StringIO()
     fields = ["budget_id_label", "budget_name", "practice", "delivery_centre", "owner_name",
-              "locked", "created_by", "modified_by", "scenario", "version", "budget_status", "budget_amount"]
+              "locked", "created_by", "modified_by", "scenario", "version", "budget_status",
+              "expenditure", "revenue", "updated"]
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
     for row in (rows if rows is not None else (table_rows or [])):
