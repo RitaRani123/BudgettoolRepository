@@ -21,6 +21,7 @@ def field(label, child, hint=None, required=False):
 
 def text_input(id_, placeholder="", value=None):
     return dcc.Input(id=id_, type="text", value=value, placeholder=placeholder,
+                     debounce=True,
                      style={"width": "100%", "height": "34px", "border": f"1px solid {BORDER}",
                             "borderRadius": "7px", "padding": "7px 10px", "fontSize": "11px"})
 
@@ -56,13 +57,13 @@ def line_row(kind, index):
         html.Td(str(index + 1), style={"fontSize": "9px", "color": MUTED}),
         html.Td(dropdown({"type": "budget-line-category", "kind": kind, "index": index}, options, "— Select —")),
         html.Td(dcc.Input(id={"type": "budget-line-description", "kind": kind, "index": index},
-                          type="text", placeholder="Description", style={**small, "minWidth": "130px"})),
+                          type="text", placeholder="Description", debounce=True, style={**small, "minWidth": "130px"})),
         html.Td(dcc.Input(id={"type": "budget-line-qty", "kind": kind, "index": index},
-                          type="number", min=0, step=1, value=1, style={**small, "maxWidth": "65px"})),
+                          type="number", min=0, step=1, value=1, debounce=True, style={**small, "maxWidth": "65px"})),
         html.Td(dcc.Input(id={"type": "budget-line-unit-cost", "kind": kind, "index": index},
-                          type="number", min=0, step=0.01, placeholder="0.00", style={**small, "maxWidth": "85px"})),
+                          type="number", min=0, step=0.01, placeholder="0.00", debounce=True, style={**small, "maxWidth": "85px"})),
         html.Td(dcc.Input(id={"type": "budget-line-amount", "kind": kind, "index": index},
-                          type="number", min=0, step=0.01, placeholder="0.00", style={**small, "maxWidth": "90px"})),
+                          type="number", min=0, step=0.01, placeholder="0.00", debounce=True, style={**small, "maxWidth": "90px"})),
         html.Td(dropdown({"type": "budget-line-phasing", "kind": kind, "index": index}, [
             {"label": "Even", "value": "Even"}, {"label": "Monthly", "value": "Monthly"},
             {"label": "Quarterly", "value": "Quarterly"}, {"label": "Annual", "value": "Annual"},
@@ -82,15 +83,10 @@ def line_row(kind, index):
 
 def layout():
     fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
-    try:
-        from services.property_service import get_properties
-        properties = get_properties(fiscal_year=fiscal_year)
-    except Exception:
-        properties = []
-    property_options = [
-        {"label": f'{row["name"]} · {row.get("city", "")}', "value": str(row["property_id"])}
-        for row in properties
-    ]
+    # Property data is loaded once by the page callback and cached in this store.
+    # Avoid querying Unity Catalog during layout construction and again on every
+    # business-unit/property filter change.
+    property_options = []
     # Use only real Unity Catalog properties; a hard-coded example ID can collide
     # with a real property ID and make the dropdown selection ambiguous.
     select_style = {"fontSize": "11px"}
@@ -105,6 +101,7 @@ def layout():
               "fontSize": "10px", "minWidth": "120px", "textDecoration": "none", "color": INK, "cursor": "pointer"})
     card_style = {"border": f"1px solid {BORDER}", "borderRadius": "9px", "background": "white"}
     return html.Div([
+        dcc.Store(id="new-budget-properties-store", data=[]),
         # Compact horizontal scope filters matching the supplied reference.
         html.Div([
             html.Div([
