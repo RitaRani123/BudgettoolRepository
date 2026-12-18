@@ -137,9 +137,16 @@ def get_budget_planning_records(fiscal_year=2026):
         record["modified_by"] = record.get("owner_name") or "—"
         record["locked"] = "—"
         record["budget_id_label"] = "BUD-" + str(record.get("budget_id") or "")
+        property_path = "/property/" + str(record.get("property_id") or "")
+        product_name = str(record.get("property_type") or "Property")
+        if product_name.casefold() == "office":
+            product_name = "Property"
+        product_query = product_name.replace(" ", "%20")
         record["actions"] = (
-            "[View](/property/" + str(record.get("property_id") or "")
-            + ") · [New budget](/new-budget)"
+            "[◉](" + property_path + ") "
+            "[▥](/executive-summary) "
+            "[⇄](/alerts?product=" + product_query + ") "
+            "[＋](/new-budget)"
         )
         record["budget_amount"] = float(record.get("budget_amount") or 0)
         record["expenditure"] = float(record.get("expenditure") or 0)
