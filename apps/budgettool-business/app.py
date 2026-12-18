@@ -34,6 +34,7 @@ register_property_metrics_callbacks(dash_app)
 
 
 from services.property_service import get_properties, get_property_kpis, STATUSES
+from services.budget_service import get_previous_property_budget_assistant
 
 NAV_STYLE = {"color": "#dce8f4", "fontSize": "13px", "fontWeight": "600",
              "padding": "8px 12px", "whiteSpace": "nowrap"}
@@ -1666,6 +1667,33 @@ def update_property_kpis(_pathname):
 
 
 security.init_app(server, extra_script_sources=dash_app.csp_hashes())
+
+
+@dash_app.callback(
+    Output("budget-assistant-body", "style"), Output("budget-assistant-copy-approved", "disabled"),
+    Output("budget-assistant-copy-increase", "disabled"), Output("budget-assistant-copy-actuals", "disabled"),
+    Output("budget-assistant-property-hint", "children"), Output("budget-assistant-smart-checks", "children"),
+    Input("new-budget-property", "value"), Input("new-budget-fiscal-year", "value"),
+)
+def update_property_budget_assistant(property_id, fiscal_year):
+    active = {"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px", "opacity": "1", "filter": "none", "pointerEvents": "auto"}
+    inactive = {**active, "opacity": "0.45", "filter": "grayscale(1)", "pointerEvents": "none"}
+    if property_id in (None, ""):
+        return inactive, True, True, True, "Select a property to load its previous-year budget.", dbc.Alert("Select a property to view its previous-year budget and checks.", color="secondary", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
+    try:
+        history = get_previous_property_budget_assistant(property_id, fiscal_year or 2026)
+        prior, budget = history["fiscal_year"], history.get("budget")
+        if not budget:
+            return active, True, True, True, f"No approved FY{prior} budget was found for this property.", dbc.Alert(f"No approved FY{prior} budget or line-item history is available for this property.", color="info", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
+        amount = float(budget.get("budget_amount") or 0)
+        expenses, revenues = history.get("expenses") or [], history.get("revenues") or []
+        expense_total = sum(float(row.get("amount") or 0) for row in expenses)
+        revenue_total = sum(float(row.get("amount") or 0) for row in revenues)
+        currency = str(budget.get("currency") or "USD")
+        checks = html.Div([dbc.Alert(f"FY{prior} approved budget: {currency} {amount:,.2f}", color="success", className="py-2 mt-2 mb-1", style={"fontSize": "9px"}), html.Div(f"{len(expenses)} expense lines · total {currency} {expense_total:,.2f}", style={"fontSize": "9px", "color": "#18344b", "marginTop": "5px"}), html.Div(f"{len(revenues)} revenue lines · total {currency} {revenue_total:,.2f}", style={"fontSize": "9px", "color": "#18344b", "marginTop": "4px"}), html.Div("Previous-year records are loaded for this property only.", style={"fontSize": "8px", "color": "#718096", "marginTop": "7px"})])
+        return active, True, True, True, f"Previous approved budget · FY{prior} · {currency} {amount:,.2f}", checks
+    except Exception as exc:
+        return active, True, True, True, "Previous-year data could not be loaded.", dbc.Alert(f"Unable to load previous-year budget data: {exc}", color="warning", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
