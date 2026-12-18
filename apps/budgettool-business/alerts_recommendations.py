@@ -270,5 +270,5 @@ def layout(product=None):
                   "boxSizing": "border-box"}),
         html.Div([header, kpis, table], style={"padding": "14px 16px", "width": "100%",
             "maxWidth": "none", "margin": "0", "boxSizing": "border-box"}),
-    ], style={"background": "#f1f4f8", "minHeight": "100vh", "width": "100%",
+    ], style={"background": "#f4f7fa", "minHeight": "100vh", "width": "100%",
               "fontFamily": "Arial,sans-serif", "boxSizing": "border-box"})
