@@ -11,6 +11,7 @@ import app_diagnostics  # noqa: E402
 app_diagnostics.install_diagnostics()
 
 import os
+from urllib.parse import parse_qs
 from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path, no_update
 from flask import request
 import dash_bootstrap_components as dbc
@@ -352,8 +353,9 @@ dash_app.layout = html.Div([
 @dash_app.callback(
     Output("app-page-content", "children"),
     Input("app-url", "pathname"),
+    Input("app-url", "search"),
 )
-def display_app_page(pathname):
+def display_app_page(pathname, search):
     normalized_path = (pathname or "").split("?", 1)[0].rstrip("/")
     if normalized_path in ("/new-budget", "new-budget") or normalized_path.endswith("/new-budget"):
         from new_budget import layout as new_budget_layout
@@ -363,6 +365,11 @@ def display_app_page(pathname):
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
+    if normalized_path == "/alerts" or normalized_path.endswith("/alerts"):
+        from alerts_recommendations import layout as alerts_layout
+        query = parse_qs((search or "").lstrip("?"))
+        product = query.get("product", [None])[0]
+        return alerts_layout(product=product)
     route_parts = normalized_path.split("/")
     if len(route_parts) >= 3 and route_parts[-2] == "property" and route_parts[-1]:
         from property_detail import layout as property_detail_layout
