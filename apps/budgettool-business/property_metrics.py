@@ -32,8 +32,9 @@ def _execute(statement):
             cursor.execute(statement)
 
 def get_rows(fiscal_year=None):
+    """Load the portfolio even when the optional property_metrics table is not installed."""
     year = int(fiscal_year or FY())
-    return query_rows(f"""
+    metric_query = f"""
         WITH budget_rollup AS (
             SELECT property_id,
                    SUM(CASE WHEN budget_status = 'Approved' THEN budget_amount ELSE 0 END) AS budget_linked
@@ -52,7 +53,45 @@ def get_rows(fiscal_year=None):
         LEFT JOIN budget_rollup b ON p.property_id = b.property_id
         WHERE p.fiscal_year = {year}
         ORDER BY p.property_name
-    """)
+    """
+    try:
+        rows = query_rows(metric_query)
+        for row in rows:
+            row["_metrics_table_missing"] = False
+        return rows
+    except Exception as exc:
+        message = str(exc).upper()
+        if "TABLE_OR_VIEW_NOT_FOUND" not in message and "PROPERTY_METRICS" not in message:
+            raise
+        # The optional metrics table has not been created yet. Keep the portfolio
+        # usable and render metric fields as NULL until notebook 04 is run.
+        fallback_query = f"""
+            WITH budget_rollup AS (
+                SELECT property_id,
+                       SUM(CASE WHEN budget_status = 'Approved' THEN budget_amount ELSE 0 END) AS budget_linked
+                FROM {SCHEMA}.budgets
+                WHERE fiscal_year = {year}
+                GROUP BY property_id
+            )
+            SELECT p.property_id, p.property_name, p.property_type, p.city, p.state,
+                   p.property_manager, b.budget_linked,
+                   CAST(NULL AS DOUBLE) AS rentable_area_sq_ft,
+                   CAST(NULL AS DOUBLE) AS units_suites,
+                   CAST(NULL AS DOUBLE) AS occupancy_pct,
+                   CAST(NULL AS DOUBLE) AS energy_consumption_kwh,
+                   CAST(NULL AS BIGINT) AS maintenance_requests,
+                   CAST(NULL AS BIGINT) AS lease_renewals,
+                   CAST(NULL AS DOUBLE) AS outlook_pct,
+                   CAST(NULL AS TIMESTAMP) AS updated_at
+            FROM {SCHEMA}.properties p
+            LEFT JOIN budget_rollup b ON p.property_id = b.property_id
+            WHERE p.fiscal_year = {year}
+            ORDER BY p.property_name
+        """
+        rows = query_rows(fallback_query)
+        for row in rows:
+            row["_metrics_table_missing"] = True
+        return rows
 
 def save_metrics(property_id, values, fiscal_year=None):
     year = int(fiscal_year or FY())
@@ -144,10 +183,10 @@ def layout():
     return _page_content(year, rows, error, populated)
 
 
-def _page_content(year, rows, error, populated):
+def _page_content(year, rows, error, populated, metrics_missing=False):
     # UI factory kept separate so the page remains easy to maintain.
     return html.Div([
-        dbc.Alert(["Unable to load property metrics. Run notebook 04 and verify Unity Catalog permissions. ", html.Code(error)], color="danger") if error else html.Div(),
+        dbc.Alert(["Unable to load the property portfolio. Verify the app service principal has SELECT on properties and budgets. ", html.Code(error)], color="danger") if error else (dbc.Alert(["Property list loaded. Operating metric values and editing are enabled after you run ", html.Code("notebooks/04_create_property_metrics_table.py"), " in Databricks and grant the app service principal SELECT and MODIFY on ", html.Code("budget_catalog.budget_schema.property_metrics"), "."], color="warning", dismissable=True) if metrics_missing else html.Div()),
         dcc.Store(id="pm-refresh", data=0), dcc.Store(id="pm-selected-property"),
         dcc.Download(id="pm-csv-download"),
         html.Div([html.Div([html.Div("PLAN",className="pm-eyebrow"),html.H3("Property Metrics",className="pm-title"),html.Div("Operating volumes that feed the Estimator, forecasts and Budget Planning.",className="pm-subtitle")]),
@@ -184,7 +223,7 @@ def register_callbacks(app):
     @app.callback(Output("pm-table-wrap","children"),Output("pm-flow-status","children"),Output("pm-property-filter","options"),Input("pm-search","value"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
     def refresh_table(search, refresh, year, property_filter):
         try: rows=get_rows(year)
-        except Exception as exc: return dbc.Alert(f"Could not load property metrics: {exc}",color="danger"),"Unity Catalog query failed",no_update
+        except Exception as exc: return dbc.Alert(f"Could not load property portfolio: {exc}",color="danger"),"Unity Catalog query failed",no_update
         if property_filter and property_filter != "All":
             rows=[r for r in rows if str(r.get("property_id")) == str(property_filter)]
         if search:
@@ -192,7 +231,7 @@ def register_callbacks(app):
             rows=[r for r in rows if any(q in str(r.get(k) or "").casefold() for k in ("property_name","property_type","city","state","property_manager"))]
         count=sum(1 for r in rows if r.get("rentable_area_sq_ft") is not None)
         options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in get_rows(year)]
-        return _table(rows), f"Estimator: {count} properties have metric inputs · {len(rows)} properties in portfolio.", options
+        return _table(rows), (f"Property list loaded · run notebook 04 to enable operating metrics · {len(rows)} properties in portfolio." if metrics_missing else f"Estimator: {count} properties have metric inputs · {len(rows)} properties in portfolio."), options
 
     @app.callback(Output("pm-modal","is_open"),Output("pm-modal-title","children"),Output("pm-selected-property","data"),Output("pm-name","value"),Output("pm-kind","value"),Output("pm-city","value"),Output("pm-state","value"),Output("pm-manager","value"),Output({"type":"pm-field","field":ALL},"value"),Input("pm-add-property","n_clicks"),Input({"type":"pm-edit","id":ALL},"n_clicks"),Input("pm-cancel","n_clicks"),State("pm-year","value"),prevent_initial_call=True)
     def open_modal(add_click, edit_clicks, cancel_click, year):
