@@ -1,0 +1,71 @@
+/* Plan navigation: open on hover and keyboard focus, without requiring a click. */
+.plan-nav-dropdown {
+  position: relative;
+  z-index: 1500;
+}
+.plan-nav-trigger {
+  display: flex;
+  align-items: center;
+  padding: 9px 13px;
+  border-radius: 18px;
+  background: #fff;
+  color: #18344b;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.plan-nav-trigger:hover,
+.plan-nav-dropdown:focus-within .plan-nav-trigger {
+  background: #eaf1f8;
+}
+.plan-nav-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 224px;
+  box-sizing: border-box;
+  padding: 10px 8px;
+  background: #fff;
+  border: 1px solid #e0e6ec;
+  border-radius: 13px;
+  box-shadow: 0 8px 22px rgba(20,45,70,.18);
+  z-index: 1600;
+}
+.plan-nav-dropdown:hover .plan-nav-menu,
+.plan-nav-dropdown:focus-within .plan-nav-menu {
+  display: block;
+}
+.plan-nav-heading {
+  padding: 4px 8px 8px;
+  color: #788391;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .8px;
+}
+.plan-nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 10px 9px;
+  margin-bottom: 2px;
+  border-radius: 8px;
+  color: #243746;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.plan-nav-link:hover,
+.plan-nav-link:focus {
+  background: #eaf1f8;
+  color: #244e70;
+  outline: none;
+}
+.plan-nav-active {
+  background: #eaf1f8;
+  color: #244e70;
+  font-weight: 700;
+}
