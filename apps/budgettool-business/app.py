@@ -361,8 +361,17 @@ def existing_budgets_layout(search_query=""):
                     ]),
                 ], style={"display": "flex", "alignItems": "center", "minWidth": "230px"}),
                 html.Div([
-                    dcc.Link("◉  Dashboard", href=get_relative_path("/"),
-                        style={"color": "#dce8f4", "fontSize": "12px", "fontWeight": "600", "padding": "9px 12px", "textDecoration": "none"}),
+                    html.Div([
+                        html.Div([
+                            html.Span("◉  Dashboard"),
+                            html.Span("⌄", className="dashboard-nav-arrow"),
+                        ], className="dashboard-nav-trigger", role="button", tabIndex=0),
+                        html.Div([
+                            html.Div("DASHBOARD", className="plan-nav-heading"),
+                            dcc.Link("◉  Dashboard", href=get_relative_path("/"), className="plan-nav-link"),
+                            dcc.Link("◎  Executive Dashboard", href=get_relative_path("/executive-summary"), className="plan-nav-link"),
+                        ], className="dashboard-nav-menu"),
+                    ], className="dashboard-nav-dropdown"),
                     html.Div([
                         html.Div("▤  Plan ⌄", className="plan-nav-trigger", role="button", tabIndex=0),
                         html.Div([
