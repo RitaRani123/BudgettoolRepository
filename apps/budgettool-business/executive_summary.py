@@ -74,6 +74,26 @@ def layout():
     fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
     kpis = get_property_kpis(fiscal_year)
     properties = get_properties(fiscal_year)
+    revenue_by_property = {}
+    revenue_available = False
+    try:
+        from database.databricks_connection import query_rows
+        revenue_rows = query_rows(
+            "SELECT property_id, SUM(amount) AS revenue "
+            "FROM budget_catalog.budget_schema.budget_revenue_lines "
+            "WHERE budget_id IN (SELECT budget_id FROM budget_catalog.budget_schema.budgets "
+            "WHERE fiscal_year = " + str(int(fiscal_year)) + ") "
+            "GROUP BY property_id"
+        )
+        revenue_by_property = {
+            int(row["property_id"]): float(row.get("revenue") or 0)
+            for row in revenue_rows if row.get("property_id") is not None
+        }
+        revenue_available = True
+    except Exception:
+        # Revenue line items are provisioned by the optional New Budget setup.
+        # Keep the Executive Summary available when that setup has not run yet.
+        revenue_by_property = {}
 
     approved = float(kpis.get("approved_budget") or 0)
     actual = float(kpis.get("actual_spend") or 0)
@@ -92,7 +112,7 @@ def layout():
         segment = "Property" if source_segment.casefold() == "office" else source_segment
         row = segments.setdefault(segment, {
             "count": 0, "budget": 0.0, "actual": 0.0, "forecast": 0.0,
-            "pending": 0, "alerts": 0, "properties": [],
+            "pending": 0, "alerts": 0, "revenue": 0.0, "properties": [],
         })
         row["properties"].append(prop)
         budget_value = float(prop.get("amount") or 0)
@@ -102,6 +122,7 @@ def layout():
         row["budget"] += budget_value
         row["actual"] += actual_value
         row["forecast"] += forecast_value
+        row["revenue"] += revenue_by_property.get(int(prop.get("property_id") or 0), 0.0)
         if str(prop.get("status") or "").casefold() == "in review":
             row["pending"] += 1
         if forecast_value > budget_value and budget_value > 0:
@@ -279,24 +300,26 @@ def layout():
             ], style={"padding": "9px 10px"}),
         ], style={**PANEL, "height": "100%", "borderLeft": f"3px solid {variance_color}"}), xs=12, sm=6, lg=4))
 
+    # Comparison is aggregated at the same product grain as the chart above.
     comparison_rows = []
-    for prop in properties:
-        budget_value = float(prop.get("amount") or 0)
-        actual_value = float(prop.get("actual_amount") or 0)
-        forecast_value = float(prop.get("forecast_year_end") or 0)
+    for product_name in segment_names:
+        item = segments[product_name]
+        budget_value = item["budget"]
+        actual_value = item["actual"]
+        forecast_value = item["forecast"]
+        revenue_value = item["revenue"]
         delta = forecast_value - budget_value
-        status = str(prop.get("status") or "No budget")
         comparison_rows.append({
-            "property": str(prop.get("name") or "—"),
+            "product": product_name,
             "approved_budget": budget_value,
             "spend": actual_value,
-            "committed": "—",
+            "committed": None,
             "forecast": forecast_value,
             "forecast_vs_budget": delta,
-            "revenue": "—",
-            "margin": "—",
-            "pending": 1 if status == "In review" else 0,
-            "open_alerts": 1 if forecast_value > budget_value and budget_value > 0 else 0,
+            "revenue": revenue_value if revenue_available else None,
+            "margin": (revenue_value - actual_value) if revenue_available else None,
+            "pending": item["pending"],
+            "open_alerts": item["alerts"],
         })
 
     return html.Div([
@@ -366,7 +389,7 @@ def layout():
                 dash_table.DataTable(
                     id="executive-comparison-table",
                     columns=[
-                        {"name": "PROPERTY", "id": "property", "type": "text"},
+                        {"name": "PRODUCT", "id": "product", "type": "text"},
                         {"name": "APPROVED BUDGET", "id": "approved_budget", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "SPENT", "id": "spend", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "COMMITTED", "id": "committed", "type": "text"},
@@ -382,7 +405,7 @@ def layout():
                     sort_mode="multi",
                     sort_by=[{"column_id": "approved_budget", "direction": "asc"}],
                     page_action="native",
-                    page_size=10,
+                    page_size=6,
                     export_format="csv",
                     export_headers="display",
                     css=[
@@ -407,7 +430,7 @@ def layout():
                     style_cell={"fontSize": "7px", "padding": "5px 6px", "whiteSpace": "nowrap",
                                 "border": "none", "borderBottom": "1px solid #edf1f4",
                                 "color": "#34495e", "textAlign": "right"},
-                    style_cell_conditional=[{"if": {"column_id": "property"},
+                    style_cell_conditional=[{"if": {"column_id": "product"},
                                              "textAlign": "left", "fontWeight": "700"}],
                     style_data_conditional=[{"if": {"row_index": "odd"}, "backgroundColor": "#fbfcfd"}],
                     style_as_list_view=True,
