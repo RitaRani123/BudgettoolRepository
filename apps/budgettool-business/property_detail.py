@@ -169,7 +169,7 @@ def layout(property_id):
                 html.H4("Property not found", style={"marginTop": "20px"}),
                 html.Div("This property may no longer exist or may not be available for this fiscal year.",
                          style={"color": "#68788a", "fontSize": "12px"})
-            ], style={"padding": "28px", "background": "#f3f6f9", "minHeight": "100vh"})
+            ], style={"padding": "28px", "background": "#f4f7fa", "minHeight": "100vh"})
 
         property_info = query_rows(
             f"SELECT * FROM {CATALOG_SCHEMA}.properties "
@@ -207,7 +207,7 @@ def layout(property_id):
             html.Div(str(exc), style={"color": "#a9322b", "fontSize": "11px",
                                       "background": "#fff0ef", "padding": "12px",
                                       "borderRadius": "8px"})
-        ], style={"padding": "28px", "background": "#f3f6f9", "minHeight": "100vh"})
+        ], style={"padding": "28px", "background": "#f4f7fa", "minHeight": "100vh"})
 
     approved_amount = sum(float(row.get("budget_amount") or 0)
                           for row in budgets if row.get("budget_status") == "Approved")
@@ -275,5 +275,5 @@ def layout(property_id):
             _section_table("Approval history", approvals),
         ], style={"background": "white", "border": "1px solid #e0e6eb",
                   "borderRadius": "10px", "padding": "16px"}),
-    ], style={"background": "#f3f6f9", "minHeight": "100vh", "padding": "18px",
+    ], style={"background": "#f4f7fa", "minHeight": "100vh", "padding": "18px",
               "fontFamily": "Arial, sans-serif"})
