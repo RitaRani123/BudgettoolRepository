@@ -1272,6 +1272,14 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
     Output("monthly-rollup-content", "children"),
     Output("category-rollup-card", "style"),
     Output("monthly-rollup-card", "style"),
+    Output("summary-proposed-expenditure", "children"),
+    Output("summary-proposed-expenditure-note", "children"),
+    Output("summary-revenue-planned", "children"),
+    Output("summary-revenue-planned-note", "children"),
+    Output("summary-staffing-cost", "children"),
+    Output("summary-staffing-cost-note", "children"),
+    Output("summary-fixed-cost", "children"),
+    Output("summary-fixed-cost-note", "children"),
     Input({"type": "budget-line-amount", "kind": "expense", "index": ALL}, "value"),
     Input({"type": "budget-line-qty", "kind": "expense", "index": ALL}, "value"),
     Input({"type": "budget-line-unit-cost", "kind": "expense", "index": ALL}, "value"),
@@ -1307,6 +1315,12 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
     revenue_total = sum(x["amount"] for x in revenues)
     net_total = revenue_total - expense_total
     money = lambda value: f"${value:,.2f}"
+    staffing_categories = {"payroll"}
+    fixed_categories = {"insurance", "property taxes", "management fees"}
+    staffing_total = sum(line["amount"] for line in expenses if line["category"].casefold() in staffing_categories)
+    fixed_total = sum(line["amount"] for line in expenses if line["category"].casefold() in fixed_categories)
+    staffing_share = (staffing_total / expense_total * 100) if expense_total else 0.0
+    fixed_categories_present = sum(1 for line in expenses if line["category"].casefold() in fixed_categories)
 
     category_totals = {}
     for line in expenses:
@@ -1379,7 +1393,11 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
     category_style = {"display": "block"} if (expenses or revenues) else {"display": "none"}
     monthly_style = {"display": "block"} if expenses else {"display": "none"}
     return (money(expense_total), money(revenue_total), money(net_total),
-            category_table, monthly_table, category_style, monthly_style)
+            category_table, monthly_table, category_style, monthly_style,
+            money(expense_total), f"{len(expenses)} expense lines",
+            money(revenue_total), f"{len(revenues)} revenue lines",
+            money(staffing_total), f"{staffing_share:.1f}% of expenditure · Payroll",
+            money(fixed_total), f"{fixed_categories_present} fixed-cost lines · Insurance, Property taxes, Management fees")
 
 
 @dash_app.callback(

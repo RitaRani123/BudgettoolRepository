@@ -339,17 +339,30 @@ def layout():
             # Summary strip — each KPI is a distinct cell, matching the supplied reference.
             html.Div([
                 html.Div([
-                    html.Div(label, style={"fontSize": "8px", "fontWeight": "800", "color": MUTED, "letterSpacing": ".25px"}),
-                    html.Div(value, style={"fontSize": "15px", "fontWeight": "800", "color": INK, "marginTop": "3px"}),
-                    html.Div(note, style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
-                ], style={"background": "white", "padding": "9px 11px", "minWidth": "0"})
-                for label, value, note in [
-                    ("PROPOSED EXPENDITURE", "$0", "0 expense lines"),
-                    ("VS PREVIOUS APPROVED", "—", "No matching prior-year lines"),
-                    ("REVENUE PLANNED", "$0", "No revenue lines"),
-                    ("STAFFING COST", "$0", "0% of expenditure"),
-                    ("FIXED COST", "$0", "Variable $0 · one-time $0"),
-                ]
+                    html.Div("PROPOSED EXPENDITURE", style={"fontSize": "8px", "fontWeight": "800", "color": MUTED, "letterSpacing": ".25px"}),
+                    html.Div("$0.00", id="summary-proposed-expenditure", style={"fontSize": "15px", "fontWeight": "800", "color": INK, "marginTop": "3px"}),
+                    html.Div("0 expense lines", id="summary-proposed-expenditure-note", style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+                ], style={"background": "white", "padding": "9px 11px", "minWidth": "0"}),
+                html.Div([
+                    html.Div("VS PREVIOUS APPROVED", style={"fontSize": "8px", "fontWeight": "800", "color": MUTED, "letterSpacing": ".25px"}),
+                    html.Div("—", style={"fontSize": "15px", "fontWeight": "800", "color": INK, "marginTop": "3px"}),
+                    html.Div("Previous approved budget comparison not available", style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+                ], style={"background": "white", "padding": "9px 11px", "minWidth": "0"}),
+                html.Div([
+                    html.Div("REVENUE PLANNED", style={"fontSize": "8px", "fontWeight": "800", "color": MUTED, "letterSpacing": ".25px"}),
+                    html.Div("$0.00", id="summary-revenue-planned", style={"fontSize": "15px", "fontWeight": "800", "color": INK, "marginTop": "3px"}),
+                    html.Div("0 revenue lines", id="summary-revenue-planned-note", style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+                ], style={"background": "white", "padding": "9px 11px", "minWidth": "0"}),
+                html.Div([
+                    html.Div("STAFFING COST", style={"fontSize": "8px", "fontWeight": "800", "color": MUTED, "letterSpacing": ".25px"}),
+                    html.Div("$0.00", id="summary-staffing-cost", style={"fontSize": "15px", "fontWeight": "800", "color": INK, "marginTop": "3px"}),
+                    html.Div("0.0% of expenditure · Payroll", id="summary-staffing-cost-note", style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+                ], style={"background": "white", "padding": "9px 11px", "minWidth": "0"}),
+                html.Div([
+                    html.Div("FIXED COST", style={"fontSize": "8px", "fontWeight": "800", "color": MUTED, "letterSpacing": ".25px"}),
+                    html.Div("$0.00", id="summary-fixed-cost", style={"fontSize": "15px", "fontWeight": "800", "color": INK, "marginTop": "3px"}),
+                    html.Div("Insurance · Property taxes · Management fees", id="summary-fixed-cost-note", style={"fontSize": "8px", "color": MUTED, "marginTop": "2px"}),
+                ], style={"background": "white", "padding": "9px 11px", "minWidth": "0"}),
             ], style={"display": "grid", "gridTemplateColumns": "repeat(5, minmax(130px, 1fr))",
                       "gap": "1px", "background": BORDER, "border": f"1px solid {BORDER}",
                       "borderRadius": "8px", "overflowX": "auto", "marginBottom": "12px"}),
