@@ -126,7 +126,7 @@ def _table(rows):
             html.Td(_fmt(row.get("maintenance_requests"))),
             html.Td(_fmt(row.get("lease_renewals"))),
             html.Td(_fmt(row.get("outlook_pct"), "%")),
-            html.Td("—"),
+            html.Td("$" + _fmt(row.get("budget_linked")) if row.get("budget_linked") is not None else "—"),
             html.Td(dbc.Button("✎", id={"type":"pm-edit","id":int(row["property_id"])}, size="sm", color="light", className="pm-action") )
         ]))
     if not body:
@@ -147,6 +147,7 @@ def layout():
 def _page_content(year, rows, error, populated):
     # UI factory kept separate so the page remains easy to maintain.
     return html.Div([
+        dbc.Alert(["Unable to load property metrics. Run notebook 04 and verify Unity Catalog permissions. ", html.Code(error)], color="danger") if error else html.Div(),
         dcc.Store(id="pm-refresh", data=0), dcc.Store(id="pm-selected-property"),
         dcc.Download(id="pm-csv-download"),
         html.Div([html.Div([html.Div("PLAN",className="pm-eyebrow"),html.H3("Property Metrics",className="pm-title"),html.Div("Operating volumes that feed the Estimator, forecasts and Budget Planning.",className="pm-subtitle")]),
