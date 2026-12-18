@@ -162,6 +162,8 @@ def layout(property_id):
         )
         if property_row is None:
             return html.Div([
+                html.Div(id="welcome-greeting", style={"display": "none"}),
+                html.Div(id="authenticated-user-name", style={"display": "none"}),
                 dcc.Link("← Back to Properties", href=get_relative_path("/"),
                          style={"color": PRIMARY, "fontSize": "12px"}),
                 html.H4("Property not found", style={"marginTop": "20px"}),
@@ -197,6 +199,8 @@ def layout(property_id):
         )
     except Exception as exc:
         return html.Div([
+            html.Div(id="welcome-greeting", style={"display": "none"}),
+            html.Div(id="authenticated-user-name", style={"display": "none"}),
             dcc.Link("← Back to Properties", href=get_relative_path("/"),
                      style={"color": PRIMARY, "fontSize": "12px"}),
             html.H4("Unable to load property details", style={"marginTop": "18px"}),
@@ -224,6 +228,8 @@ def layout(property_id):
                   "borderRadius": "10px", "padding": "14px", "minWidth": "0"})
 
     return html.Div([
+        html.Div(id="welcome-greeting", style={"display": "none"}),
+        html.Div(id="authenticated-user-name", style={"display": "none"}),
         html.Div([
             html.Div([
                 html.Div("BUDGET INTELLIGENCE  /  PROPERTY DETAILS",

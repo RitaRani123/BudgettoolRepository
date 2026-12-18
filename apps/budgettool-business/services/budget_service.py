@@ -16,48 +16,142 @@ def get_budgets(fiscal_year=2026, property_id=None):
     return query_rows(f"SELECT * FROM {TABLE} WHERE " + " AND ".join(where) + " ORDER BY property_id, budget_id")
 
 
+def _table_available(table_name):
+    """Return False for an absent optional table; preserve real connection errors elsewhere."""
+    try:
+        query_rows(f"SELECT * FROM {table_name} LIMIT 0")
+        return True
+    except Exception:
+        return False
+
+
 def get_budget_planning_records(fiscal_year=2026):
-    """Return budget headers enriched with property and planning metadata."""
-    from database.databricks_connection import query_rows
-    rows = query_rows(
+    """Return budget headers with optional detail/line-item enrichment.
+
+    The core demo notebook creates properties, budgets, actuals, forecasts,
+    approvals and users. New Budget detail/line tables are provisioned by a
+    separate notebook, so Budget Planning must remain usable before that
+    optional setup has been run.
+    """
+    details_available = _table_available(DETAIL_TABLE)
+    expenses_available = _table_available(EXPENSE_TABLE)
+    revenues_available = _table_available(REVENUE_TABLE)
+
+    if details_available:
+        detail_columns = (
+            "d.budget_name, d.budget_function, d.scenario, d.budget_period, "
+            "d.business_unit, d.created_at"
+        )
+        detail_join = f"LEFT JOIN {DETAIL_TABLE} d ON b.budget_id = d.budget_id"
+        scenario_expr = "COALESCE(d.scenario, 'Base')"
+        period_expr = "COALESCE(d.budget_period, 'Full year')"
+        business_unit_expr = "d.business_unit"
+        name_expr = "d.budget_name"
+        function_expr = "d.budget_function"
+        created_expr = "d.created_at"
+    else:
+        detail_columns = (
+            "CAST(NULL AS STRING) AS budget_name, "
+            "CAST(NULL AS STRING) AS budget_function, "
+            "CAST(NULL AS STRING) AS scenario, "
+            "CAST(NULL AS STRING) AS budget_period, "
+            "CAST(NULL AS STRING) AS business_unit, "
+            "CAST(NULL AS TIMESTAMP) AS created_at"
+        )
+        detail_join = ""
+        scenario_expr = "'Base'"
+        period_expr = "'Full year'"
+        business_unit_expr = "p.property_type"
+        name_expr = "CAST(NULL AS STRING)"
+        function_expr = "CAST(NULL AS STRING)"
+        created_expr = "CAST(NULL AS TIMESTAMP)"
+
+    if expenses_available:
+        expenditure_join = (
+            f"LEFT JOIN (SELECT budget_id, SUM(amount) AS expenditure "
+            f"FROM {EXPENSE_TABLE} GROUP BY budget_id) e ON e.budget_id = b.budget_id"
+        )
+        expenditure_expr = "COALESCE(e.expenditure, 0)"
+    else:
+        # Actuals are part of the core schema and provide a meaningful fallback.
+        expenditure_join = (
+            "LEFT JOIN (SELECT budget_id, SUM(actual_amount) AS expenditure "
+            "FROM budget_catalog.budget_schema.budget_actuals GROUP BY budget_id) e "
+            "ON e.budget_id = b.budget_id"
+        )
+        expenditure_expr = "COALESCE(e.expenditure, 0)"
+
+    if revenues_available:
+        revenue_join = (
+            f"LEFT JOIN (SELECT budget_id, SUM(amount) AS revenue "
+            f"FROM {REVENUE_TABLE} GROUP BY budget_id) r ON r.budget_id = b.budget_id"
+        )
+        revenue_expr = "COALESCE(r.revenue, 0)"
+    else:
+        revenue_join = ""
+        revenue_expr = "CAST(0 AS DOUBLE)"
+
+    if details_available:
+        updated_expr = "d.created_at"
+    else:
+        updated_expr = (
+            "(SELECT MAX(a.updated_date) FROM budget_catalog.budget_schema.budget_approvals a "
+            "WHERE a.budget_id = b.budget_id)"
+        )
+
+    query = (
         "SELECT b.budget_id, b.property_id, b.fiscal_year, b.budget_amount, "
         "b.budget_status, b.owner_name, b.currency, "
         "p.property_name, p.property_type, p.city, "
-        "d.budget_name, d.budget_function, d.scenario, d.budget_period, "
-        "d.business_unit, d.created_at, "
-        "COALESCE((SELECT SUM(e.amount) FROM " + EXPENSE_TABLE + " e WHERE e.budget_id = b.budget_id), 0) AS expenditure, "
-        "COALESCE((SELECT SUM(r.amount) FROM " + REVENUE_TABLE + " r WHERE r.budget_id = b.budget_id), 0) AS revenue "
+        + detail_columns + ", "
+        + expenditure_expr + " AS expenditure, "
+        + revenue_expr + " AS revenue, "
+        + updated_expr + " AS updated_at "
         "FROM budget_catalog.budget_schema.budgets b "
         "LEFT JOIN budget_catalog.budget_schema.properties p "
         "ON b.property_id = p.property_id AND b.fiscal_year = p.fiscal_year "
-        "LEFT JOIN budget_catalog.budget_schema.budget_details d "
-        "ON b.budget_id = d.budget_id "
-        "WHERE b.fiscal_year = " + str(int(fiscal_year)) +
-        " ORDER BY b.budget_id DESC"
+        + detail_join + " "
+        + expenditure_join + " "
+        + revenue_join + " "
+        + "WHERE b.fiscal_year = " + str(int(fiscal_year))
+        + " ORDER BY b.budget_id DESC"
     )
+    rows = query_rows(query)
     result = []
     for row in rows:
         record = dict(row)
         record["budget_name"] = record.get("budget_name") or (
-            (record.get("property_name") or "Property") + " – FY" + str(record.get("fiscal_year") or fiscal_year) + " Operating Budget"
+            (record.get("property_name") or "Property")
+            + " – FY" + str(record.get("fiscal_year") or fiscal_year)
+            + " Operating Budget"
         )
         record["practice"] = record.get("budget_function") or record.get("property_type") or "Property operations"
         record["delivery_centre"] = (
-            (record.get("city") or "—") + " Delivery Centre"
-            if record.get("city") else "—"
+            (record.get("city") or "—") + " Delivery Centre" if record.get("city") else "—"
         )
         record["scenario"] = record.get("scenario") or "Base"
         record["budget_period"] = record.get("budget_period") or "Full year"
+        record["business_unit"] = record.get("business_unit") or record.get("property_type") or "All business units"
         record["version"] = "v1"
         record["created_by"] = record.get("owner_name") or "—"
         record["modified_by"] = record.get("owner_name") or "—"
         record["locked"] = "—"
         record["budget_id_label"] = "BUD-" + str(record.get("budget_id") or "")
-        record["actions"] = "[View](/property/" + str(record.get("property_id") or "") + ") · [New budget](/new-budget)"
+        property_path = "/property/" + str(record.get("property_id") or "")
+        product_name = str(record.get("property_type") or "Property")
+        if product_name.casefold() == "office":
+            product_name = "Property"
+        product_query = product_name.replace(" ", "%20")
+        record["actions"] = (
+            "[◉](" + property_path + ") "
+            "[▥](/executive-summary) "
+            "[⇄](/alerts?product=" + product_query + ") "
+            "[＋](/new-budget)"
+        )
         record["budget_amount"] = float(record.get("budget_amount") or 0)
         record["expenditure"] = float(record.get("expenditure") or 0)
         record["revenue"] = float(record.get("revenue") or 0)
-        updated_value = record.get("created_at")
+        updated_value = record.get("updated_at")
         if updated_value:
             try:
                 record["updated"] = updated_value.strftime("%b %d, %Y")
@@ -67,7 +161,6 @@ def get_budget_planning_records(fiscal_year=2026):
             record["updated"] = "—"
         result.append(record)
     return result
-
 
 def _clean_lines(lines, label, allow_incomplete=False):
     cleaned = []
@@ -137,6 +230,25 @@ def save_budget(
 
     with get_connection() as connection:
         with connection.cursor() as cursor:
+            # Validate every table needed for this multi-table write before the
+            # first INSERT. This avoids leaving an orphan budget header when an
+            # optional New Budget table has not yet been provisioned.
+            required_write_tables = (
+                DETAIL_TABLE, EXPENSE_TABLE, REVENUE_TABLE,
+                FORECAST_TABLE, APPROVAL_TABLE,
+            )
+            for required_table in required_write_tables:
+                try:
+                    cursor.execute(f"SELECT * FROM {required_table} LIMIT 0")
+                except Exception as exc:
+                    raise ValueError(
+                        "New Budget cannot be saved because a required Unity Catalog "
+                        "table is missing or inaccessible: " + required_table
+                        + ". Run notebooks/02_create_new_budget_tables.py and grant "
+                        "the Databricks App service principal USE CATALOG, USE SCHEMA, "
+                        "SELECT and MODIFY permissions on budget_catalog.budget_schema."
+                    ) from exc
+
             cursor.execute(
                 f"SELECT COUNT(*) FROM budget_catalog.budget_schema.properties "
                 "WHERE property_id = ? AND fiscal_year = ?",

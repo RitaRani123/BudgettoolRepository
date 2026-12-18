@@ -212,7 +212,7 @@ property_layout = html.Div([
                      style={"fontSize": "11px", "color": "#526579"}),
             html.Div("workspace: every property and where its budget stands.", style={"fontSize": "11px", "color": "#526579"}),
             html.Div([
-                dbc.Button("+ New budget", id="new-budget-button", color="primary", size="sm", className="me-2"),
+                dcc.Link("+ New budget", href=get_relative_path("/new-budget"), className="btn btn-primary btn-sm me-2", style={"fontSize": "11px", "fontWeight": "700"}),
                 dbc.Button("▱ Open existing", id="open-existing-budgets-button", color="light", size="sm", className="me-2"),
                 dbc.Button("◈ Submitted  11", color="light", size="sm", className="me-2"),
                 dbc.Button("↻ Rollover", color="light", size="sm", className="me-2"),
@@ -384,7 +384,7 @@ def existing_budgets_layout(search_query=""):
                     html.Div([
                         dbc.Button("↻ Roll forward from FY2025", id="budget-roll-forward", color="light", outline=True, size="sm", className="me-2"),
                         dbc.Button("▤ Start from an estimate", id="budget-start-estimate", color="light", outline=True, size="sm", className="me-2"),
-                        dbc.Button("+ New budget", id="budget-planning-new", color="primary", size="sm"),
+                        dcc.Link("+ New budget", href=get_relative_path("/new-budget"), className="btn btn-primary btn-sm", style={"fontSize": "10px", "fontWeight": "700"}),
                     ], style={"display": "flex", "alignItems": "center", "flexWrap": "wrap"}),
                 ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "12px",
                           "padding": "14px 16px", "borderBottom": "1px solid #e5eaf0"}),
@@ -573,12 +573,11 @@ def download_budget_planning_csv(_clicks, rows, table_rows):
 
 @dash_app.callback(
     Output("app-url", "pathname", allow_duplicate=True),
-    Input("budget-planning-new", "n_clicks"),
     Input("budget-start-estimate", "n_clicks"),
     Input("budget-roll-forward", "n_clicks"),
     prevent_initial_call=True,
 )
-def budget_planning_actions(_new, _estimate, _roll_forward):
+def budget_planning_actions(_estimate, _roll_forward):
     return get_relative_path("/new-budget")
 
 @dash_app.callback(
@@ -804,11 +803,10 @@ def display_authenticated_user(_pathname):
 
 @dash_app.callback(
     Output("app-url", "pathname"),
-    Input("new-budget-button", "n_clicks"),
     Input("open-existing-budgets-button", "n_clicks"),
     prevent_initial_call=True,
 )
-def open_budget_page(_new_clicks, _existing_clicks):
+def open_budget_page(_existing_clicks):
     if ctx.triggered_id == "open-existing-budgets-button":
         return get_relative_path("/existing-budgets")
     return get_relative_path("/new-budget")

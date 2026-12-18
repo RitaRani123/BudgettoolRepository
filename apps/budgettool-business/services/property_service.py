@@ -25,12 +25,17 @@ def get_properties(fiscal_year=2026):
         FROM {CATALOG_SCHEMA}.budget_actuals x
         INNER JOIN {CATALOG_SCHEMA}.budgets b ON x.budget_id = b.budget_id
         WHERE b.fiscal_year = {int(fiscal_year)}
+          AND b.budget_status = 'Approved'
         GROUP BY x.property_id
     ),
     forecast_rollup AS (
-        SELECT property_id, SUM(forecast_year_end) AS forecast_year_end
-        FROM {CATALOG_SCHEMA}.budget_forecasts
-        WHERE fiscal_year = {int(fiscal_year)} GROUP BY property_id
+        SELECT f.property_id, SUM(f.forecast_year_end) AS forecast_year_end
+        FROM {CATALOG_SCHEMA}.budget_forecasts f
+        INNER JOIN {CATALOG_SCHEMA}.budgets b ON f.budget_id = b.budget_id
+        WHERE b.fiscal_year = {int(fiscal_year)}
+          AND f.fiscal_year = {int(fiscal_year)}
+          AND b.budget_status = 'Approved'
+        GROUP BY f.property_id
     ),
     approval_latest AS (
         SELECT property_id, MAX_BY(comments, updated_date) AS comments
@@ -40,6 +45,7 @@ def get_properties(fiscal_year=2026):
         CONCAT(p.city, ', ', p.state) AS city,
         COALESCE(b.status, 'No budget') AS status, COALESCE(b.budgets, 0) AS budgets,
         COALESCE(b.owner, '—') AS owner,
+        COALESCE(b.approved_amount, 0) AS approved_amount,
         CASE WHEN COALESCE(b.status, 'No budget') = 'Approved'
              THEN COALESCE(b.approved_amount, 0) ELSE COALESCE(b.total_amount, 0) END AS amount,
         CASE WHEN COALESCE(b.approved_amount, 0) > 0
@@ -60,6 +66,7 @@ def get_properties(fiscal_year=2026):
     rows = query_rows(query)
     for row in rows:
         row["amount"] = float(row.get("amount") or 0)
+        row["approved_amount"] = float(row.get("approved_amount") or 0)
         row["utilization"] = float(row["utilization"]) if row.get("utilization") is not None else None
         row["budgets"] = int(row.get("budgets") or 0)
         row["status"] = row.get("status") or "No budget"

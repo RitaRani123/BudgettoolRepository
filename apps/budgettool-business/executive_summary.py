@@ -74,6 +74,26 @@ def layout():
     fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
     kpis = get_property_kpis(fiscal_year)
     properties = get_properties(fiscal_year)
+    revenue_by_property = {}
+    revenue_available = False
+    try:
+        from database.databricks_connection import query_rows
+        revenue_rows = query_rows(
+            "SELECT property_id, SUM(amount) AS revenue "
+            "FROM budget_catalog.budget_schema.budget_revenue_lines "
+            "WHERE budget_id IN (SELECT budget_id FROM budget_catalog.budget_schema.budgets "
+            "WHERE fiscal_year = " + str(int(fiscal_year)) + ") "
+            "GROUP BY property_id"
+        )
+        revenue_by_property = {
+            int(row["property_id"]): float(row.get("revenue") or 0)
+            for row in revenue_rows if row.get("property_id") is not None
+        }
+        revenue_available = True
+    except Exception:
+        # Revenue line items are provisioned by the optional New Budget setup.
+        # Keep the Executive Summary available when that setup has not run yet.
+        revenue_by_property = {}
 
     approved = float(kpis.get("approved_budget") or 0)
     actual = float(kpis.get("actual_spend") or 0)
@@ -92,16 +112,17 @@ def layout():
         segment = "Property" if source_segment.casefold() == "office" else source_segment
         row = segments.setdefault(segment, {
             "count": 0, "budget": 0.0, "actual": 0.0, "forecast": 0.0,
-            "pending": 0, "alerts": 0, "properties": [],
+            "pending": 0, "alerts": 0, "revenue": 0.0, "properties": [],
         })
         row["properties"].append(prop)
-        budget_value = float(prop.get("amount") or 0)
+        budget_value = float(prop.get("approved_amount") or 0)
         actual_value = float(prop.get("actual_amount") or 0)
         forecast_value = float(prop.get("forecast_year_end") or 0)
         row["count"] += 1
         row["budget"] += budget_value
         row["actual"] += actual_value
         row["forecast"] += forecast_value
+        row["revenue"] += revenue_by_property.get(int(prop.get("property_id") or 0), 0.0)
         if str(prop.get("status") or "").casefold() == "in review":
             row["pending"] += 1
         if forecast_value > budget_value and budget_value > 0:
@@ -112,7 +133,7 @@ def layout():
         ):
             attention_properties.append(prop)
 
-    risk_budget = sum(float(prop.get("amount") or 0) for prop in risk_properties)
+    risk_budget = sum(float(prop.get("approved_amount") or 0) for prop in risk_properties)
     segment_names = sorted(segments)
     chart = go.Figure()
     # Carry all three measures on every bar so a single hover shows one
@@ -143,14 +164,14 @@ def layout():
     chart.update_layout(
         barmode="group", hovermode="closest", height=230,
         hoverlabel={"bgcolor": "#17212b", "font": {"color": "white", "size": 10}},
-        margin={"l": 28, "r": 8, "t": 8, "b": 35},
+        margin={"l": 28, "r": 8, "t": 8, "b": 48},
         paper_bgcolor="white", plot_bgcolor="white",
         font={"family": "Arial, sans-serif", "size": 8, "color": "#617386"},
         yaxis={"title": None, "gridcolor": "#edf1f4", "tickfont": {"size": 7},
                "tickprefix": "$", "ticksuffix": "M", "dtick": 5, "rangemode": "tozero"},
         xaxis={"tickfont": {"size": 8}, "showgrid": False, "showspikes": False},
         yaxis_showspikes=False,
-        legend={"orientation": "h", "y": 1.12, "x": 0, "font": {"size": 7}},
+        legend={"orientation": "h", "y": -0.24, "x": 0.5, "xanchor": "center", "font": {"size": 8}},
         bargap=.28, bargroupgap=.08,
     )
 
@@ -279,28 +300,31 @@ def layout():
             ], style={"padding": "9px 10px"}),
         ], style={**PANEL, "height": "100%", "borderLeft": f"3px solid {variance_color}"}), xs=12, sm=6, lg=4))
 
+    # Comparison is aggregated at the same product grain as the chart above.
     comparison_rows = []
-    for prop in properties:
-        budget_value = float(prop.get("amount") or 0)
-        actual_value = float(prop.get("actual_amount") or 0)
-        forecast_value = float(prop.get("forecast_year_end") or 0)
+    for product_name in segment_names:
+        item = segments[product_name]
+        budget_value = item["budget"]
+        actual_value = item["actual"]
+        forecast_value = item["forecast"]
+        revenue_value = item["revenue"]
         delta = forecast_value - budget_value
-        status = str(prop.get("status") or "No budget")
         comparison_rows.append({
-            "property": str(prop.get("name") or "—"),
+            "product": product_name,
             "approved_budget": budget_value,
             "spend": actual_value,
-            "committed": "—",
+            "committed": None,
             "forecast": forecast_value,
             "forecast_vs_budget": delta,
-            "revenue": "—",
-            "margin": "—",
-            "pending": 1 if status == "In review" else 0,
-            "open_alerts": 1 if forecast_value > budget_value and budget_value > 0 else 0,
+            "revenue": revenue_value if revenue_available else None,
+            "margin": (revenue_value - actual_value) if revenue_available else None,
+            "pending": item["pending"],
+            "open_alerts": item["alerts"],
         })
 
     return html.Div([
         html.Div([
+            html.Div(id="welcome-greeting", style={"display": "none"}),
             html.Div([
                 html.Span("▣", style={"fontSize": "21px", "color": "#8cc5e9", "marginRight": "8px"}),
                 html.Div([
@@ -313,7 +337,7 @@ def layout():
                 html.Span("Executive Dashboard", className="executive-nav-active"),
                 dcc.Link("Plan", href=get_relative_path("/new-budget"), className="executive-nav-link"),
             ], style={"display": "flex", "alignItems": "center", "gap": "15px"}),
-            html.Div("◉  Demo Administrator", style={"fontSize": "9px", "fontWeight": "600", "color": "white"}),
+            html.Div("◉  Workspace user", id="authenticated-user-name", style={"fontSize": "9px", "fontWeight": "600", "color": "white"}),
         ], style={"height": "43px", "background": "#102f4b", "display": "flex",
                   "alignItems": "center", "justifyContent": "space-between", "padding": "0 16px",
                   "gap": "12px", "flexWrap": "wrap"}),
@@ -365,14 +389,14 @@ def layout():
                 dash_table.DataTable(
                     id="executive-comparison-table",
                     columns=[
-                        {"name": "PROPERTY", "id": "property", "type": "text"},
+                        {"name": "PRODUCT", "id": "product", "type": "text"},
                         {"name": "APPROVED BUDGET", "id": "approved_budget", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "SPENT", "id": "spend", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "COMMITTED", "id": "committed", "type": "text"},
                         {"name": "FORECAST YE", "id": "forecast", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "FORECAST VS BUDGET", "id": "forecast_vs_budget", "type": "numeric", "format": {"specifier": "$,.0f"}},
-                        {"name": "REVENUE", "id": "revenue", "type": "text"},
-                        {"name": "MARGIN", "id": "margin", "type": "text"},
+                        {"name": "REVENUE", "id": "revenue", "type": "numeric", "format": {"specifier": "$,.0f"}},
+                        {"name": "MARGIN", "id": "margin", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "PENDING", "id": "pending", "type": "numeric"},
                         {"name": "OPEN ALERTS", "id": "open_alerts", "type": "numeric"},
                     ],
@@ -381,7 +405,7 @@ def layout():
                     sort_mode="multi",
                     sort_by=[{"column_id": "approved_budget", "direction": "asc"}],
                     page_action="native",
-                    page_size=10,
+                    page_size=6,
                     export_format="csv",
                     export_headers="display",
                     css=[
@@ -400,13 +424,13 @@ def layout():
                          "rule": "position: relative; padding-top: 38px;"},
                     ],
                     style_table={"overflowX": "auto", "minWidth": "100%"},
-                    style_header={"backgroundColor": NAVY, "color": "white", "fontSize": "6px",
-                                  "fontWeight": "800", "letterSpacing": ".2px", "padding": "6px 6px",
+                    style_header={"backgroundColor": NAVY, "color": "white", "fontSize": "8px",
+                                  "fontWeight": "800", "letterSpacing": ".2px", "padding": "8px 7px",
                                   "whiteSpace": "nowrap", "border": "none"},
-                    style_cell={"fontSize": "7px", "padding": "5px 6px", "whiteSpace": "nowrap",
+                    style_cell={"fontSize": "8px", "padding": "7px 7px", "whiteSpace": "nowrap",
                                 "border": "none", "borderBottom": "1px solid #edf1f4",
                                 "color": "#34495e", "textAlign": "right"},
-                    style_cell_conditional=[{"if": {"column_id": "property"},
+                    style_cell_conditional=[{"if": {"column_id": "product"},
                                              "textAlign": "left", "fontWeight": "700"}],
                     style_data_conditional=[{"if": {"row_index": "odd"}, "backgroundColor": "#fbfcfd"}],
                     style_as_list_view=True,
