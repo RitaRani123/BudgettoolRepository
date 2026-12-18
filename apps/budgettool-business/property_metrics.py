@@ -181,17 +181,18 @@ def register_callbacks(app):
             _metric_card("Volume factor vs plan", "—", "Not available until driver-to-plan mapping is configured", "bi-arrows-expand", "#edf5ee"),
         ]
 
-    @app.callback(Output("pm-table-wrap","children"),Output("pm-flow-status","children"),Input("pm-search","value"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
+    @app.callback(Output("pm-table-wrap","children"),Output("pm-flow-status","children"),Output("pm-property-filter","options"),Input("pm-search","value"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
     def refresh_table(search, refresh, year, property_filter):
         try: rows=get_rows(year)
-        except Exception as exc: return dbc.Alert(f"Could not load property metrics: {exc}",color="danger"),"Unity Catalog query failed"
+        except Exception as exc: return dbc.Alert(f"Could not load property metrics: {exc}",color="danger"),"Unity Catalog query failed",no_update
         if property_filter and property_filter != "All":
             rows=[r for r in rows if str(r.get("property_id")) == str(property_filter)]
         if search:
             q=search.casefold()
             rows=[r for r in rows if any(q in str(r.get(k) or "").casefold() for k in ("property_name","property_type","city","state","property_manager"))]
         count=sum(1 for r in rows if r.get("rentable_area_sq_ft") is not None)
-        return _table(rows), f"Estimator: {count} properties have metric inputs · {len(rows)} properties in portfolio."
+        options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in get_rows(year)]
+        return _table(rows), f"Estimator: {count} properties have metric inputs · {len(rows)} properties in portfolio.", options
 
     @app.callback(Output("pm-modal","is_open"),Output("pm-modal-title","children"),Output("pm-selected-property","data"),Output("pm-name","value"),Output("pm-kind","value"),Output("pm-city","value"),Output("pm-state","value"),Output("pm-manager","value"),Output({"type":"pm-field","field":ALL},"value"),Input("pm-add-property","n_clicks"),Input({"type":"pm-edit","id":ALL},"n_clicks"),Input("pm-cancel","n_clicks"),State("pm-year","value"),prevent_initial_call=True)
     def open_modal(add_click, edit_clicks, cancel_click, year):
