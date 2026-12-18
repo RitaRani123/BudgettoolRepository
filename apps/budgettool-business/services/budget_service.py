@@ -16,7 +16,7 @@ def get_budgets(fiscal_year=2026, property_id=None):
     return query_rows(f"SELECT * FROM {TABLE} WHERE " + " AND ".join(where) + " ORDER BY property_id, budget_id")
 
 
-def _clean_lines(lines, label):
+def _clean_lines(lines, label, allow_incomplete=False):
     cleaned = []
     for number, line in enumerate(lines or [], start=1):
         category = str(line.get("category") or "").strip()
@@ -29,11 +29,11 @@ def _clean_lines(lines, label):
             raise ValueError(f"{label} line {number} contains an invalid number.")
         if not category and not description and not amount and not unit_cost:
             continue
-        if not category:
+        if not category and not allow_incomplete:
             raise ValueError(f"Select a category for {label.lower()} line {number}.")
         if quantity < 0 or unit_cost < 0 or amount < 0:
             raise ValueError(f"{label} line {number} cannot contain negative values.")
-        if amount <= 0:
+        if amount <= 0 and not allow_incomplete:
             raise ValueError(f"Enter an amount or quantity and unit cost for {label.lower()} line {number}.")
         cleaned.append({
             "category": category, "description": description,
@@ -75,12 +75,12 @@ def save_budget(
     if currency != "USD":
         raise ValueError("Unsupported currency.")
 
-    expenses = _clean_lines(expense_lines, "Expense")
-    revenues = _clean_lines(revenue_lines, "Revenue")
+    allow_incomplete = status == "Draft"
+    expenses = _clean_lines(expense_lines, "Expense", allow_incomplete=allow_incomplete)
+    revenues = _clean_lines(revenue_lines, "Revenue", allow_incomplete=allow_incomplete)
     expense_total = round(sum(line["amount"] for line in expenses), 2)
-    revenue_total = round(sum(line["amount"] for line in revenues), 2)
-    if expense_total <= 0:
-        raise ValueError("Add at least one expense line with an amount before saving.")
+    if not allow_incomplete and expense_total <= 0:
+        raise ValueError("Add at least one expense line with an amount before submitting.")
 
     with get_connection() as connection:
         with connection.cursor() as cursor:
