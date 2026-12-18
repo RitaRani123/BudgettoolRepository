@@ -232,6 +232,7 @@ def layout(product=None):
         dcc.Store(id="alerts-records-store", data=alerts),
         dcc.Store(id="alerts-action-state", data={}),
         dcc.Store(id="alerts-sort-state", data={"column": "severity", "direction": "asc"}),
+        html.Div(id="welcome-greeting", style={"display": "none"}),
         html.Div([
             html.Div([
                 html.Span("▣", style={"fontSize": "24px", "marginRight": "9px", "color": "#8cc5e9"}),
