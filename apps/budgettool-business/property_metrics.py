@@ -34,14 +34,22 @@ def _execute(statement):
 def get_rows(fiscal_year=None):
     year = int(fiscal_year or FY())
     return query_rows(f"""
+        WITH budget_rollup AS (
+            SELECT property_id,
+                   SUM(CASE WHEN budget_status = 'Approved' THEN budget_amount ELSE 0 END) AS budget_linked
+            FROM {SCHEMA}.budgets
+            WHERE fiscal_year = {year}
+            GROUP BY property_id
+        )
         SELECT p.property_id, p.property_name, p.property_type, p.city, p.state,
-               p.property_manager,
+               p.property_manager, b.budget_linked,
                m.rentable_area_sq_ft, m.units_suites, m.occupancy_pct,
                m.energy_consumption_kwh, m.maintenance_requests,
                m.lease_renewals, m.outlook_pct, m.updated_at
         FROM {SCHEMA}.properties p
         LEFT JOIN {SCHEMA}.property_metrics m
           ON p.property_id = m.property_id AND m.fiscal_year = {year}
+        LEFT JOIN budget_rollup b ON p.property_id = b.property_id
         WHERE p.fiscal_year = {year}
         ORDER BY p.property_name
     """)
