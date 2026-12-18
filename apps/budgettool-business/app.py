@@ -309,6 +309,7 @@ def existing_budgets_layout(search_query=""):
             {"name": "VER.", "id": "version"},
             {"name": "STATUS", "id": "budget_status"},
             {"name": "BUDGET", "id": "budget_amount", "type": "numeric", "format": {"specifier": "$,.0f"}},
+            {"name": "ACTIONS", "id": "actions", "presentation": "markdown"},
         ]
         return html.Div([
             html.Div([
@@ -422,6 +423,7 @@ def existing_budgets_layout(search_query=""):
                         id="budget-planning-table", data=records, columns=columns,
                         page_action="native", page_current=0, page_size=10,
                         sort_action="native", sort_mode="single",
+                        markdown_options={"link_target": "_self"},
                         style_table={"overflowX": "auto", "width": "100%"},
                         style_header={"backgroundColor": "#17496b", "color": "white", "fontSize": "9px",
                             "fontWeight": "800", "padding": "12px 9px", "textAlign": "left",
