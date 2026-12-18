@@ -137,6 +137,11 @@ def layout():
                 dbc.Button("➜ Transfer to Budget Planning",id="estimator-transfer",color="primary",size="sm",style={"fontSize":"9px"}),
                 html.Div(id="estimator-action-message",style={"fontSize":"9px","marginTop":"7px"}),
                 html.Div([html.Div("Category breakdown",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-category-breakdown",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
+                dbc.Row([
+                    dbc.Col(html.Div([html.Div("Cost Center breakdown",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-cost-center-breakdown",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),md=6),
+                    dbc.Col(html.Div([html.Div("Cost drivers  ·  Effect of each assumption",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-cost-drivers",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),md=6),
+                ],className="g-2"),
+                html.Div([html.Div("Calculation detail  ·  Formulas applied before assumptions",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-calculation-detail",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
                 html.Div([html.Div("Monthly distribution",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-monthly-distribution",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),
             ]),
         ],style={"display":"grid","gridTemplateColumns":"minmax(350px,.9fr) minmax(480px,1.1fr)","gap":"12px","padding":"8px","alignItems":"start"}),
@@ -169,8 +174,9 @@ def register_callbacks(app):
     @app.callback(
         Output("estimator-property-context","children"),Output("estimator-result-panel","children"),
         Output("estimator-warning","children"),Output("estimator-method-note","children"),
-        Output("estimator-category-breakdown","children"),Output("estimator-monthly-distribution","children"),
-        Output("estimator-result-store","data"),
+        Output("estimator-category-breakdown","children"),Output("estimator-cost-center-breakdown","children"),
+        Output("estimator-cost-drivers","children"),Output("estimator-calculation-detail","children"),
+        Output("estimator-monthly-distribution","children"),Output("estimator-result-store","data"),
         Input("estimator-property","value"),Input("estimator-method","value"),Input("estimator-spread","value"),
         Input("estimator-inflation","value"),Input("estimator-unit-change","value"),
         Input("estimator-volume-change","value"),Input("estimator-headcount-change","value"),
@@ -263,10 +269,15 @@ def register_callbacks(app):
             expense_lines.extend([{"category":"Additional items","description":item.get("name") or "Additional estimator item","quantity":1,"unit_cost":float(item.get("amount") or 0),"amount":float(item.get("amount") or 0),"phasing":"One-time"} for item in (extra_items or [])])
             data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"property_input_total":round(property_input_total,2),"expense_lines":expense_lines}
             note=explanation+" Range is a planning sensitivity of ±4%, not a statistical confidence interval."
-            return context,panel,warning,note,table,monthly,data
+            center_panel=html.Div("No cost-center allocation records are currently available for this property. Add cost_center values to budget_details to display the existing budget-share breakdown.",style={"fontSize":"9px","color":MUTED,"padding":"8px"})
+            driver_rows=[("Contingency",contingency_amount),("Cost escalation (inflation)",subtotal*inf),("Volume / activity change",baseline*volume),("Unit cost change",baseline*unit if method=="bottom_up" else 0),("Headcount change",baseline*staff if method=="headcount" else 0)]
+            driver_panel=html.Div([html.Div([html.Span(label,style={"fontSize":"9px","color":"#536579"}),html.Span(("+" if value>=0 else "")+money(value),style={"fontSize":"9px","fontWeight":"700","color":"#a33b3b"})],style={"display":"flex","justifyContent":"space-between","padding":"9px 0","borderBottom":"1px solid #edf0f3"}) for label,value in driver_rows])
+            formulas=[("Property Management Staff",str(float(staff_count or 0))+" FTE × "+money(cost_fte)+" per FTE",property_costs["Property Management Staff"]),("Repairs & Maintenance",str(float(area or 0))+" sq ft × "+money(repair_rate)+" per sq ft",property_costs["Repairs & Maintenance"]),("Utilities",str(float(energy or 0))+" kWh × "+money(energy_rate)+" per kWh",property_costs["Utilities"]),("Property Taxes",str(float(area or 0))+" sq ft × "+money(tax_rate)+" per sq ft",property_costs["Property Tax"]),("Insurance",str(float(area or 0))+" sq ft × "+money(insurance_rate)+" per sq ft",property_costs["Insurance"]),("Facility Services",str(float(area or 0))+" sq ft × "+money(facility_rate)+" per sq ft",property_costs["Facility Services"]),("Leasing & Marketing",str(int(leases or 0))+" leases × "+money(leasing_rate)+" + "+money(marketing)+" marketing",property_costs["Leasing"]+property_costs["Marketing"]),("Capital Improvements","Planned capital projects = "+money(capex),property_costs["Capital Improvements"]),("Administration & Contracts",money(admin)+" administration + "+money(contracts)+" contracts",property_costs["Administration"]+property_costs["Per-unit Contracts"])]
+            formula_table=html.Table([html.Thead(html.Tr([html.Th("CATEGORY",style=th),html.Th("FORMULA",style=th),html.Th("RESULT",style={**th,"textAlign":"right"})])),html.Tbody([html.Tr([html.Td(label,style=td),html.Td(formula,style={**td,"whiteSpace":"normal"}),html.Td(money(value),style={**td,"textAlign":"right"})]) for label,formula,value in formulas])],style={"width":"100%","borderCollapse":"collapse","minWidth":"560px"})
+            return context,panel,warning,note,table,center_panel,driver_panel,formula_table,monthly,data
         except Exception as exc:
             alert=dbc.Alert("Unable to calculate estimate: "+str(exc),color="danger",className="py-1")
-            return "Property context unavailable",alert,alert,"Check property selection and Databricks connection.",html.Div(),html.Div(),{}
+            return "Property context unavailable",alert,alert,"Check property selection and Databricks connection.",html.Div(),html.Div(),html.Div(),html.Div(),html.Div(),{}
 
     @app.callback(Output("estimator-scenario-store","data"),Output("estimator-action-message","children"),
         Input("estimator-save","n_clicks"),State("estimator-result-store","data"),
