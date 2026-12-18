@@ -12,7 +12,7 @@ app_diagnostics.install_diagnostics()
 
 import os
 from urllib.parse import parse_qs
-from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path, no_update
+from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path, no_update, dash_table
 from flask import request
 import dash_bootstrap_components as dbc
 
@@ -174,7 +174,29 @@ property_layout = html.Div([
                           "borderRadius": "13px", "boxShadow": "0 8px 22px rgba(20,45,70,.18)",
                           "zIndex": "1100"}),
             ], style={"position": "relative", "zIndex": "1100"}),
-            *[html.Span(x, style=NAV_STYLE) for x in ["▤  Plan ⌄", "◩  Analyze ⌄", "◇  Control  15", "⌕  Jump to…   Ctrl K"]],
+            html.Details([
+                html.Summary("▤  Plan ⌄", style={**NAV_STYLE, "cursor": "pointer",
+                    "listStyle": "none", "borderRadius": "18px", "padding": "9px 13px",
+                    "background": "#ffffff", "color": "#18344b"}),
+                html.Div([
+                    html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800",
+                        "letterSpacing": ".8px", "color": "#788391", "padding": "4px 8px 8px"}),
+                    dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"),
+                        style={"display": "block", "padding": "10px 9px", "borderRadius": "8px",
+                               "background": "#eaf1f8", "color": "#244e70", "fontSize": "12px",
+                               "fontWeight": "700", "textDecoration": "none"}),
+                    dcc.Link("▦  Budget Estimator", href=get_relative_path("/budget-estimator"),
+                        style={"display": "block", "padding": "10px 9px", "borderRadius": "8px",
+                               "color": "#243746", "fontSize": "12px", "textDecoration": "none"}),
+                    dcc.Link("☷  Resource & Usage Drivers", href=get_relative_path("/resource-usage-drivers"),
+                        style={"display": "block", "padding": "10px 9px", "borderRadius": "8px",
+                               "color": "#243746", "fontSize": "12px", "textDecoration": "none"}),
+                ], style={"position": "absolute", "top": "calc(100% + 8px)", "left": "0",
+                    "width": "205px", "boxSizing": "border-box", "padding": "10px 8px",
+                    "background": "white", "border": "1px solid #e0e6ec", "borderRadius": "13px",
+                    "boxShadow": "0 8px 22px rgba(20,45,70,.18)", "zIndex": "1200"}),
+            ], style={"position": "relative", "zIndex": "1200"}),
+            *[html.Span(x, style=NAV_STYLE) for x in ["◩  Analyze ⌄", "◇  Control  15", "⌕  Jump to…   Ctrl K"]],
         ], style={"display": "flex", "alignItems": "center", "justifyContent": "center", "flex": "1", "overflow": "visible"}),
         html.Div("◉  Workspace user", id="authenticated-user-name", style={"fontSize": "11px", "fontWeight": "600", "whiteSpace": "nowrap"}),
     ], style={"height": "54px", "background": "#102f4b", "color": "white", "display": "flex",
