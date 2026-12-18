@@ -115,7 +115,7 @@ def layout():
             "pending": 0, "alerts": 0, "revenue": 0.0, "properties": [],
         })
         row["properties"].append(prop)
-        budget_value = float(prop.get("amount") or 0)
+        budget_value = float(prop.get("approved_amount") or 0)
         actual_value = float(prop.get("actual_amount") or 0)
         forecast_value = float(prop.get("forecast_year_end") or 0)
         row["count"] += 1
@@ -133,7 +133,7 @@ def layout():
         ):
             attention_properties.append(prop)
 
-    risk_budget = sum(float(prop.get("amount") or 0) for prop in risk_properties)
+    risk_budget = sum(float(prop.get("approved_amount") or 0) for prop in risk_properties)
     segment_names = sorted(segments)
     chart = go.Figure()
     # Carry all three measures on every bar so a single hover shows one
@@ -395,8 +395,8 @@ def layout():
                         {"name": "COMMITTED", "id": "committed", "type": "text"},
                         {"name": "FORECAST YE", "id": "forecast", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "FORECAST VS BUDGET", "id": "forecast_vs_budget", "type": "numeric", "format": {"specifier": "$,.0f"}},
-                        {"name": "REVENUE", "id": "revenue", "type": "text"},
-                        {"name": "MARGIN", "id": "margin", "type": "text"},
+                        {"name": "REVENUE", "id": "revenue", "type": "numeric", "format": {"specifier": "$,.0f"}},
+                        {"name": "MARGIN", "id": "margin", "type": "numeric", "format": {"specifier": "$,.0f"}},
                         {"name": "PENDING", "id": "pending", "type": "numeric"},
                         {"name": "OPEN ALERTS", "id": "open_alerts", "type": "numeric"},
                     ],
