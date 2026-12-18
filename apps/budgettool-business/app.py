@@ -12,6 +12,7 @@ app_diagnostics.install_diagnostics()
 
 import os
 from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path, no_update
+from flask import request
 import dash_bootstrap_components as dbc
 
 import security
@@ -174,7 +175,7 @@ property_layout = html.Div([
             ], style={"position": "relative", "zIndex": "1100"}),
             *[html.Span(x, style=NAV_STYLE) for x in ["▤  Plan ⌄", "◩  Analyze ⌄", "◇  Control  15", "⌕  Jump to…   Ctrl K"]],
         ], style={"display": "flex", "alignItems": "center", "justifyContent": "center", "flex": "1", "overflow": "visible"}),
-        html.Div("↔     🔔  34     ◉  Demo Administrator", style={"fontSize": "11px", "fontWeight": "600", "whiteSpace": "nowrap"}),
+        html.Div("◉  Workspace user", id="authenticated-user-name", style={"fontSize": "11px", "fontWeight": "600", "whiteSpace": "nowrap"}),
     ], style={"height": "54px", "background": "#102f4b", "color": "white", "display": "flex",
               "alignItems": "center", "padding": "0 20px", "gap": "15px"}),
     html.Div([
@@ -183,7 +184,7 @@ property_layout = html.Div([
         html.Div([
             html.Div("▣  Tuesday, 15 December", style={"fontSize": "10px", "color": "#526d83",
                      "background": "#fff", "borderRadius": "15px", "padding": "5px 9px", "display": "inline-block"}),
-            html.H4("Good afternoon, Demo!", style={"fontWeight": "800", "margin": "8px 0 3px", "color": "#173c59"}),
+            html.H4("Good morning, Workspace user!", id="welcome-greeting", style={"fontWeight": "800", "margin": "8px 0 3px", "color": "#173c59"}),
             html.Div("Welcome to Cornerstone Property Group · Property Budget Intelligence. Here is your FY2026",
                      style={"fontSize": "11px", "color": "#526579"}),
             html.Div("workspace: every property and where its budget stands.", style={"fontSize": "11px", "color": "#526579"}),
@@ -368,6 +369,32 @@ def display_app_page(pathname):
         return property_detail_layout(route_parts[-1])
     return property_layout
 
+
+
+def _get_logged_in_username():
+    """Read the authenticated user's display name from Databricks Apps proxy headers."""
+    preferred_username = request.headers.get("X-Forwarded-Preferred-Username", "").strip()
+    email = request.headers.get("X-Forwarded-Email", "").strip()
+
+    # Prefer the IdP-provided display username; fall back to the email local part.
+    identity = preferred_username or email
+    if identity:
+        username = identity.split("@", 1)[0].strip()
+        return username or "Workspace user"
+
+    # X-Forwarded-User is normally a workspace-scoped numeric identifier,
+    # not a human-readable username, so don't display it as a person's name.
+    return "Workspace user"
+
+
+@dash_app.callback(
+    Output("welcome-greeting", "children"),
+    Output("authenticated-user-name", "children"),
+    Input("app-url", "pathname"),
+)
+def display_authenticated_user(_pathname):
+    username = _get_logged_in_username()
+    return f"Good morning, {username}!", f"◉  {username}"
 
 
 @dash_app.callback(
