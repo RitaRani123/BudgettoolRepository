@@ -994,23 +994,33 @@ def populate_selected_property_details(property_id, selected_fiscal_year):
 
 
 @dash_app.callback(
+    Output("new-budget-properties-store", "data"),
+    Input("new-budget-filter-fiscal-year", "value"),
+    prevent_initial_call=False,
+)
+def load_new_budget_properties(fiscal_year):
+    """Fetch property rows only when the fiscal year changes."""
+    from services.property_service import get_properties
+    return get_properties(fiscal_year=int(fiscal_year or 2026))
+
+
+@dash_app.callback(
     Output("new-budget-property", "options"),
     Output("new-budget-property", "value"),
     Output("new-budget-filter-property", "options"),
     Output("new-budget-filter-property", "value"),
     Output("new-budget-fiscal-year", "value"),
+    Input("new-budget-properties-store", "data"),
     Input("new-budget-filter-fiscal-year", "value"),
     Input("new-budget-filter-business-unit", "value"),
     Input("new-budget-filter-property", "value"),
     State("new-budget-property", "value"),
     prevent_initial_call=False,
 )
-def apply_new_budget_scope_filters(fiscal_year, business_unit, scoped_property, selected_property):
-    """Apply NewBudget-only scope filters and keep the actual property selector valid."""
-    from services.property_service import get_properties
-
+def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scoped_property, selected_property):
+    """Filter cached property rows in memory; avoid repeated warehouse queries."""
+    properties = properties or []
     year = int(fiscal_year or 2026)
-    properties = get_properties(fiscal_year=year)
 
     def in_business_unit(row):
         kind = str(row.get("kind") or "").strip().casefold()
