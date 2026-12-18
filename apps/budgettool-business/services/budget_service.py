@@ -312,3 +312,23 @@ def create_budget(property_id, fiscal_year, amount, owner_name, currency="USD"):
                         "quantity": 1, "unit_cost": amount, "amount": amount}],
         currency=currency,
     )
+
+
+
+def get_previous_property_budget_assistant(property_id, fiscal_year):
+    """Load only the selected property's most recent approved prior-year budget and lines."""
+    if property_id is None or str(property_id).strip() == "":
+        return None
+    previous_year = int(fiscal_year) - 1
+    rows = query_rows(
+        f"SELECT budget_id, budget_amount, currency, budget_status FROM {TABLE} "
+        f"WHERE property_id = {int(property_id)} AND fiscal_year = {previous_year} "
+        "AND lower(budget_status) = 'approved' ORDER BY budget_id DESC LIMIT 1"
+    )
+    if not rows:
+        return {"fiscal_year": previous_year, "budget": None, "expenses": [], "revenues": []}
+    budget = dict(rows[0])
+    budget_id = int(budget.get("budget_id"))
+    expenses = [dict(row) for row in query_rows(f"SELECT category, description, quantity, unit_cost, amount, phasing FROM {EXPENSE_TABLE} WHERE budget_id = {budget_id} ORDER BY line_number")] if _table_available(EXPENSE_TABLE) else []
+    revenues = [dict(row) for row in query_rows(f"SELECT category, description, quantity, unit_cost, amount, phasing FROM {REVENUE_TABLE} WHERE budget_id = {budget_id} ORDER BY line_number")] if _table_available(REVENUE_TABLE) else []
+    return {"fiscal_year": previous_year, "budget": budget, "expenses": expenses, "revenues": revenues}
