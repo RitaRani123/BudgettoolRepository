@@ -173,6 +173,8 @@ def layout():
             html.Div("Create, version and submit budgets. Approved budgets are never overwritten.",
                      style={"fontSize": "10px", "color": MUTED, "marginTop": "3px"}),
         ], style={"padding": "5px 14px 9px", "background": "#f4f7fa"}),
+        # Sticky budget identity/actions and workflow progress.
+        html.Div([
         # Budget identity and action buttons.
         html.Div([
             html.Div([
@@ -221,6 +223,8 @@ def layout():
                                   "borderRadius": "20px", "padding": "6px 25px", "fontSize": "9px"}),
         ], style={"display": "flex", "alignItems": "center", "gap": "7px", "padding": "10px 14px",
                   "background": "#f7f9fb", "flexWrap": "wrap"}),
+        ], style={"position": "sticky", "top": "0", "zIndex": "1000",
+                  "background": "white", "boxShadow": "0 3px 8px rgba(20,45,70,.10)"}),
         html.Div([
             html.Div([
                 html.Div([
