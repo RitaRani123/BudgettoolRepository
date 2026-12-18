@@ -161,7 +161,10 @@ def _page_content(year, rows, error, populated):
 def register_callbacks(app):
     @app.callback(Output("pm-kpis","children"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
     def refresh_kpis(refresh, year, property_filter):
-        rows = get_rows(year)
+        try:
+            rows = get_rows(year)
+        except Exception:
+            rows = []
         if property_filter and property_filter != "All":
             rows = [r for r in rows if str(r.get("property_id")) == str(property_filter)]
         def sum_metric(key):
