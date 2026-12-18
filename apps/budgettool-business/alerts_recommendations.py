@@ -223,8 +223,10 @@ def layout(product=None):
             ], style={"marginLeft": "auto"}),
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center",
                   "gap": "10px", "flexWrap": "wrap", "marginTop": "14px", "marginBottom": "10px"}),
-        html.Div(id="alerts-list", children=build_alert_table(alerts),
+        html.Div(id="alerts-list", children=build_alert_table(alerts[:6]),
                  style={"width": "100%", "overflowX": "auto"}),
+        html.Div(id="alerts-pagination", style={"display": "flex", "justifyContent": "flex-end",
+                 "alignItems": "center", "gap": "8px", "marginTop": "10px"}),
         html.Div("Filter the alert list, open the relevant budget action, or acknowledge/dismiss an alert.",
                  style={"fontSize": "8px", "color": MUTED, "marginTop": "8px"}),
     ], style={**PANEL, "padding": "14px 16px", "marginTop": "10px", "width": "100%",
@@ -234,6 +236,7 @@ def layout(product=None):
         dcc.Store(id="alerts-records-store", data=alerts),
         dcc.Store(id="alerts-action-state", data={}),
         dcc.Store(id="alerts-sort-state", data={"column": "severity", "direction": "asc"}),
+        dcc.Store(id="alerts-page-store", data={"page": 0}),
         html.Div(id="welcome-greeting", style={"display": "none"}),
         html.Div([
             html.Div([
