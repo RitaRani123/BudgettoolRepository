@@ -11,6 +11,7 @@ CATALOG = "budget_catalog"
 SCHEMA = "budget_schema"
 FULL_SCHEMA = f"{CATALOG}.{SCHEMA}"
 
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {FULL_SCHEMA}")
 spark.sql(f"USE CATALOG {CATALOG}")
 spark.sql(f"USE SCHEMA {SCHEMA}")
 
@@ -33,3 +34,9 @@ TBLPROPERTIES ('delta.enableChangeDataFeed' = 'true')
 
 display(spark.sql(f"DESCRIBE TABLE {FULL_SCHEMA}.property_metrics"))
 display(spark.sql(f"SELECT COUNT(*) AS metric_rows FROM {FULL_SCHEMA}.property_metrics"))
+
+
+# COMMAND ----------
+# Verify the exact fully-qualified table name used by the Dash application.
+display(spark.sql(f"SHOW TABLES IN {FULL_SCHEMA} LIKE 'property_metrics'"))
+display(spark.sql(f"SELECT COUNT(*) AS property_metric_rows FROM {FULL_SCHEMA}.property_metrics"))

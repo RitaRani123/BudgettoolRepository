@@ -84,7 +84,7 @@ The app reads the `PORT` environment variable supplied by Databricks Apps.
 
 The Plan > Property Metrics page reads the property portfolio from `properties` and joins annual operating measures from `property_metrics`.
 
-Before using the page, run `notebooks/04_create_property_metrics_table.py` once in the `budget_catalog.budget_schema` catalog. The metrics table is intentionally created empty so the app does not invent operating values. Users can enter verified values through the Add property / Edit metrics dialogs.
+Before using Add Property / Edit Metrics, open `apps/budgettool-business/notebooks/04_create_property_metrics_table.py` in Databricks and run **all cells** using a principal that has `USE CATALOG`, `USE SCHEMA`, and `CREATE TABLE` on `budget_catalog.budget_schema`. Verify that `SHOW TABLES IN budget_catalog.budget_schema LIKE 'property_metrics'` returns the table. The table is intentionally created empty; the app does not invent operating values. Until the notebook is run, the app still loads the property portfolio and approved budget amounts, shows a setup warning, and leaves operating metric fields blank.
 
 The Databricks App service principal requires:
 - `SELECT` on `properties` and `property_metrics`
