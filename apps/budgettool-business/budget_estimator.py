@@ -144,6 +144,29 @@ def layout():
 
 def register_callbacks(app):
     @app.callback(
+        Output("estimator-staff","value"),Output("estimator-area","value"),Output("estimator-energy","value"),
+        Output("estimator-leases","value"),Output("estimator-cost-fte","value"),Output("estimator-repair-rate","value"),
+        Output("estimator-energy-rate","value"),Output("estimator-tax-rate","value"),Output("estimator-insurance-rate","value"),
+        Output("estimator-facility-rate","value"),Output("estimator-leasing-rate","value"),Output("estimator-marketing","value"),
+        Output("estimator-capex","value"),Output("estimator-admin","value"),Output("estimator-contracts","value"),
+        Input("estimator-reload-property-inputs","n_clicks"),prevent_initial_call=True)
+    def reload_property_defaults(clicks):
+        # The current properties master has no property-metrics table. These editable starter assumptions
+        # are reloaded until verified metrics are supplied by a connected Property Metrics source.
+        return 3.72,56300,366000,38,62000,2.2,.16,3.1,.8,1.3,1200,14686.96,88121.74,46998.26,9343.25
+
+    @app.callback(Output("estimator-extra-store","data"),Output("estimator-extra-items","children"),
+        Input("estimator-add-extra","n_clicks"),State("estimator-extra-name","value"),
+        State("estimator-extra-amount","value"),State("estimator-extra-store","data"),prevent_initial_call=True)
+    def add_extra_item(clicks,item_name,amount,items):
+        entries=list(items or [])
+        if not item_name or amount is None or float(amount)<0:
+            return no_update,dbc.Alert("Enter an item description and a non-negative amount.",color="warning",className="py-1")
+        entries.append({"name":item_name.strip(),"amount":float(amount)})
+        listing=html.Ul([html.Li(item["name"]+" — "+money(item["amount"])) for item in entries],style={"paddingLeft":"18px","marginBottom":"0"})
+        return entries,listing
+
+    @app.callback(
         Output("estimator-property-context","children"),Output("estimator-result-panel","children"),
         Output("estimator-warning","children"),Output("estimator-method-note","children"),
         Output("estimator-category-breakdown","children"),Output("estimator-monthly-distribution","children"),
@@ -151,8 +174,16 @@ def register_callbacks(app):
         Input("estimator-property","value"),Input("estimator-method","value"),Input("estimator-spread","value"),
         Input("estimator-inflation","value"),Input("estimator-unit-change","value"),
         Input("estimator-volume-change","value"),Input("estimator-headcount-change","value"),
-        Input("estimator-fixed-share","value"),Input("estimator-contingency","value"))
-    def calculate(property_id,method,spread,inflation,unit_change,volume_change,headcount_change,fixed_share,contingency):
+        Input("estimator-fixed-share","value"),Input("estimator-contingency","value"),
+        Input("estimator-staff","value"),Input("estimator-area","value"),Input("estimator-energy","value"),
+        Input("estimator-leases","value"),Input("estimator-cost-fte","value"),Input("estimator-repair-rate","value"),
+        Input("estimator-energy-rate","value"),Input("estimator-tax-rate","value"),Input("estimator-insurance-rate","value"),
+        Input("estimator-facility-rate","value"),Input("estimator-leasing-rate","value"),Input("estimator-marketing","value"),
+        Input("estimator-capex","value"),Input("estimator-admin","value"),Input("estimator-contracts","value"),
+        Input("estimator-extra-store","data"))
+    def calculate(property_id,method,spread,inflation,unit_change,volume_change,headcount_change,fixed_share,contingency,
+        staff_count,area,energy,leases,cost_fte,repair_rate,energy_rate,tax_rate,insurance_rate,facility_rate,leasing_rate,
+        marketing,capex,admin,contracts,extra_items):
         try:
             year=int(os.environ.get("BUDGET_FISCAL_YEAR","2026"))
             properties=get_properties(year)
@@ -172,6 +203,20 @@ def register_callbacks(app):
             staff=float(headcount_change or 0)/100
             fixed=min(100,max(0,float(fixed_share or 0)))/100
             reserve=max(0,float(contingency or 0))/100
+            property_costs = {
+                "Property Management Staff": float(staff_count or 0) * float(cost_fte or 0),
+                "Repairs & Maintenance": float(area or 0) * float(repair_rate or 0),
+                "Utilities": float(energy or 0) * float(energy_rate or 0),
+                "Property Tax": float(area or 0) * float(tax_rate or 0),
+                "Insurance": float(area or 0) * float(insurance_rate or 0),
+                "Facility Services": float(area or 0) * float(facility_rate or 0),
+                "Leasing": float(leases or 0) * float(leasing_rate or 0),
+                "Marketing": float(marketing or 0),
+                "Capital Improvements": float(capex or 0),
+                "Administration": float(admin or 0),
+                "Per-unit Contracts": float(contracts or 0),
+            }
+            property_input_total = sum(property_costs.values()) + sum(float(x.get("amount") or 0) for x in (extra_items or []))
             if method=="historical":
                 raw=(actual or baseline)*(1+inf+volume)
                 explanation="Historical run-rate: actual spend adjusted for price and volume."
@@ -188,8 +233,8 @@ def register_callbacks(app):
                 raw=baseline*(1+inf+volume)
                 explanation="Seasonal trend: annual total follows price and volume assumptions."
             else:
-                raw=baseline*(1+inf+unit)*(1+volume)
-                explanation="Bottom-up: baseline adjusted for unit cost, price and volume."
+                raw=(property_input_total or baseline)*(1+inf+unit)*(1+volume)
+                explanation="Bottom-up: property quantities multiplied by editable unit rates, plus fixed and additional costs."
             subtotal=raw
             contingency_amount=subtotal*reserve
             total=subtotal+contingency_amount
@@ -213,7 +258,10 @@ def register_callbacks(app):
             values=[total*w/sum(weights) for w in weights]
             peak=max(values) or 1
             monthly=html.Div([html.Div([html.Div(m,style={"fontSize":"8px","color":MUTED}),html.Div(html.Div(style={"height":format(v/peak*100,".0f")+"%","background":"#397da5","width":"100%"}),style={"height":"65px","background":"#e8edf2","display":"flex","alignItems":"end","overflow":"hidden"}),html.Div(money(v),style={"fontSize":"7px","whiteSpace":"nowrap"})],style={"flex":"1","minWidth":"0","textAlign":"center"}) for m,v in zip(months,values)],style={"display":"flex","gap":"5px","overflowX":"auto"})
-            data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"expense_lines":[{"category":cat,"description":"Budget Estimator allocation","quantity":1,"unit_cost":round(total*p,2),"amount":round(total*p,2),"phasing":"Monthly"} for cat,p in CATEGORIES]}
+            expense_lines=[{"category":cat,"description":"Budget Estimator allocation","quantity":1,"unit_cost":round(total*p,2),"amount":round(total*p,2),"phasing":"Monthly"} for cat,p in CATEGORIES]
+            expense_lines.extend([{"category":key,"description":"Property input cost model","quantity":1,"unit_cost":round(value,2),"amount":round(value,2),"phasing":"Monthly"} for key,value in property_costs.items() if value])
+            expense_lines.extend([{"category":"Additional items","description":item.get("name") or "Additional estimator item","quantity":1,"unit_cost":float(item.get("amount") or 0),"amount":float(item.get("amount") or 0),"phasing":"One-time"} for item in (extra_items or [])])
+            data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"property_input_total":round(property_input_total,2),"expense_lines":expense_lines}
             note=explanation+" Range is a planning sensitivity of ±4%, not a statistical confidence interval."
             return context,panel,warning,note,table,monthly,data
         except Exception as exc:
