@@ -1148,6 +1148,10 @@ def save_new_budget(
         )
         return get_relative_path("/") + f"?budget_created=1&budget_id={saved_id}", ""
     except Exception as exc:
+        # Keep the NewBudget page clear when no property has been selected.
+        # Saving is still blocked by validation; suppress only this specific alert.
+        if "select a property before saving" in str(exc).casefold():
+            return no_update, ""
         return no_update, dbc.Alert(
             f"Unable to save budget: {exc}", color="danger", className="mt-3"
         )
