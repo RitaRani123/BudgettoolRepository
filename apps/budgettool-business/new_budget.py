@@ -333,20 +333,19 @@ def layout():
                 html.Div([
                     html.Div([
                         html.Div("QUICK START", style={"fontSize": "9px", "fontWeight": "800", "color": MUTED, "marginBottom": "7px"}),
-                        dbc.Button("▧  Copy FY2025 approved budget", color="light", outline=True, disabled=True,
+                        dbc.Button("▧  Copy previous approved budget", id="budget-assistant-copy-approved", color="light", outline=True, disabled=True,
                                    className="w-100 text-start mb-1", style={"fontSize": "9px"}),
-                        dbc.Button("↗  Copy FY2025 + 4% increase", color="light", outline=True, disabled=True,
+                        dbc.Button("↗  Previous approved + 4% increase", id="budget-assistant-copy-increase", color="light", outline=True, disabled=True,
                                    className="w-100 text-start mb-1", style={"fontSize": "9px"}),
-                        dbc.Button("▤  FY2025 actuals + 4%", color="light", outline=True, disabled=True,
+                        dbc.Button("▤  Previous-year actuals + 4%", id="budget-assistant-copy-actuals", color="light", outline=True, disabled=True,
                                    className="w-100 text-start", style={"fontSize": "9px"}),
-                        html.Div("Choose a property / function above to unlock these.", style={"fontSize": "8px", "color": MUTED, "marginTop": "5px"}),
+                        html.Div("Select a property to load its previous-year budget.", id="budget-assistant-property-hint", style={"fontSize": "8px", "color": MUTED, "marginTop": "5px"}),
                     ], style={"minWidth": "0"}),
                     html.Div([
                         html.Div("SMART CHECKS  ✓", style={"fontSize": "9px", "fontWeight": "800", "color": "#39815a"}),
-                        dbc.Alert("No line items yet. Use Quick start to fill from last year, or add lines yourself.",
-                                  color="info", className="py-2 mt-2 mb-0", style={"fontSize": "9px"}),
+                        html.Div(id="budget-assistant-smart-checks", children=dbc.Alert("Select a property to view its previous-year budget and checks.", color="secondary", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})),
                     ], style={"minWidth": "0"}),
-                ], style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px"}),
+                ], id="budget-assistant-body", style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px", "opacity": "0.45", "filter": "grayscale(1)", "pointerEvents": "none"}),
             ], id="budget-review-section", style={**card_style, "marginBottom": "12px"}),
             # Summary strip — each KPI is a distinct cell, matching the supplied reference.
             html.Div([
