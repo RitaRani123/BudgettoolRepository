@@ -143,45 +143,19 @@ property_layout = html.Div([
                             html.Div("Property edition", style={"fontSize": "9px", "opacity": ".75"})])],
                  style={"display": "flex", "alignItems": "center", "minWidth": "230px"}),
         html.Div([
-            html.Details([
-                html.Summary([
-                    html.Span("◉", style={"marginRight": "7px"}),
-                    "Dashboard",
-                    html.Span("⌃", style={"marginLeft": "7px", "fontSize": "10px"}),
-                ], style={**NAV_STYLE, "cursor": "pointer", "listStyle": "none",
-                          "background": "#ffffff", "color": "#18344b", "borderRadius": "18px",
-                          "padding": "9px 15px", "display": "flex", "alignItems": "center",
-                          "whiteSpace": "nowrap"}),
-                html.Div([
-                    html.Div("DASHBOARD", style={"fontSize": "9px", "fontWeight": "800",
-                                                  "letterSpacing": ".8px", "color": "#788391",
-                                                  "padding": "4px 8px 9px"}),
-                    dcc.Link([
-                        html.Span("◉", style={"width": "22px", "fontSize": "15px"}),
-                        "Dashboard",
-                    ], href=get_relative_path("/"),
-                       style={"display": "flex", "alignItems": "center", "gap": "8px",
-                              "color": "#244e70", "fontSize": "12px", "fontWeight": "700",
-                              "padding": "10px 9px", "textDecoration": "none",
-                              "whiteSpace": "nowrap", "background": "#eaf1f8",
-                              "borderRadius": "8px", "marginBottom": "3px"}),
-                    dcc.Link([
-                        html.Span("◎", style={"width": "22px", "fontSize": "15px",
-                                               "color": "#6487a5"}),
-                        "Executive Dashboard",
-                    ], href=get_relative_path("/executive-summary"),
-                       style={"display": "flex", "alignItems": "center", "gap": "8px",
-                              "color": "#243746", "fontSize": "12px", "fontWeight": "600",
-                              "padding": "10px 9px", "textDecoration": "none",
-                              "whiteSpace": "nowrap", "borderRadius": "8px"}),
-                ], style={"position": "absolute", "top": "calc(100% + 8px)", "left": "0",
-                          "width": "198px", "boxSizing": "border-box", "padding": "10px 8px",
-                          "background": "white", "border": "1px solid #e0e6ec",
-                          "borderRadius": "13px", "boxShadow": "0 8px 22px rgba(20,45,70,.18)",
-                          "zIndex": "1100"}),
-            ], style={"position": "relative", "zIndex": "1100"}),
             html.Div([
-                html.Div("▤  Plan ⌄", className="plan-nav-trigger", role="button", tabIndex=0),
+                html.Div([
+                    html.Span("◉  Dashboard"),
+                    html.Span("⌄", className="dashboard-nav-arrow"),
+                ], className="dashboard-nav-trigger", role="button", tabIndex=0),
+                html.Div([
+                    html.Div("DASHBOARD", className="plan-nav-heading"),
+                    dcc.Link("◉  Dashboard", href=get_relative_path("/"), className="plan-nav-link"),
+                    dcc.Link("◎  Executive Dashboard", href=get_relative_path("/executive-summary"), className="plan-nav-link"),
+                ], className="dashboard-nav-menu"),
+            ], className="dashboard-nav-dropdown"),
+            html.Div([
+                html.Div([html.Span("▤  Plan"), html.Span("⌄", className="plan-nav-arrow")], className="plan-nav-trigger", role="button", tabIndex=0),
                 html.Div([
                     html.Div("PLAN", className="plan-nav-heading"),
                     dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"), refresh=True, className="plan-nav-link plan-nav-active"),
@@ -383,8 +357,8 @@ def existing_budgets_layout(search_query=""):
                             dcc.Link("▦  Fee Schedule", href=get_relative_path("/resource-usage-drivers"), className="plan-nav-link"),
                         ], className="plan-nav-menu"),
                     ], className="plan-nav-dropdown"),
-                    html.Span("◩  Analyze ⌄", style=NAV_STYLE),
-                    html.Span("◇  Control  15", style=NAV_STYLE),
+                    html.Span(["◩  Analyze ", html.Span("⌄", className="nav-static-arrow")], style=NAV_STYLE),
+                    html.Span(["◇  Control  15 ", html.Span("⌄", className="nav-static-arrow")], style=NAV_STYLE),
                     html.Span("⌕  Jump to…   Ctrl K", style=NAV_STYLE),
                 ], style={"display": "flex", "alignItems": "center", "justifyContent": "center", "gap": "8px", "flex": "1"}),
                 html.Div("◉  " + _get_logged_in_username(), id="authenticated-user-name",

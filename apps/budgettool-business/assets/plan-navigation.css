@@ -191,3 +191,34 @@
 .dashboard-nav-dropdown:focus-within .dashboard-nav-arrow {
   transform: rotate(180deg);
 }
+
+
+/* Consistent default-down chevrons for all navigation headers. */
+.plan-nav-trigger,
+.dashboard-nav-trigger {
+  display: flex;
+  align-items: center;
+}
+.plan-nav-arrow,
+.dashboard-nav-arrow,
+.nav-static-arrow {
+  display: inline-block;
+  transform: rotate(0deg);
+  transition: transform .18s ease;
+}
+.plan-nav-dropdown:hover .plan-nav-arrow,
+.plan-nav-dropdown:focus-within .plan-nav-arrow,
+.dashboard-nav-dropdown:hover .dashboard-nav-arrow,
+.dashboard-nav-dropdown:focus-within .dashboard-nav-arrow {
+  transform: rotate(180deg);
+}
+.plan-nav-dropdown:hover > .plan-nav-trigger,
+.plan-nav-dropdown:focus-within > .plan-nav-trigger {
+  background: #fff;
+  color: #18344b;
+  box-shadow: 0 2px 6px rgba(0,0,0,.12);
+}
+.dashboard-nav-menu {
+  top: 100%;
+  margin-top: 7px;
+}
