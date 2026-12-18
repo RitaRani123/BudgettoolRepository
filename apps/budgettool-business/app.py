@@ -21,6 +21,7 @@ import security
 dash_app = Dash(__name__, suppress_callback_exceptions=True, external_stylesheets=[
     dbc.themes.BOOTSTRAP,
     "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750;800&display=swap",
 ])
 server = dash_app.server
 
@@ -212,13 +213,56 @@ property_layout = html.Div([
                      style={"fontSize": "11px", "color": "#526579"}),
             html.Div("workspace: every property and where its budget stands.", style={"fontSize": "11px", "color": "#526579"}),
             html.Div([
-                dcc.Link("+ New budget", href=get_relative_path("/new-budget"), className="btn btn-primary btn-sm me-2", style={"fontSize": "11px", "fontWeight": "700"}),
-                dbc.Button("▱ Open existing", id="open-existing-budgets-button", color="light", size="sm", className="me-2"),
-                dbc.Button("◈ Submitted  11", color="light", size="sm", className="me-2"),
-                dbc.Button("↻ Rollover", color="light", size="sm", className="me-2"),
-                dbc.Button("⌁ Forecast", color="light", size="sm", className="me-2"),
-                dbc.Button("▥ Variances", color="light", size="sm"),
-            ], style={"marginTop": "12px"}),
+                dcc.Link(
+                    [html.Span("＋", style={"fontSize": "15px", "lineHeight": "1"}), " New budget"],
+                    href=get_relative_path("/new-budget"),
+                    style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center",
+                           "gap": "6px", "height": "35px", "padding": "0 14px",
+                           "background": "#20577d", "color": "#ffffff", "border": "1px solid #20577d",
+                           "borderRadius": "11px", "fontSize": "12px", "fontWeight": "700",
+                           "fontFamily": "Inter, Segoe UI, sans-serif", "textDecoration": "none",
+                           "boxShadow": "0 3px 7px rgba(24, 68, 100, .16)", "whiteSpace": "nowrap"}),
+                dbc.Button(
+                    [html.I(className="bi bi-folder2-open", style={"fontSize": "12px"}), " Open existing"],
+                    id="open-existing-budgets-button", color="light", size="sm",
+                    style={"height": "35px", "padding": "0 13px", "background": "#eaf5ef",
+                           "border": "1px solid #eaf5ef", "color": "#397653", "borderRadius": "11px",
+                           "fontSize": "12px", "fontWeight": "650", "fontFamily": "Inter, Segoe UI, sans-serif",
+                           "whiteSpace": "nowrap"}),
+                dbc.Button(
+                    [html.I(className="bi bi-send", style={"fontSize": "12px"}), " Submitted",
+                     html.Span("11", style={"display": "inline-flex", "alignItems": "center",
+                         "justifyContent": "center", "minWidth": "19px", "height": "19px",
+                         "marginLeft": "3px", "padding": "0 5px", "background": "#28577b",
+                         "color": "#ffffff", "borderRadius": "10px", "fontSize": "10px", "fontWeight": "700"})],
+                    color="light", size="sm",
+                    style={"height": "35px", "padding": "0 12px", "background": "#fff2d8",
+                           "border": "1px solid #fff2d8", "color": "#986c19", "borderRadius": "11px",
+                           "fontSize": "12px", "fontWeight": "650", "fontFamily": "Inter, Segoe UI, sans-serif",
+                           "whiteSpace": "nowrap"}),
+                dbc.Button(
+                    [html.I(className="bi bi-arrow-repeat", style={"fontSize": "13px"}), " Rollover"],
+                    color="light", size="sm",
+                    style={"height": "35px", "padding": "0 13px", "background": "#f0edfb",
+                           "border": "1px solid #f0edfb", "color": "#7257a8", "borderRadius": "11px",
+                           "fontSize": "12px", "fontWeight": "650", "fontFamily": "Inter, Segoe UI, sans-serif",
+                           "whiteSpace": "nowrap"}),
+                dbc.Button(
+                    [html.I(className="bi bi-graph-up-arrow", style={"fontSize": "12px"}), " Forecast"],
+                    color="light", size="sm",
+                    style={"height": "35px", "padding": "0 13px", "background": "#eaf2fb",
+                           "border": "1px solid #eaf2fb", "color": "#47769c", "borderRadius": "11px",
+                           "fontSize": "12px", "fontWeight": "650", "fontFamily": "Inter, Segoe UI, sans-serif",
+                           "whiteSpace": "nowrap"}),
+                dbc.Button(
+                    [html.I(className="bi bi-bar-chart-line", style={"fontSize": "12px"}), " Variances"],
+                    color="light", size="sm",
+                    style={"height": "35px", "padding": "0 13px", "background": "#e8f5f0",
+                           "border": "1px solid #e8f5f0", "color": "#398477", "borderRadius": "11px",
+                           "fontSize": "12px", "fontWeight": "650", "fontFamily": "Inter, Segoe UI, sans-serif",
+                           "whiteSpace": "nowrap"}),
+            ], style={"marginTop": "12px", "display": "flex", "alignItems": "center",
+                      "gap": "8px", "flexWrap": "wrap"}),
         ], style={"background": "linear-gradient(105deg,#f5f9fd,#edf5f2)", "border": "1px solid #dce7ed",
                   "borderRadius": "14px", "padding": "16px 20px", "marginBottom": "12px"}),
         # Summary KPI cards
@@ -268,7 +312,7 @@ property_layout = html.Div([
         html.Div("LIVE DATA · Property and budget information is read from Databricks Unity Catalog.",
                  style={"fontSize": "9px", "color": "#8a96a2", "textAlign": "center", "padding": "14px"}),
     ], style={"padding": "14px 18px", "maxWidth": "1600px", "margin": "0 auto"}),
-], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
+], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Inter, Segoe UI, sans-serif"})
 
 
 def existing_budgets_layout(search_query=""):
