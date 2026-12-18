@@ -1,4 +1,4 @@
-"""Budget Intelligence - synthetic property budget dashboard."""
+"""Budget Tool - property budget dashboard."""
 # Install diagnostics before importing application/framework modules.
 import os as _diag_os
 import sys as _diag_sys
@@ -18,7 +18,7 @@ import dash_bootstrap_components as dbc
 
 import security
 
-dash_app = Dash(__name__, suppress_callback_exceptions=True, external_stylesheets=[
+dash_app = Dash(__name__, title="Budget Tool", suppress_callback_exceptions=True, external_stylesheets=[
     dbc.themes.BOOTSTRAP,
     "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
     "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700;750;800&display=swap",
@@ -134,7 +134,7 @@ property_layout = html.Div([
     # Top application navigation
     html.Div([
         html.Div([html.Span("▣", style={"fontSize": "25px", "marginRight": "9px", "color": "#8cc5e9"}),
-                  html.Div([html.Div("Budget Intelligence", style={"fontSize": "14px", "fontWeight": "800"}),
+                  html.Div([html.Div("Budget Tool", style={"fontSize": "14px", "fontWeight": "800"}),
                             html.Div("Property edition", style={"fontSize": "9px", "opacity": ".75"})])],
                  style={"display": "flex", "alignItems": "center", "minWidth": "230px"}),
         html.Div([
@@ -209,7 +209,7 @@ property_layout = html.Div([
             html.Div("▣  Tuesday, 15 December", style={"fontSize": "10px", "color": "#526d83",
                      "background": "#fff", "borderRadius": "15px", "padding": "5px 9px", "display": "inline-block"}),
             html.H4("Good morning, Workspace user!", id="welcome-greeting", style={"fontWeight": "800", "margin": "8px 0 3px", "color": "#173c59"}),
-            html.Div("Welcome to Cornerstone Property Group · Property Budget Intelligence. Here is your FY2026",
+            html.Div("Welcome to Cornerstone Property Group · Property Budget Tool. Here is your FY2026",
                      style={"fontSize": "11px", "color": "#526579"}),
             html.Div("workspace: every property and where its budget stands.", style={"fontSize": "11px", "color": "#526579"}),
             html.Div([
@@ -362,7 +362,7 @@ def existing_budgets_layout(search_query=""):
                 html.Div([
                     html.Span("▣", style={"fontSize": "24px", "marginRight": "9px", "color": "#8cc5e9"}),
                     html.Div([
-                        html.Div("Budget Intelligence", style={"fontSize": "13px", "fontWeight": "800"}),
+                        html.Div("Budget Tool", style={"fontSize": "13px", "fontWeight": "800"}),
                         html.Div("Property edition", style={"fontSize": "9px", "opacity": ".75"}),
                     ]),
                 ], style={"display": "flex", "alignItems": "center", "minWidth": "230px"}),
