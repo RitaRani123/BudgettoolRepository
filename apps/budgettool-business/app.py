@@ -408,9 +408,6 @@ def existing_budgets_layout(search_query=""):
                         dcc.Dropdown(id="budget-delivery-filter",
                             options=[{"label": x, "value": x} for x in sorted({str(r.get("delivery_centre") or "—") for r in records})],
                             placeholder="Delivery Centre: All", clearable=True, searchable=True, style={"width": "160px", "fontSize": "10px"}),
-                        dcc.Dropdown(id="budget-period-filter",
-                            options=[{"label": x, "value": x} for x in sorted({str(r.get("budget_period") or "Full year") for r in records})],
-                            placeholder="Budget period: All", clearable=True, style={"width": "145px", "fontSize": "10px"}),
                         html.Button([html.Span("⇩", style={"marginRight": "5px"}), "CSV"],
                             id="budget-planning-csv", n_clicks=0,
                             style={"marginLeft": "auto", "height": "34px", "padding": "5px 12px",
@@ -525,12 +522,11 @@ def _get_logged_in_username():
     Input("budget-practice-filter", "value"),
     Input("budget-scenario-filter", "value"),
     Input("budget-delivery-filter", "value"),
-    Input("budget-period-filter", "value"),
     Input("budget-period-top-filter", "value"),
     Input("budget-business-unit-filter", "value"),
     Input("budget-property-filter", "value"),
 )
-def filter_budget_planning(records, selected_status, search, practice, scenario, delivery, period, top_period, business_unit, property_id):
+def filter_budget_planning(records, selected_status, search, practice, scenario, delivery, top_period, business_unit, property_id):
     rows = list(records or [])
     if selected_status and selected_status != "All":
         rows = [r for r in rows if str(r.get("budget_status") or "").casefold() == str(selected_status).casefold()]
@@ -540,9 +536,8 @@ def filter_budget_planning(records, selected_status, search, practice, scenario,
         rows = [r for r in rows if str(r.get("scenario") or "") == scenario]
     if delivery:
         rows = [r for r in rows if str(r.get("delivery_centre") or "") == delivery]
-    selected_period = period or top_period
-    if selected_period:
-        rows = [r for r in rows if str(r.get("budget_period") or "") == selected_period]
+    if top_period:
+        rows = [r for r in rows if str(r.get("budget_period") or "") == top_period]
     if business_unit:
         rows = [r for r in rows if str(r.get("business_unit") or "") == business_unit]
     if property_id:
@@ -558,9 +553,10 @@ def filter_budget_planning(records, selected_status, search, practice, scenario,
     Output("budget-planning-download", "data"),
     Input("budget-planning-csv", "n_clicks"),
     State("budget-planning-table", "derived_virtual_data"),
+    State("budget-planning-table", "data"),
     prevent_initial_call=True,
 )
-def download_budget_planning_csv(_clicks, rows):
+def download_budget_planning_csv(_clicks, rows, table_rows):
     import csv
     import io
     output = io.StringIO()
@@ -568,7 +564,7 @@ def download_budget_planning_csv(_clicks, rows):
               "locked", "created_by", "modified_by", "scenario", "version", "budget_status", "budget_amount"]
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
-    for row in (rows or []):
+    for row in (rows if rows is not None else (table_rows or [])):
         writer.writerow(row)
     return dcc.send_string(output.getvalue(), "budget_planning_fy2026.csv")
 
