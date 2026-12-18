@@ -3,13 +3,13 @@
   position: relative;
   z-index: 1500;
 }
-.plan-nav-trigger {
+ .plan-nav-trigger {
   display: flex;
   align-items: center;
   padding: 9px 13px;
-  border-radius: 18px;
-  background: #fff;
-  color: #18344b;
+  border-radius: 22px;
+  background: transparent;
+  color: #e1ebf5;
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -68,4 +68,17 @@
   background: #eaf1f8;
   color: #244e70;
   font-weight: 700;
+}
+
+
+/* Reference-style navigation states: Plan is neutral until hovered or focused. */
+.plan-nav-dropdown:hover > .plan-nav-trigger,
+.plan-nav-dropdown:focus-within > .plan-nav-trigger {
+  background: #fff;
+  color: #18344b;
+  box-shadow: 0 2px 6px rgba(0,0,0,.12);
+  transition: background .16s ease,color .16s ease,box-shadow .16s ease;
+}
+.plan-nav-trigger {
+  transition: background .16s ease,color .16s ease,box-shadow .16s ease;
 }
