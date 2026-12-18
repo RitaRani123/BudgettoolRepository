@@ -5,6 +5,7 @@ The dashboard groups records by property_type because that is the available
 business dimension in the current application schema.
 """
 import os
+from urllib.parse import quote
 import plotly.graph_objects as go
 from dash import dcc, html, dash_table, get_relative_path
 import dash_bootstrap_components as dbc
@@ -161,7 +162,7 @@ def layout():
         first_property = item["properties"][0] if item["properties"] else {}
         property_id = first_property.get("property_id")
         view_link = (
-            dcc.Link("View →", href=get_relative_path(f"/property/{property_id}"),
+            dcc.Link("View →", href=get_relative_path("/alerts") + "?product=" + quote(name),
                      style={"fontSize": "8px", "fontWeight": "700", "color": BLUE,
                             "border": f"1px solid {BORDER}", "borderRadius": "6px",
                             "padding": "4px 9px", "textDecoration": "none",
