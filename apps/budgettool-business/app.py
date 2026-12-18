@@ -1684,16 +1684,16 @@ def update_property_budget_assistant(property_id, fiscal_year):
         history = get_previous_property_budget_assistant(property_id, fiscal_year or 2026)
         prior, budget = history["fiscal_year"], history.get("budget")
         if not budget:
-            return active, True, True, True, f"No approved FY{prior} budget was found for this property.", dbc.Alert(f"No approved FY{prior} budget or line-item history is available for this property.", color="info", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
+            return active, False, False, False, f"No approved FY{prior} budget was found for this property.", dbc.Alert(f"No approved FY{prior} budget or line-item history is available for this property.", color="info", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
         amount = float(budget.get("budget_amount") or 0)
         expenses, revenues = history.get("expenses") or [], history.get("revenues") or []
         expense_total = sum(float(row.get("amount") or 0) for row in expenses)
         revenue_total = sum(float(row.get("amount") or 0) for row in revenues)
         currency = str(budget.get("currency") or "USD")
         checks = html.Div([dbc.Alert(f"FY{prior} approved budget: {currency} {amount:,.2f}", color="success", className="py-2 mt-2 mb-1", style={"fontSize": "9px"}), html.Div(f"{len(expenses)} expense lines · total {currency} {expense_total:,.2f}", style={"fontSize": "9px", "color": "#18344b", "marginTop": "5px"}), html.Div(f"{len(revenues)} revenue lines · total {currency} {revenue_total:,.2f}", style={"fontSize": "9px", "color": "#18344b", "marginTop": "4px"}), html.Div("Previous-year records are loaded for this property only.", style={"fontSize": "8px", "color": "#718096", "marginTop": "7px"})])
-        return active, True, True, True, f"Previous approved budget · FY{prior} · {currency} {amount:,.2f}", checks
+        return active, False, False, False, f"Previous approved budget · FY{prior} · {currency} {amount:,.2f}", checks
     except Exception as exc:
-        return active, True, True, True, "Previous-year data could not be loaded.", dbc.Alert(f"Unable to load previous-year budget data: {exc}", color="warning", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
+        return active, False, False, False, "Previous-year data could not be loaded.", dbc.Alert(f"Unable to load previous-year budget data: {exc}", color="warning", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
