@@ -106,7 +106,14 @@ def layout(product=None):
             html.Td(_money(a["financial_impact"]),style={"textAlign":"right","fontWeight":"700","fontSize":"8px"}),
             html.Td(html.Span("Open",style={"fontSize":"7px","fontWeight":"700","color":BLUE,
                 "background":"#eaf3fa","borderRadius":"10px","padding":"3px 6px"})),
-            html.Td(link,style={"textAlign":"right"}),
+            html.Td([link,
+                html.Button("Acknowledge", id={"type":"alert-ack","id":a["id"]}, n_clicks=0,
+                    style={"fontSize":"7px","marginLeft":"4px","padding":"4px 6px","border":f"1px solid {BORDER}","borderRadius":"5px","background":"white","color":NAVY}),
+                html.Button("Dismiss", id={"type":"alert-dismiss","id":a["id"]}, n_clicks=0,
+                    style={"fontSize":"7px","marginLeft":"4px","padding":"4px 6px","border":f"1px solid {BORDER}","borderRadius":"5px","background":"white","color":MUTED}),
+                html.Span("", id={"type":"alert-action-status","id":a["id"]},
+                    style={"display":"block","fontSize":"7px","color":BLUE,"marginTop":"3px"})
+            ],style={"textAlign":"right","whiteSpace":"nowrap"}),
         ],style={"background":tint if critical_row else "white","borderBottom":f"1px solid {BORDER}"}))
     table = html.Div([
         html.Div([html.Div("Alerts",style={"fontSize":"10px","fontWeight":"800","color":NAVY}),
@@ -134,6 +141,7 @@ def layout(product=None):
         ),
     ],style={**PANEL,"padding":"12px","marginTop":"10px"})
     return html.Div([
+        dcc.Store(id="alerts-action-state", data={}),
         html.Div([
             html.Div("Budget Intelligence",style={"fontSize":"11px","fontWeight":"800","color":"white"}),
             html.Div("CONTROL  /  ALERTS & RECOMMENDATIONS",style={"fontSize":"7px","color":"#dce8f4"}),
