@@ -75,8 +75,6 @@ def build_alert_table(alerts, action_state=None):
     rows = []
     for alert in alerts:
         state = action_state.get(str(alert["id"]), alert.get("status", "Open"))
-        if state == "Dismissed":
-            continue
         critical = alert["severity"] == "Critical"
         severity_color = "#c62828" if critical else "#a87516"
         severity_bg = "#fdebea" if critical else "#fff3d9"
