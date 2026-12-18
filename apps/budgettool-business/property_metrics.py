@@ -151,7 +151,7 @@ def _page_content(year, rows, error, populated):
         dcc.Store(id="pm-refresh", data=0), dcc.Store(id="pm-selected-property"),
         dcc.Download(id="pm-csv-download"),
         html.Div([html.Div([html.Div("PLAN",className="pm-eyebrow"),html.H3("Property Metrics",className="pm-title"),html.Div("Operating volumes that feed the Estimator, forecasts and Budget Planning.",className="pm-subtitle")]),
-        html.Div([dcc.Dropdown(id="pm-year",options=[{"label":f"FY{year}","value":year}],value=year,clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-period",options=[{"label":"Full year","value":"Full year"},{"label":"Monthly","value":"Monthly"},{"label":"Quarterly","value":"Quarterly"}],value="Full year",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-business-unit",options=[{"label":"All business units","value":"All"}],value="All",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-property-filter",options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in rows],value="All",clearable=False,className="pm-filter")],className="pm-filters")],className="pm-heading-row"),
+        html.Div([dcc.Dropdown(id="pm-year",options=[{"label":f"FY{year}","value":year}],value=year,clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-period",options=[{"label":"Full year","value":"Full year"}],value="Full year",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-business-unit",options=[{"label":"All business units","value":"All"}],value="All",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-property-filter",options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in rows],value="All",clearable=False,className="pm-filter")],className="pm-filters")],className="pm-heading-row"),
         html.Div([_metric_card("Rentable area",_fmt(sum(float(r.get("rentable_area_sq_ft") or 0) for r in rows)) if populated else "—","sq ft","bi-box","#eaf2f8"),_metric_card("Units / suites",_fmt(sum(float(r.get("units_suites") or 0) for r in rows)) if any(r.get("units_suites") is not None for r in rows) else "—","units","bi-speedometer2","#eaf2f8"),_metric_card("Occupancy (avg)",_fmt(sum(float(r["occupancy_pct"]) for r in rows if r.get("occupancy_pct") is not None)/max(1,sum(1 for r in rows if r.get("occupancy_pct") is not None)),"%") if any(r.get("occupancy_pct") is not None for r in rows) else "—","average","bi-percent","#eaf2f8"),_metric_card("Energy consumption",_fmt(sum(float(r.get("energy_consumption_kwh") or 0) for r in rows)) if any(r.get("energy_consumption_kwh") is not None for r in rows) else "—","kWh","bi-lightning-charge","#eaf2f8"),_metric_card("Maintenance requests",_fmt(sum(float(r.get("maintenance_requests") or 0) for r in rows)) if any(r.get("maintenance_requests") is not None for r in rows) else "—","requests","bi-tools","#eaf2f8"),_metric_card("Lease renewals / new leases",_fmt(sum(float(r.get("lease_renewals") or 0) for r in rows)) if any(r.get("lease_renewals") is not None for r in rows) else "—","leases","bi-file-earmark-text","#eaf2f8"),_metric_card("Volume factor vs plan","—","Applied to variable cost forecasts","bi-arrows-expand","#edf5ee")],className="pm-kpi-grid"),
         html.Div([html.Div([html.Strong("♧ Connected data flow"),html.Span(f"  Estimator: {len(populated)} properties have metric inputs · {len(rows)} properties in portfolio.",id="pm-flow-status")]),html.Div([dcc.Link("Open Estimator",href="/budget-estimator",className="pm-outline-button"),dcc.Link("Forecasting",href="/executive-summary",className="pm-outline-button")],className="pm-flow-actions")],className="pm-flow-bar"),
         html.Div([html.Div([html.Div([html.Strong(f"Property · FY{year}"),html.Div("Annual operating volumes. Editing a value updates the estimator inputs.",className="pm-subtext")]),dbc.Button("+ Add property",id="pm-add-property",color="primary",size="sm",className="pm-add-button")],className="pm-table-title"),html.Div([dbc.Input(id="pm-search",placeholder="⌕  Search...",type="search",debounce=True,className="pm-search"),dbc.Button("⇩ CSV",id="pm-export",color="light",outline=True,size="sm")],className="pm-table-tools"),html.Div(id="pm-table-wrap",children=_table(rows)),html.Div(id="pm-message",className="pm-message")],className="pm-table-card"),
@@ -159,6 +159,25 @@ def _page_content(year, rows, error, populated):
     ],className="pm-page")
 
 def register_callbacks(app):
+    @app.callback(Output("pm-kpis","children"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
+    def refresh_kpis(refresh, year, property_filter):
+        rows = get_rows(year)
+        if property_filter and property_filter != "All":
+            rows = [r for r in rows if str(r.get("property_id")) == str(property_filter)]
+        def sum_metric(key):
+            values = [float(r[key]) for r in rows if r.get(key) is not None]
+            return _fmt(sum(values)) if values else "—"
+        occupancy = [float(r["occupancy_pct"]) for r in rows if r.get("occupancy_pct") is not None]
+        return [
+            _metric_card("Rentable area", sum_metric("rentable_area_sq_ft"), "sq ft", "bi-box", "#eaf2f8"),
+            _metric_card("Units / suites", sum_metric("units_suites"), "units", "bi-speedometer2", "#eaf2f8"),
+            _metric_card("Occupancy (avg)", _fmt(sum(occupancy)/len(occupancy), "%") if occupancy else "—", "average", "bi-percent", "#eaf2f8"),
+            _metric_card("Energy consumption", sum_metric("energy_consumption_kwh"), "kWh", "bi-lightning-charge", "#eaf2f8"),
+            _metric_card("Maintenance requests", sum_metric("maintenance_requests"), "requests", "bi-tools", "#eaf2f8"),
+            _metric_card("Lease renewals / new leases", sum_metric("lease_renewals"), "leases", "bi-file-earmark-text", "#eaf2f8"),
+            _metric_card("Volume factor vs plan", "—", "Not available until driver-to-plan mapping is configured", "bi-arrows-expand", "#edf5ee"),
+        ]
+
     @app.callback(Output("pm-table-wrap","children"),Output("pm-flow-status","children"),Input("pm-search","value"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
     def refresh_table(search, refresh, year, property_filter):
         try: rows=get_rows(year)
