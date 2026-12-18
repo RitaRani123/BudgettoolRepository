@@ -1,0 +1,212 @@
+"""Dedicated interactive Budget Estimator page."""
+import os
+from dash import dcc, html, Input, Output, State, no_update
+import dash_bootstrap_components as dbc
+from services.property_service import get_properties
+
+INK = "#18344b"
+BLUE = "#17496b"
+MUTED = "#718096"
+BORDER = "#dfe6ec"
+CATEGORIES = [
+    ("Property Management Staff", .28), ("Repairs & Maintenance", .20),
+    ("Utilities", .16), ("Insurance & Property Tax", .12),
+    ("Security & Housekeeping", .10), ("Administrative & Other", .14),
+]
+
+def money(value):
+    return "$" + format(float(value or 0), ",.0f")
+
+def field(label, component, hint):
+    return html.Div([
+        html.Label(label, style={"fontSize":"10px","fontWeight":"700","color":"#34495e"}),
+        component,
+        html.Div(hint, style={"fontSize":"9px","color":MUTED,"marginTop":"3px"}),
+    ])
+
+def numeric(id_, value):
+    return dbc.InputGroup([
+        dbc.Input(id=id_, type="number", value=value, min=0, step=.25, debounce=True, size="sm"),
+        dbc.InputGroupText("%", style={"fontSize":"10px"}),
+    ])
+
+def layout():
+    year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+    try:
+        props = get_properties(year)
+        options = [{"label":p.get("name"),"value":str(p.get("property_id"))} for p in props]
+        selected = options[0]["value"] if options else None
+    except Exception:
+        options, selected = [], None
+    methods = [
+        {"label":"Bottom-up (quantity × unit cost)","value":"bottom_up"},
+        {"label":"Historical run-rate","value":"historical"},
+        {"label":"Previous-year budget + growth","value":"growth"},
+        {"label":"Fixed / variable cost split","value":"fixed_variable"},
+        {"label":"Headcount-based","value":"headcount"},
+        {"label":"Seasonal / monthly trend","value":"seasonal"},
+    ]
+    card = {"background":"white","border":"1px solid "+BORDER,"borderRadius":"11px","padding":"12px","marginBottom":"10px"}
+    return html.Div([
+        dcc.Store(id="estimator-result-store",data={}),
+        dcc.Store(id="estimator-scenario-store",storage_type="session",data=[]),
+        dcc.Location(id="estimator-redirect",refresh=True),
+        html.Div([
+            html.Div("PLAN",style={"fontSize":"9px","fontWeight":"800","color":BLUE}),
+            html.Div("Budget Intelligence Estimator",style={"fontSize":"18px","fontWeight":"800","color":INK}),
+            html.Div("Estimate a budget from metrics, history and assumptions, then transfer it to Budget Planning.",style={"fontSize":"10px","color":MUTED}),
+        ],style={"padding":"8px 14px 12px"}),
+        html.Div([
+            html.Label("ESTIMATE FOR",style={"fontSize":"9px","fontWeight":"800","color":MUTED}),
+            dcc.Dropdown(id="estimator-property",options=options,value=selected,clearable=False,placeholder="Select a property",style={"width":"260px","fontSize":"11px"}),
+            html.Div(id="estimator-property-context",style={"fontSize":"9px","color":MUTED}),
+        ],style={**card,"display":"flex","alignItems":"center","gap":"12px","flexWrap":"wrap","margin":"0 8px 10px"}),
+        html.Div([
+            html.Div([
+                html.Div("⚙ INPUTS  ·  What you set",style={"fontSize":"10px","fontWeight":"800","color":BLUE,"marginBottom":"8px"}),
+                html.Div([
+                    html.Div("1  How should we estimate?",style={"fontSize":"11px","fontWeight":"800","color":INK}),
+                    html.Div("Pick the approach that fits the data you have.",style={"fontSize":"9px","color":MUTED,"margin":"4px 0 8px"}),
+                    dcc.RadioItems(id="estimator-method",options=methods,value="bottom_up",
+                        labelStyle={"display":"block","padding":"8px","border":"1px solid "+BORDER,"borderRadius":"8px","marginBottom":"4px","fontSize":"10px"}),
+                    html.Div("SPREAD OVER THE YEAR",style={"fontSize":"9px","fontWeight":"800","color":MUTED,"marginTop":"12px"}),
+                    dcc.RadioItems(id="estimator-spread",inline=True,value="historical",options=[
+                        {"label":"Historical pattern","value":"historical"},{"label":"Even","value":"even"},
+                        {"label":"Q4 Heavy","value":"q4"},{"label":"Summer Peak","value":"summer"},{"label":"H1 Heavy","value":"h1"}],
+                        labelStyle={"fontSize":"9px","padding":"5px","marginRight":"3px"}),
+                ],style=card),
+                html.Div([
+                    html.Div("2  What will change?",style={"fontSize":"11px","fontWeight":"800","color":INK}),
+                    html.Div("Adjust assumptions only when next year differs from the baseline.",style={"fontSize":"9px","color":MUTED,"margin":"4px 0 10px"}),
+                    dbc.Row([
+                        dbc.Col(field("Prices (inflation)",numeric("estimator-inflation",3),"Annual supplier / price increase"),md=6),
+                        dbc.Col(field("Unit cost change",numeric("estimator-unit-change",2),"Change in cost per unit"),md=6),
+                        dbc.Col(field("Volume / occupancy change",numeric("estimator-volume-change",1),"Expected usage or occupancy shift"),md=6,className="mt-2"),
+                        dbc.Col(field("Headcount change",numeric("estimator-headcount-change",0),"Staffing level change"),md=6,className="mt-2"),
+                        dbc.Col(field("Fixed cost share",numeric("estimator-fixed-share",65),"Fixed portion of cost"),md=6,className="mt-2"),
+                        dbc.Col(field("Contingency",numeric("estimator-contingency",2),"Reserve added to estimate"),md=6,className="mt-2"),
+                    ],className="g-2"),
+                ],style=card),
+                html.Div([
+                    html.Div("3  Estimation notes",style={"fontSize":"11px","fontWeight":"800","color":INK}),
+                    dcc.Textarea(id="estimator-notes",placeholder="Add assumptions or notes for reviewers…",style={"width":"100%","minHeight":"58px","fontSize":"10px","marginTop":"8px","border":"1px solid "+BORDER,"borderRadius":"7px","padding":"8px"}),
+                ],style=card),
+            ]),
+            html.Div([
+                html.Div("◒ RESULTS  ·  Updates as you change the inputs",style={"fontSize":"10px","fontWeight":"800","color":"#32805b","marginBottom":"8px"}),
+                html.Div(id="estimator-result-panel"),
+                html.Div(id="estimator-warning"),
+                html.Div(id="estimator-method-note",style={"fontSize":"9px","color":MUTED,"margin":"8px 0"}),
+                dbc.Button("▧ Save scenario",id="estimator-save",color="light",outline=True,size="sm",style={"fontSize":"9px","marginRight":"6px"}),
+                dbc.Button("➜ Transfer to Budget Planning",id="estimator-transfer",color="primary",size="sm",style={"fontSize":"9px"}),
+                html.Div(id="estimator-action-message",style={"fontSize":"9px","marginTop":"7px"}),
+                html.Div([html.Div("Category breakdown",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-category-breakdown",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
+                html.Div([html.Div("Monthly distribution",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-monthly-distribution",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),
+            ]),
+        ],style={"display":"grid","gridTemplateColumns":"minmax(350px,.9fr) minmax(480px,1.1fr)","gap":"12px","padding":"8px","alignItems":"start"}),
+    ],style={"background":"#f3f6f9","minHeight":"100vh","fontFamily":"Inter,Arial,sans-serif","color":INK})
+
+def register_callbacks(app):
+    @app.callback(
+        Output("estimator-property-context","children"),Output("estimator-result-panel","children"),
+        Output("estimator-warning","children"),Output("estimator-method-note","children"),
+        Output("estimator-category-breakdown","children"),Output("estimator-monthly-distribution","children"),
+        Output("estimator-result-store","data"),
+        Input("estimator-property","value"),Input("estimator-method","value"),Input("estimator-spread","value"),
+        Input("estimator-inflation","value"),Input("estimator-unit-change","value"),
+        Input("estimator-volume-change","value"),Input("estimator-headcount-change","value"),
+        Input("estimator-fixed-share","value"),Input("estimator-contingency","value"))
+    def calculate(property_id,method,spread,inflation,unit_change,volume_change,headcount_change,fixed_share,contingency):
+        try:
+            year=int(os.environ.get("BUDGET_FISCAL_YEAR","2026"))
+            properties=get_properties(year)
+            prop=next((p for p in properties if str(p.get("property_id"))==str(property_id)),None)
+            if not prop:
+                raise ValueError("Select a property with an available fiscal-year record.")
+            approved=float(prop.get("approved_amount") or 0)
+            actual=float(prop.get("actual_amount") or 0)
+            forecast=float(prop.get("forecast_year_end") or 0)
+            baseline=approved or forecast or actual
+            fallback=baseline<=0
+            if fallback:
+                baseline=250000.0
+            inf=max(0,float(inflation or 0))/100
+            unit=max(0,float(unit_change or 0))/100
+            volume=float(volume_change or 0)/100
+            staff=float(headcount_change or 0)/100
+            fixed=min(100,max(0,float(fixed_share or 0)))/100
+            reserve=max(0,float(contingency or 0))/100
+            if method=="historical":
+                raw=(actual or baseline)*(1+inf+volume)
+                explanation="Historical run-rate: actual spend adjusted for price and volume."
+            elif method=="growth":
+                raw=(approved or baseline)*(1+inf+volume)
+                explanation="Previous-year budget + growth: approved budget adjusted for price and volume."
+            elif method=="fixed_variable":
+                raw=baseline*(fixed*(1+inf)+(1-fixed)*(1+inf+volume))
+                explanation="Fixed costs move with inflation; variable costs also move with volume."
+            elif method=="headcount":
+                raw=baseline*(1+inf)*(1+staff)
+                explanation="Headcount-based: baseline adjusted for inflation and staffing."
+            elif method=="seasonal":
+                raw=baseline*(1+inf+volume)
+                explanation="Seasonal trend: annual total follows price and volume assumptions."
+            else:
+                raw=baseline*(1+inf+unit)*(1+volume)
+                explanation="Bottom-up: baseline adjusted for unit cost, price and volume."
+            subtotal=raw
+            contingency_amount=subtotal*reserve
+            total=subtotal+contingency_amount
+            low,high=total*.96,total*1.04
+            name=prop.get("name") or "Selected property"
+            delta=((total/approved)-1)*100 if approved else None
+            context=(prop.get("kind") or "Property")+" · "+(prop.get("city") or "Location unavailable")+" · approved FY"+str(year)+" budget "+money(approved)
+            panel=html.Div([
+                html.Div([html.Div("RECOMMENDED BUDGET · FY"+str(year)+" · "+name.upper(),style={"fontSize":"8px","fontWeight":"800","color":"#c8d9e8"}),html.Div(money(total),style={"fontSize":"28px","fontWeight":"800","color":"white"}),html.Div((money(total-approved)+" ("+format(delta,"+.1f")+"%) vs approved budget") if delta is not None else "No approved budget available for comparison",style={"fontSize":"9px","color":"#d6e5ef"})],style={"padding":"14px"}),
+                html.Div([html.Div(["LOW",html.Br(),html.B(money(low))]),html.Div(["BASE CASE",html.Br(),html.B(money(total))]),html.Div(["HIGH",html.Br(),html.B(money(high))])],style={"display":"flex","justifyContent":"space-around","padding":"9px","borderTop":"1px solid #547087","fontSize":"9px","color":"white"}),
+                html.Div(["Subtotal  "+money(subtotal), "  ·  Contingency  "+money(contingency_amount), "  ·  Baseline  "+money(baseline)],style={"padding":"10px 14px","fontSize":"9px","color":"white","borderTop":"1px solid #547087"}),
+            ],style={"background":"linear-gradient(120deg,#123e5d,#17334c)","borderRadius":"11px","boxShadow":"0 4px 12px rgba(20,45,70,.13)"})
+            warning=dbc.Alert("No approved budget, forecast or actuals found. A $250,000 planning baseline is being used; verify it before approval." if fallback else "Baseline uses approved budget, otherwise forecast, otherwise actuals.",color="warning" if fallback else "light",className="py-2",style={"fontSize":"9px"})
+            th={"fontSize":"8px","padding":"8px","background":"#1d4965","color":"white","fontWeight":"800","whiteSpace":"nowrap"}
+            td={"fontSize":"9px","padding":"8px","borderBottom":"1px solid #e8edf2","whiteSpace":"nowrap"}
+            headers=["CATEGORY","METHOD BASE","LOW","RECOMMENDED","HIGH","CHANGE"]
+            table=html.Table([html.Thead(html.Tr([html.Th(h,style=th) for h in headers])),html.Tbody([html.Tr([html.Td(n,style=td),html.Td(money(subtotal*p),style=td),html.Td(money(low*p),style=td),html.Td(html.B(money(total*p)),style=td),html.Td(money(high*p),style=td),html.Td(format(reserve*100,".1f")+"%",style=td)]) for n,p in CATEGORIES])],style={"width":"100%","borderCollapse":"collapse","minWidth":"600px"})
+            patterns={"historical":[8,8,8,8,9,9,9,9,9,9,8,6],"even":[1]*12,"q4":[6,6,7,7,7,7,8,8,9,11,12,12],"summer":[7,7,8,9,10,11,11,10,8,7,6,6],"h1":[10,10,10,9,9,9,7,7,7,7,7,8]}
+            weights=patterns.get(spread,patterns["historical"])
+            months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+            values=[total*w/sum(weights) for w in weights]
+            peak=max(values) or 1
+            monthly=html.Div([html.Div([html.Div(m,style={"fontSize":"8px","color":MUTED}),html.Div(html.Div(style={"height":format(v/peak*100,".0f")+"%","background":"#397da5","width":"100%"}),style={"height":"65px","background":"#e8edf2","display":"flex","alignItems":"end","overflow":"hidden"}),html.Div(money(v),style={"fontSize":"7px","whiteSpace":"nowrap"})],style={"flex":"1","minWidth":"0","textAlign":"center"}) for m,v in zip(months,values)],style={"display":"flex","gap":"5px","overflowX":"auto"})
+            data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"expense_lines":[{"category":cat,"description":"Budget Estimator allocation","quantity":1,"unit_cost":round(total*p,2),"amount":round(total*p,2),"phasing":"Monthly"} for cat,p in CATEGORIES]}
+            note=explanation+" Range is a planning sensitivity of ±4%, not a statistical confidence interval."
+            return context,panel,warning,note,table,monthly,data
+        except Exception as exc:
+            alert=dbc.Alert("Unable to calculate estimate: "+str(exc),color="danger",className="py-1")
+            return "Property context unavailable",alert,alert,"Check property selection and Databricks connection.",html.Div(),html.Div(),{}
+
+    @app.callback(Output("estimator-scenario-store","data"),Output("estimator-action-message","children"),
+        Input("estimator-save","n_clicks"),State("estimator-result-store","data"),
+        State("estimator-notes","value"),State("estimator-scenario-store","data"),prevent_initial_call=True)
+    def save_scenario(clicks,result,notes,saved):
+        if not result or not result.get("property_id"):
+            return no_update,dbc.Alert("Select a property before saving.",color="warning",className="py-1")
+        items=list(saved or [])
+        items.append({**result,"notes":notes or ""})
+        return items,dbc.Alert("Scenario saved in this browser session ("+str(len(items))+" saved).",color="success",className="py-1")
+
+    @app.callback(Output("estimator-redirect","href"),Output("estimator-action-message","children",allow_duplicate=True),
+        Input("estimator-transfer","n_clicks"),State("estimator-result-store","data"),
+        State("estimator-notes","value"),prevent_initial_call=True)
+    def transfer(clicks,result,notes):
+        if not result or not result.get("property_id"):
+            return no_update,dbc.Alert("Select a property and calculate an estimate first.",color="warning",className="py-1")
+        try:
+            from services.budget_service import save_budget
+            budget_id=save_budget(property_id=result["property_id"],fiscal_year=result["fiscal_year"],
+                owner_name="Demo Administrator",budget_name=result["property_name"]+" FY"+str(result["fiscal_year"])+" Estimator Draft",
+                amount=result["recommended"],status="Draft",currency="USD",budget_function="Property operations",
+                scenario="Base",budget_period="Annual",assumptions="Generated by Budget Estimator using "+result["method"]+".",
+                notes=notes or "",expense_lines=result["expense_lines"],revenue_lines=[])
+            return "/budget-planning",dbc.Alert("Transferred to Budget Planning as Draft budget "+str(budget_id)+".",color="success",className="py-1")
+        except Exception as exc:
+            return no_update,dbc.Alert("Transfer failed: "+str(exc),color="danger",className="py-1")

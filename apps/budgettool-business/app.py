@@ -25,6 +25,11 @@ dash_app = Dash(__name__, title="Budget Tool", suppress_callback_exceptions=True
 ])
 server = dash_app.server
 
+# Register callbacks for the dedicated Budget Estimator page.
+from budget_estimator import register_callbacks as register_budget_estimator_callbacks
+register_budget_estimator_callbacks(dash_app)
+
+
 from services.property_service import get_properties, get_property_kpis, STATUSES
 
 NAV_STYLE = {"color": "#dce8f4", "fontSize": "13px", "fontWeight": "600",
@@ -517,8 +522,8 @@ def display_app_page(pathname, search):
     if normalized_path in ("/existing-budgets", "existing-budgets", "/budget-planning", "budget-planning") or normalized_path.endswith(("/existing-budgets", "/budget-planning")):
         return existing_budgets_layout(search or "")
     if normalized_path == "/budget-estimator" or normalized_path.endswith("/budget-estimator"):
-        from new_budget import layout as new_budget_layout
-        return new_budget_layout()
+        from budget_estimator import layout as budget_estimator_layout
+        return budget_estimator_layout()
     if normalized_path == "/resource-usage-drivers" or normalized_path.endswith("/resource-usage-drivers"):
         return html.Div([
             dcc.Link("← Budget Planning", href=get_relative_path("/budget-planning")),
