@@ -1693,7 +1693,12 @@ def update_property_budget_assistant(property_id, fiscal_year):
         expense_total = sum(float(row.get("amount") or 0) for row in expenses)
         revenue_total = sum(float(row.get("amount") or 0) for row in revenues)
         currency = str(budget.get("currency") or "USD")
-        checks = html.Div([dbc.Alert(f"FY{prior} approved budget: {currency} {amount:,.2f}", color="success", className="py-2 mt-2 mb-1", style={"fontSize": "9px"}), html.Div(f"{len(expenses)} expense lines · total {currency} {expense_total:,.2f}", style={"fontSize": "9px", "color": "#18344b", "marginTop": "5px"}), html.Div(f"{len(revenues)} revenue lines · total {currency} {revenue_total:,.2f}", style={"fontSize": "9px", "color": "#18344b", "marginTop": "4px"}), html.Div("Previous-year records are loaded for this property only.", style={"fontSize": "8px", "color": "#718096", "marginTop": "7px"})])
+        checks = html.Div([
+            html.Div(f"FY{prior} approved budget: {currency} {amount:,.2f}", style={"display": "block", "visibility": "visible", "opacity": "1", "color": "#18344b", "backgroundColor": "#eaf5ee", "border": "1px solid #b9ddc6", "borderRadius": "6px", "padding": "8px 10px", "fontSize": "10px", "fontWeight": "700", "marginTop": "8px"}),
+            html.Div(f"{len(expenses)} expense lines · total {currency} {expense_total:,.2f}", style={"display": "block", "visibility": "visible", "opacity": "1", "color": "#18344b", "fontSize": "9px", "marginTop": "7px"}),
+            html.Div(f"{len(revenues)} revenue lines · total {currency} {revenue_total:,.2f}", style={"display": "block", "visibility": "visible", "opacity": "1", "color": "#18344b", "fontSize": "9px", "marginTop": "5px"}),
+            html.Div("Previous-year records are loaded for this property only.", style={"display": "block", "visibility": "visible", "opacity": "1", "color": "#526579", "fontSize": "8px", "marginTop": "8px"})
+        ], style={"display": "block", "visibility": "visible", "opacity": "1", "color": "#18344b"})
         return active, False, False, False, f"Previous approved budget · FY{prior} · {currency} {amount:,.2f}", checks
     except Exception as exc:
         return active, False, False, False, "Previous-year data could not be loaded.", dbc.Alert(f"Unable to load previous-year budget data: {exc}", color="warning", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
