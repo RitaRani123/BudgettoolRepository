@@ -230,6 +230,25 @@ def save_budget(
 
     with get_connection() as connection:
         with connection.cursor() as cursor:
+            # Validate every table needed for this multi-table write before the
+            # first INSERT. This avoids leaving an orphan budget header when an
+            # optional New Budget table has not yet been provisioned.
+            required_write_tables = (
+                DETAIL_TABLE, EXPENSE_TABLE, REVENUE_TABLE,
+                FORECAST_TABLE, APPROVAL_TABLE,
+            )
+            for required_table in required_write_tables:
+                try:
+                    cursor.execute(f"SELECT * FROM {required_table} LIMIT 0")
+                except Exception as exc:
+                    raise ValueError(
+                        "New Budget cannot be saved because a required Unity Catalog "
+                        "table is missing or inaccessible: " + required_table
+                        + ". Run notebooks/02_create_new_budget_tables.py and grant "
+                        "the Databricks App service principal USE CATALOG, USE SCHEMA, "
+                        "SELECT and MODIFY permissions on budget_catalog.budget_schema."
+                    ) from exc
+
             cursor.execute(
                 f"SELECT COUNT(*) FROM budget_catalog.budget_schema.properties "
                 "WHERE property_id = ? AND fiscal_year = ?",
