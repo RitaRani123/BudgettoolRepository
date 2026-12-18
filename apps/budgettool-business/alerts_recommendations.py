@@ -209,9 +209,14 @@ def layout(product=None):
                     value="Open", clearable=True, placeholder="Status: All",
                     style={"fontSize": "10px", "width": "145px"}),
                 dcc.Dropdown(id="alerts-type-filter",
-                    options=[{"label": x, "value": x} for x in sorted({a["type"] for a in alerts})],
-                    placeholder="Type: All", clearable=True,
-                    style={"fontSize": "10px", "width": "165px"}),
+                    options=(
+                        [{"label": "Type: All", "value": "__all__"}]
+                        + [{"label": x, "value": x} for x in sorted({a["type"] for a in alerts})]
+                    ),
+                    value="__all__", searchable=True, clearable=False,
+                    optionHeight=34, maxHeight=260,
+                    style={"fontSize": "10px", "width": "165px",
+                           "backgroundColor": "white", "borderRadius": "7px"}),
             ], style={"display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap"}),
             html.Div([
                 html.Button([html.Span("⇩", style={"fontSize": "12px", "marginRight": "5px"}), "CSV"],
