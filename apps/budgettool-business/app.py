@@ -312,6 +312,7 @@ def existing_budgets_layout(search_query=""):
         ]
         return html.Div([
             dcc.Store(id="budget-planning-records", data=records),
+            dcc.Store(id="budget-planning-status", data=initial_status),
             html.Div([
                 html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800", "color": "#56738a"}),
                 html.H3("Budget Planning", style={"fontSize": "21px", "fontWeight": "800", "color": "#183b56", "margin": "0 0 3px"}),
@@ -434,6 +435,16 @@ def display_app_page(pathname, search):
         return new_budget_layout()
     if normalized_path in ("/existing-budgets", "existing-budgets", "/budget-planning", "budget-planning") or normalized_path.endswith(("/existing-budgets", "/budget-planning")):
         return existing_budgets_layout(search or "")
+    if normalized_path == "/budget-estimator" or normalized_path.endswith("/budget-estimator"):
+        from new_budget import layout as new_budget_layout
+        return new_budget_layout()
+    if normalized_path == "/resource-usage-drivers" or normalized_path.endswith("/resource-usage-drivers"):
+        return html.Div([
+            dcc.Link("← Budget Planning", href=get_relative_path("/budget-planning")),
+            html.H3("Resource & Usage Drivers", style={"color": "#183b56", "marginTop": "14px"}),
+            html.P("Resource and usage assumptions are maintained in the budget assumptions and line-item sections."),
+            dbc.Button("Open Budget Planning", href=get_relative_path("/budget-planning"), color="primary"),
+        ], style={"padding": "24px", "background": "#f3f6f9", "minHeight": "100vh"})
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
@@ -465,6 +476,73 @@ def _get_logged_in_username():
     # not a human-readable username, so don't display it as a person's name.
     return "Workspace user"
 
+
+@dash_app.callback(
+    Output("budget-planning-table", "data"),
+    Output("budget-planning-table", "page_current"),
+    Output("budget-planning-count", "children"),
+    Input("budget-planning-records", "data"),
+    Input("budget-planning-status", "data"),
+    Input("budget-planning-search", "value"),
+    Input("budget-practice-filter", "value"),
+    Input("budget-scenario-filter", "value"),
+    Input("budget-delivery-filter", "value"),
+    Input("budget-period-filter", "value"),
+    Input("budget-period-top-filter", "value"),
+    Input("budget-business-unit-filter", "value"),
+    Input("budget-property-filter", "value"),
+)
+def filter_budget_planning(records, selected_status, search, practice, scenario, delivery, period, top_period, business_unit, property_id):
+    rows = list(records or [])
+    if selected_status and selected_status != "All":
+        rows = [r for r in rows if str(r.get("budget_status") or "").casefold() == str(selected_status).casefold()]
+    if practice:
+        rows = [r for r in rows if str(r.get("practice") or "") == practice]
+    if scenario:
+        rows = [r for r in rows if str(r.get("scenario") or "") == scenario]
+    if delivery:
+        rows = [r for r in rows if str(r.get("delivery_centre") or "") == delivery]
+    selected_period = period or top_period
+    if selected_period:
+        rows = [r for r in rows if str(r.get("budget_period") or "") == selected_period]
+    if business_unit:
+        rows = [r for r in rows if str(r.get("business_unit") or "") == business_unit]
+    if property_id:
+        rows = [r for r in rows if str(r.get("property_id")) == str(property_id)]
+    if search:
+        term = str(search).strip().casefold()
+        rows = [r for r in rows if term in " ".join(str(r.get(k) or "") for k in
+            ("budget_id_label", "budget_name", "practice", "delivery_centre", "owner_name",
+             "created_by", "modified_by", "scenario", "budget_status")).casefold()]
+    return rows, 0, "Showing " + str(len(rows)) + " budget record(s)"
+
+@dash_app.callback(
+    Output("budget-planning-download", "data"),
+    Input("budget-planning-csv", "n_clicks"),
+    State("budget-planning-table", "derived_virtual_data"),
+    prevent_initial_call=True,
+)
+def download_budget_planning_csv(_clicks, rows):
+    import csv
+    import io
+    output = io.StringIO()
+    fields = ["budget_id_label", "budget_name", "practice", "delivery_centre", "owner_name",
+              "locked", "created_by", "modified_by", "scenario", "version", "budget_status", "budget_amount"]
+    writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    for row in (rows or []):
+        writer.writerow(row)
+    return dcc.send_string(output.getvalue(), "budget_planning_fy2026.csv")
+
+@dash_app.callback(
+    Output("app-url", "pathname", allow_duplicate=True),
+    Input("budget-planning-new", "n_clicks"),
+    Input("budget-start-estimate", "n_clicks"),
+    Input("budget-roll-forward", "n_clicks"),
+    prevent_initial_call=True,
+)
+def budget_planning_actions(_new, _estimate, _roll_forward):
+    return get_relative_path("/new-budget")
 
 @dash_app.callback(
     Output("alerts-action-state", "data"),
