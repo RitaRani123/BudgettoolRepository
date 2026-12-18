@@ -101,6 +101,8 @@ def layout():
               "fontSize": "10px", "minWidth": "120px", "textDecoration": "none", "color": INK, "cursor": "pointer"})
     card_style = {"border": f"1px solid {BORDER}", "borderRadius": "9px", "background": "white"}
     return html.Div([
+        html.Div(id="welcome-greeting", style={"display": "none"}),
+        html.Div(id="authenticated-user-name", style={"display": "none"}),
         dcc.Store(id="new-budget-properties-store", data=[]),
         # Compact horizontal scope filters matching the supplied reference.
         html.Div([
