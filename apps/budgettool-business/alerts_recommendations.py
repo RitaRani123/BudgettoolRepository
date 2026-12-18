@@ -26,7 +26,7 @@ def get_alert_records(fiscal_year=2026, product=None):
                    or (selected == "property" and str(p.get("kind") or "").casefold() == "office")]
     alerts = []
     for p in records:
-        budget = float(p.get("amount") or 0)
+        budget = float(p.get("approved_amount") or p.get("amount") or 0)
         forecast = float(p.get("forecast_year_end") or 0)
         actual = float(p.get("actual_amount") or 0)
         delta = forecast - budget
