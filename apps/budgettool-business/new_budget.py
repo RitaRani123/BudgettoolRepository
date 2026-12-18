@@ -343,7 +343,15 @@ def layout():
                     ], style={"minWidth": "0"}),
                     html.Div([
                         html.Div("SMART CHECKS  ✓", style={"fontSize": "9px", "fontWeight": "800", "color": "#39815a"}),
-                        html.Div(id="budget-assistant-smart-checks", children=dbc.Alert("Select a property to view its previous-year budget and checks.", color="secondary", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})),
+                        html.Div(id="budget-assistant-smart-checks", children=html.Div([
+                            html.Div("Previous approved budget", style={"fontSize": "9px", "fontWeight": "700", "color": "#718096"}),
+                            html.Div("—", style={"fontSize": "13px", "fontWeight": "800", "color": "#9aa5b1", "padding": "7px 9px", "marginTop": "4px", "border": "1px solid #e5e9ee", "borderRadius": "6px", "background": "#f7f9fb"}),
+                            html.Div([
+                                html.Div([html.Div("Expense lines", style={"fontSize": "8px", "color": "#718096"}), html.Div("—", style={"fontSize": "11px", "fontWeight": "700", "color": "#9aa5b1"})], style={"padding": "7px 9px", "border": "1px solid #e5e9ee", "borderRadius": "6px", "background": "#f7f9fb", "flex": "1"}),
+                                html.Div([html.Div("Revenue lines", style={"fontSize": "8px", "color": "#718096"}), html.Div("—", style={"fontSize": "11px", "fontWeight": "700", "color": "#9aa5b1"})], style={"padding": "7px 9px", "border": "1px solid #e5e9ee", "borderRadius": "6px", "background": "#f7f9fb", "flex": "1"}),
+                            ], style={"display": "flex", "gap": "7px", "marginTop": "7px"}),
+                            html.Div("Select a property to load its previous-year figures.", style={"fontSize": "8px", "color": "#8a96a3", "marginTop": "7px"}),
+                        ])),
                     ], style={"minWidth": "0"}),
                 ], id="budget-assistant-body", style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px", "opacity": "0.45", "filter": "grayscale(1)", "pointerEvents": "none"}),
             ], id="budget-review-section", style={**card_style, "marginBottom": "12px"}),
