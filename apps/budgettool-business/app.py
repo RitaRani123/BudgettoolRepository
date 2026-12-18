@@ -271,99 +271,149 @@ property_layout = html.Div([
 ], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif"})
 
 
-def existing_budgets_layout():
-    """Show current-year budget records grouped under each property."""
-    from services.budget_service import get_budgets
-
+def existing_budgets_layout(search_query=""):
+    """Budget Planning workspace with live filters, sorting, paging and CSV export."""
+    from services.budget_service import get_budget_planning_records
+    from urllib.parse import parse_qs
     fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
-    page_style = {"background": "#f3f6f9", "minHeight": "100vh",
-                  "fontFamily": "Arial, sans-serif", "padding": "22px"}
+    initial_status = parse_qs((search_query or "").lstrip("?")).get("status", ["All"])[0]
     try:
-        properties = get_properties(fiscal_year=fiscal_year)
-        budgets = get_budgets(fiscal_year=fiscal_year)
-        property_by_id = {str(row["property_id"]): row for row in properties}
-        grouped = {}
-        for budget in budgets:
-            grouped.setdefault(str(budget.get("property_id")), []).append(budget)
+        records = get_budget_planning_records(fiscal_year)
+        counts = {"All": len(records)}
+        for status in ("Approved", "In review", "Draft", "Rejected", "Archived"):
+            counts[status] = sum(1 for row in records if str(row.get("budget_status") or "").casefold() == status.casefold())
 
-        sections = []
-        for property_id, records in sorted(
-            grouped.items(),
-            key=lambda item: (property_by_id.get(item[0], {}).get("name") or f"Property {item[0]}").casefold(),
-        ):
-            prop = property_by_id.get(property_id, {})
-            property_name = prop.get("name") or f"Property {property_id}"
-            property_subtitle = " · ".join(
-                value for value in (prop.get("kind"), prop.get("city")) if value
-            )
-            table_rows = []
-            for budget in sorted(records, key=lambda row: int(row.get("budget_id") or 0), reverse=True):
-                status = str(budget.get("budget_status") or "Unknown")
-                currency = str(budget.get("currency") or "USD")
-                try:
-                    amount = float(budget.get("budget_amount") or 0)
-                    amount_text = f"{currency} {amount:,.2f}"
-                except (TypeError, ValueError):
-                    amount_text = str(budget.get("budget_amount") or "—")
-                badge = status_badge(status) if status in STATUSES else html.Span(
-                    status, style={"background": "#eef0f3", "color": "#596575",
-                                   "borderRadius": "20px", "padding": "4px 8px",
-                                   "fontSize": "10px", "fontWeight": "700"}
-                )
-                table_rows.append(html.Tr([
-                    html.Td(str(budget.get("budget_id") or "—")),
-                    html.Td(str(budget.get("fiscal_year") or fiscal_year)),
-                    html.Td(badge),
-                    html.Td(amount_text, style={"textAlign": "right", "fontWeight": "700"}),
-                    html.Td(str(budget.get("owner_name") or "—")),
-                ], style={"borderBottom": "1px solid #edf0f3"}))
-            sections.append(html.Div([
-                html.Div([
-                    html.Div(property_name, style={"fontSize": "13px", "fontWeight": "800", "color": "#18344b"}),
-                    html.Div(property_subtitle, style={"fontSize": "10px", "color": "#718096"}),
-                ], style={"padding": "12px 14px", "borderBottom": "1px solid #e5eaf0"}),
-                html.Div([
-                    html.Table([
-                        html.Thead(html.Tr([
-                            html.Th(label) for label in
-                            ("BUDGET ID", "FISCAL YEAR", "STATUS", "BUDGET AMOUNT", "BUDGET OWNER")
-                        ])),
-                        html.Tbody(table_rows),
-                    ], style={"width": "100%", "fontSize": "10px", "borderCollapse": "collapse"}),
-                ], style={"padding": "0 14px 10px", "overflowX": "auto"}),
-            ], style={"background": "white", "border": "1px solid #e0e6eb",
-                      "borderRadius": "11px", "marginBottom": "12px",
-                      "boxShadow": "0 2px 7px rgba(20,45,70,.04)"}))
+        def status_pill(label, color, background):
+            amount = sum(float(r.get("budget_amount") or 0) for r in records
+                         if str(r.get("budget_status") or "").casefold() == label.casefold())
+            suffix = " " + format(amount / 1000000, ".1f") + "M" if label in ("Approved", "Draft") else ""
+            return dcc.Link([
+                html.Span(str(counts.get(label, 0)), style={"background": "white", "border": "1px solid #dce4eb",
+                    "borderRadius": "50%", "padding": "3px 7px", "marginRight": "6px", "fontWeight": "800"}),
+                label + suffix
+            ], href=get_relative_path("/budget-planning") + ("" if label == "All" else "?status=" + label.replace(" ", "%20")),
+                style={"display": "inline-flex", "alignItems": "center", "padding": "5px 9px",
+                       "borderRadius": "18px", "background": background, "color": color, "fontSize": "10px",
+                       "fontWeight": "700", "textDecoration": "none", "border": "1px solid #edf0f3"})
 
-        if not sections:
-            content = dbc.Alert(
-                f"No existing budgets were found for FY{fiscal_year}.",
-                color="info", className="mb-0"
-            )
-        else:
-            content = html.Div(sections)
+        columns = [
+            {"name": "BUDGET ID", "id": "budget_id_label"},
+            {"name": "NAME", "id": "budget_name"},
+            {"name": "PRACTICE", "id": "practice"},
+            {"name": "DELIVERY CENTRE", "id": "delivery_centre"},
+            {"name": "OWNER", "id": "owner_name"},
+            {"name": "LOCK", "id": "locked"},
+            {"name": "CREATED BY", "id": "created_by"},
+            {"name": "MODIFIED BY", "id": "modified_by"},
+            {"name": "SCENARIO", "id": "scenario"},
+            {"name": "VER.", "id": "version"},
+            {"name": "STATUS", "id": "budget_status"},
+            {"name": "BUDGET", "id": "budget_amount", "type": "numeric", "format": {"specifier": "$,.0f"}},
+        ]
         return html.Div([
+            dcc.Store(id="budget-planning-records", data=records),
             html.Div([
-                dcc.Link("← Back to Dashboard", href=get_relative_path("/"),
-                         style={"fontSize": "11px", "color": "#17618f", "textDecoration": "none"}),
-                html.H3("Existing Budgets", style={"fontSize": "21px", "fontWeight": "800",
-                                                    "color": "#173c59", "margin": "12px 0 3px"}),
-                html.Div(f"FY{fiscal_year} · {len(budgets)} budget record(s) across {len(grouped)} properties",
-                         style={"fontSize": "11px", "color": "#718096", "marginBottom": "16px"}),
-            ]),
-            content,
-        ], style=page_style)
+                html.Div("PLAN", style={"fontSize": "9px", "fontWeight": "800", "color": "#56738a"}),
+                html.H3("Budget Planning", style={"fontSize": "21px", "fontWeight": "800", "color": "#183b56", "margin": "0 0 3px"}),
+                html.Div("Create, version and submit budgets. Approved budgets are never overwritten.",
+                         style={"fontSize": "10px", "color": "#718096"}),
+            ], style={"margin": "4px 0 14px"}),
+            html.Div([
+                dcc.Dropdown(id="budget-fiscal-year-filter",
+                    options=[{"label": "FY" + str(fiscal_year), "value": fiscal_year}],
+                    value=fiscal_year, clearable=False, searchable=False,
+                    style={"width": "140px", "fontSize": "10px"}),
+                dcc.Dropdown(id="budget-period-top-filter",
+                    options=[{"label": x, "value": x} for x in sorted({str(r.get("budget_period") or "Full year") for r in records})],
+                    placeholder="Budget period: Full year", clearable=True, style={"width": "175px", "fontSize": "10px"}),
+                dcc.Dropdown(id="budget-business-unit-filter",
+                    options=[{"label": x, "value": x} for x in sorted({str(r.get("business_unit") or "All business units") for r in records})],
+                    placeholder="Business unit: All business units", clearable=True, style={"width": "205px", "fontSize": "10px"}),
+                dcc.Dropdown(id="budget-property-filter",
+                    options=[{"label": str(r.get("property_name") or "—"), "value": str(r.get("property_id"))} for r in records],
+                    placeholder="Property: All property", clearable=True, searchable=True, style={"width": "190px", "fontSize": "10px"}),
+                dbc.Button("▤ Views", color="light", outline=True, size="sm", className="ms-auto"),
+            ], style={"display": "flex", "gap": "9px", "flexWrap": "wrap", "alignItems": "center", "marginBottom": "14px"}),
+            html.Div([
+                html.Div([
+                    html.Div([
+                        html.Div("Budgets · FY" + str(fiscal_year), style={"fontSize": "13px", "fontWeight": "800", "color": "#18344b"}),
+                        html.Div("Official approved budget $" + format(sum(float(r.get("budget_amount") or 0) for r in records if r.get("budget_status") == "Approved"), ",.0f") + " · only Approved budgets with the Base scenario feed dashboards, variance and forecasts.",
+                                 style={"fontSize": "9px", "color": "#718096"}),
+                    ]),
+                    html.Div([
+                        dbc.Button("↻ Roll forward from FY2025", id="budget-roll-forward", color="light", outline=True, size="sm", className="me-2"),
+                        dbc.Button("▤ Start from an estimate", id="budget-start-estimate", color="light", outline=True, size="sm", className="me-2"),
+                        dbc.Button("+ New budget", id="budget-planning-new", color="primary", size="sm"),
+                    ], style={"display": "flex", "alignItems": "center", "flexWrap": "wrap"}),
+                ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "12px",
+                          "padding": "14px 16px", "borderBottom": "1px solid #e5eaf0"}),
+                html.Div([
+                    html.Div([
+                        status_pill("All", "#526579", "#f2f5f8"),
+                        status_pill("Approved", "#28744b", "#e9f5ed"),
+                        status_pill("In review", "#28628b", "#eaf3fa"),
+                        status_pill("Draft", "#536171", "#edf1f5"),
+                        status_pill("Rejected", "#aa3932", "#fceeed"),
+                        status_pill("Archived", "#596579", "#eef1f6"),
+                    ], style={"display": "flex", "gap": "7px", "flexWrap": "wrap", "marginBottom": "12px"}),
+                    html.Div([
+                        dcc.Input(id="budget-planning-search", type="search", placeholder="⌕  Search...",
+                            debounce=True, style={"height": "34px", "width": "175px", "fontSize": "10px",
+                                "border": "1px solid #d6dfe7", "borderRadius": "7px", "padding": "6px 9px"}),
+                        dcc.Dropdown(id="budget-practice-filter",
+                            options=[{"label": x, "value": x} for x in sorted({str(r.get("practice") or "—") for r in records})],
+                            placeholder="Practice: All", clearable=True, searchable=True, style={"width": "145px", "fontSize": "10px"}),
+                        dcc.Dropdown(id="budget-scenario-filter",
+                            options=[{"label": x, "value": x} for x in sorted({str(r.get("scenario") or "Base") for r in records})],
+                            placeholder="Scenario: All", clearable=True, style={"width": "145px", "fontSize": "10px"}),
+                        dcc.Dropdown(id="budget-delivery-filter",
+                            options=[{"label": x, "value": x} for x in sorted({str(r.get("delivery_centre") or "—") for r in records})],
+                            placeholder="Delivery Centre: All", clearable=True, searchable=True, style={"width": "160px", "fontSize": "10px"}),
+                        dcc.Dropdown(id="budget-period-filter",
+                            options=[{"label": x, "value": x} for x in sorted({str(r.get("budget_period") or "Full year") for r in records})],
+                            placeholder="Budget period: All", clearable=True, style={"width": "145px", "fontSize": "10px"}),
+                        html.Button([html.Span("⇩", style={"marginRight": "5px"}), "CSV"],
+                            id="budget-planning-csv", n_clicks=0,
+                            style={"marginLeft": "auto", "height": "34px", "padding": "5px 12px",
+                                "border": "1px solid #d6dfe7", "borderRadius": "7px", "background": "white",
+                                "color": "#173f5f", "fontSize": "10px", "fontWeight": "700"}),
+                        dcc.Download(id="budget-planning-download"),
+                    ], style={"display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap"}),
+                    html.Div(id="budget-planning-count", style={"fontSize": "9px", "color": "#718096", "marginTop": "10px"}),
+                    dash_table.DataTable(
+                        id="budget-planning-table", data=records, columns=columns,
+                        page_action="native", page_current=0, page_size=10,
+                        sort_action="native", sort_mode="single",
+                        style_table={"overflowX": "auto", "width": "100%"},
+                        style_header={"backgroundColor": "#17496b", "color": "white", "fontSize": "9px",
+                            "fontWeight": "800", "padding": "12px 9px", "textAlign": "left",
+                            "whiteSpace": "nowrap", "border": "0"},
+                        style_cell={"fontSize": "10px", "padding": "11px 9px", "color": "#253746",
+                            "borderBottom": "1px solid #e8edf1", "whiteSpace": "normal", "height": "auto",
+                            "minWidth": "75px", "maxWidth": "190px"},
+                        style_data_conditional=[
+                            {"if": {"row_index": "odd"}, "backgroundColor": "#fbfcfd"},
+                            {"if": {"column_id": "budget_id_label"}, "fontWeight": "700", "color": "#315b78"},
+                            {"if": {"column_id": "budget_status", "filter_query": '{budget_status} = "Approved"'},
+                             "color": "#28744b", "fontWeight": "700"},
+                            {"if": {"column_id": "budget_status", "filter_query": '{budget_status} = "Rejected"'},
+                             "color": "#b33b35", "fontWeight": "700"},
+                        ],
+                    ),
+                ], style={"padding": "14px 16px"}),
+            ], style={"background": "white", "border": "1px solid #e0e6eb", "borderRadius": "12px",
+                      "boxShadow": "0 2px 7px rgba(20,45,70,.04)", "overflow": "hidden"}),
+            html.Div(id="budget-planning-action-message", style={"fontSize": "10px", "color": "#718096", "marginTop": "8px"}),
+        ], style={"background": "#f3f6f9", "minHeight": "100vh", "fontFamily": "Arial, sans-serif",
+                  "padding": "14px", "maxWidth": "1600px", "margin": "0 auto"})
     except Exception as exc:
         return html.Div([
-            dcc.Link("← Back to Dashboard", href=get_relative_path("/"),
-                     style={"fontSize": "11px", "color": "#17618f", "textDecoration": "none"}),
-            html.H3("Existing Budgets", style={"color": "#173c59"}),
-            dbc.Alert(
-                ["Unable to load existing budgets from Unity Catalog. Check app table permissions. ",
-                 html.Code(str(exc))],
-                color="danger",
-            ),
-        ], style=page_style)
+            html.H3("Budget Planning", style={"color": "#173c59"}),
+            dbc.Alert(["Unable to load budgets from Unity Catalog. Check app table permissions. ", html.Code(str(exc))], color="danger"),
+        ], style={"padding": "22px", "background": "#f3f6f9", "minHeight": "100vh"})
+
+
 
 
 # Keep the original property dashboard as-is and route the new page separately.
@@ -382,8 +432,8 @@ def display_app_page(pathname, search):
     if normalized_path in ("/new-budget", "new-budget") or normalized_path.endswith("/new-budget"):
         from new_budget import layout as new_budget_layout
         return new_budget_layout()
-    if normalized_path in ("/existing-budgets", "existing-budgets") or normalized_path.endswith("/existing-budgets"):
-        return existing_budgets_layout()
+    if normalized_path in ("/existing-budgets", "existing-budgets", "/budget-planning", "budget-planning") or normalized_path.endswith(("/existing-budgets", "/budget-planning")):
+        return existing_budgets_layout(search or "")
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
         from executive_summary import layout as executive_summary_layout
         return executive_summary_layout()
