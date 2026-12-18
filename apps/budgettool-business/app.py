@@ -444,7 +444,7 @@ def filter_alerts_table(records, search, severity, status, alert_type, action_st
             continue
         if severity and record.get("severity") != severity:
             continue
-        if alert_type and record.get("type") != alert_type:
+        if alert_type and alert_type != "__all__" and record.get("type") != alert_type:
             continue
         if search:
             term = search.strip().casefold()
@@ -524,7 +524,7 @@ def change_alerts_page(_first, _prev, _next, _last, search, severity, status, al
             continue
         if severity and record.get("severity") != severity:
             continue
-        if alert_type and record.get("type") != alert_type:
+        if alert_type and alert_type != "__all__" and record.get("type") != alert_type:
             continue
         if search:
             term = search.strip().casefold()
@@ -591,7 +591,7 @@ def download_alerts_csv(_clicks, records, search, severity, status, alert_type, 
             continue
         if severity and record.get("severity") != severity:
             continue
-        if alert_type and record.get("type") != alert_type:
+        if alert_type and alert_type != "__all__" and record.get("type") != alert_type:
             continue
         if search:
             term = search.strip().casefold()
