@@ -118,27 +118,22 @@ def layout(product=None):
     table = html.Div([
         html.Div([html.Div("Alerts",style={"fontSize":"10px","fontWeight":"800","color":NAVY}),
                   html.Div(f"{len(alerts)} total · {len(alerts)} open{product_label}",style={"fontSize":"7px","color":MUTED})]),
-        dash_table.DataTable(
-            id="control-alerts-table",
-            columns=[{"name":"SEVERITY","id":"severity"},{"name":"ALERT & EXPLANATION","id":"alert"},
-                     {"name":"BUSINESS UNIT","id":"business_unit"},{"name":"FINANCIAL IMPACT","id":"impact"},
-                     {"name":"STATUS","id":"status"},{"name":"ACTION","id":"action"}],
-            data=[{"severity":a["severity"],"alert":a["title"]+" — "+a["explanation"],
-                   "business_unit":a["business_unit"],"impact":a["financial_impact"],
-                   "status":"Open","action":a["action"]} for a in alerts],
-            sort_action="native",filter_action="native",page_action="native",page_size=10,
-            export_format="csv",export_headers="display",
-            style_table={"overflowX":"auto","marginTop":"9px"},
-            style_header={"backgroundColor":NAVY,"color":"white","fontSize":"7px","fontWeight":"800",
-                          "padding":"8px","whiteSpace":"nowrap","border":"none"},
-            style_cell={"fontSize":"8px","padding":"8px","whiteSpace":"normal","border":"none",
-                        "borderBottom":f"1px solid {BORDER}","color":"#34495e","textAlign":"left",
-                        "minWidth":"90px","maxWidth":"300px"},
-            style_cell_conditional=[{"if":{"column_id":"alert"},"minWidth":"360px","width":"44%"},
-                                    {"if":{"column_id":"impact"},"textAlign":"right"},
-                                    {"if":{"column_id":"action"},"minWidth":"100px"}],
-            style_data_conditional=[{"if":{"row_index":"odd"},"backgroundColor":"#fbfcfd"}],
-        ),
+        html.Div([
+            dcc.Input(id="alerts-search", type="text", placeholder="Search alerts...",
+                      style={"fontSize":"8px","padding":"6px 8px","border":f"1px solid {BORDER}","borderRadius":"6px","width":"180px"}),
+            dcc.Dropdown(id="alerts-severity-filter", options=[{"label":x,"value":x} for x in ["Critical","Warning"]],
+                         placeholder="Severity: All", clearable=True, style={"fontSize":"8px","width":"125px"}),
+            dcc.Dropdown(id="alerts-status-filter", options=[{"label":"Open","value":"Open"},{"label":"Acknowledged","value":"Acknowledged"},{"label":"Dismissed","value":"Dismissed"}],
+                         placeholder="Status: All", clearable=True, style={"fontSize":"8px","width":"125px"}),
+            dcc.Dropdown(id="alerts-type-filter", options=[{"label":x,"value":x} for x in sorted({a["type"] for a in alerts})],
+                         placeholder="Type: All", clearable=True, style={"fontSize":"8px","width":"150px"}),
+        ],style={"display":"flex","gap":"7px","flexWrap":"wrap","marginTop":"10px","marginBottom":"9px"}),
+        html.Div(id="alerts-list", children=html.Table([
+            html.Thead(html.Tr([html.Th(x,style={"background":NAVY,"color":"white","fontSize":"7px","padding":"8px","textAlign":"left"}) for x in ["SEVERITY","ALERT & EXPLANATION","BUSINESS UNIT","FINANCIAL IMPACT","STATUS / ACTION"]])),
+            html.Tbody(table_rows)
+        ]),style={"overflowX":"auto"}),
+        html.Div("Use the controls above to narrow the alerts. Acknowledge and Dismiss update the current app session.",
+                 style={"fontSize":"7px","color":MUTED,"marginTop":"7px"}),
     ],style={**PANEL,"padding":"12px","marginTop":"10px"})
     return html.Div([
         dcc.Store(id="alerts-action-state", data={}),
