@@ -51,6 +51,7 @@ def get_budget_planning_records(fiscal_year=2026):
         record["modified_by"] = record.get("owner_name") or "—"
         record["locked"] = "—"
         record["budget_id_label"] = "BUD-" + str(record.get("budget_id") or "")
+        record["actions"] = "[View](/property/" + str(record.get("property_id") or "") + ") · [New budget](/new-budget)"
         record["budget_amount"] = float(record.get("budget_amount") or 0)
         result.append(record)
     return result
