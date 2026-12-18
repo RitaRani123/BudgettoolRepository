@@ -430,8 +430,9 @@ def show_alert_action_status(action_state, status_ids):
     Input("alerts-status-filter", "value"),
     Input("alerts-type-filter", "value"),
     Input("alerts-action-state", "data"),
+    Input("alerts-sort-state", "data"),
 )
-def filter_alerts_table(records, search, severity, status, alert_type, action_state):
+def filter_alerts_table(records, search, severity, status, alert_type, action_state, sort_state):
     from alerts_recommendations import build_alert_table
     visible = []
     action_state = action_state or {}
@@ -450,7 +451,38 @@ def filter_alerts_table(records, search, severity, status, alert_type, action_st
             if term not in searchable.casefold():
                 continue
         visible.append(record)
-    return build_alert_table(visible, action_state)
+    sort_state = sort_state or {"column": "severity", "direction": "asc"}
+    sort_column = sort_state.get("column", "severity")
+    visible.sort(
+        key=lambda row: (
+            action_state.get(str(row.get("id")), row.get("status", "Open")).casefold()
+            if sort_column == "status" else
+            float(row.get("financial_impact") or 0)
+            if sort_column == "financial_impact" else
+            str(row.get(sort_column) or "").casefold()
+        ),
+        reverse=(sort_state.get("direction") == "desc"),
+    )
+    return build_alert_table(visible, action_state, sort_state)
+
+
+@dash_app.callback(
+    Output("alerts-sort-state", "data"),
+    Input({"type": "alert-sort", "column": ALL}, "n_clicks"),
+    State("alerts-sort-state", "data"),
+    prevent_initial_call=True,
+)
+def update_alert_sort(_clicks, current_sort):
+    triggered = ctx.triggered_id
+    if not isinstance(triggered, dict) or not ctx.triggered:
+        return no_update
+    click_value = ctx.triggered[0].get("value")
+    if not isinstance(click_value, (int, float)) or click_value < 1:
+        return no_update
+    column = triggered.get("column")
+    current_sort = current_sort or {"column": "severity", "direction": "asc"}
+    direction = "desc" if current_sort.get("column") == column and current_sort.get("direction") == "asc" else "asc"
+    return {"column": column, "direction": direction}
 
 
 @dash_app.callback(
