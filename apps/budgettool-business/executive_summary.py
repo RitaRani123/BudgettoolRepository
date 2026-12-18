@@ -153,25 +153,63 @@ def layout():
         bargap=.28, bargroupgap=.08,
     )
 
+    # Build the attention panel at product level, not as a property review list.
+    # Each item is based on the current Unity Catalog-backed segment aggregates.
     attention_rows = []
-    for prop in attention_properties[:8]:
-        status = str(prop.get("status") or "Review")
-        status_color = "#b42318" if status in ("Rejected", "No budget") else "#9a6700"
-        attention_rows.append(html.Div([
-            html.Div([
-                html.Div(str(prop.get("name") or "Property"),
-                         style={"fontSize": "8px", "fontWeight": "700", "color": "#34495e"}),
-                html.Div(f"{status} · {prop.get('detail') or 'Review budget status'}",
-                         style={"fontSize": "7px", "color": MUTED}),
-            ], style={"minWidth": "0", "display": "flex", "flexDirection": "column", "gap": "2px"}),
-            dcc.Link("View", href=get_relative_path(f"/property/{prop.get('property_id')}"),
-                     style={"fontSize": "7px", "fontWeight": "700", "color": BLUE,
-                            "border": f"1px solid {BORDER}", "borderRadius": "5px",
-                            "padding": "3px 8px", "textDecoration": "none"}),
-        ], style={"display": "flex", "alignItems": "center", "justifyContent": "space-between",
-                  "gap": "8px", "padding": "6px 7px", "marginBottom": "5px",
-                  "borderLeft": f"3px solid {status_color}", "background": "#f7f9fb",
-                  "borderRadius": "5px"}))
+    for name in segment_names:
+        item = segments[name]
+        first_property = item["properties"][0] if item["properties"] else {}
+        property_id = first_property.get("property_id")
+        view_link = (
+            dcc.Link("View →", href=get_relative_path(f"/property/{property_id}"),
+                     style={"fontSize": "8px", "fontWeight": "700", "color": BLUE,
+                            "border": f"1px solid {BORDER}", "borderRadius": "6px",
+                            "padding": "4px 9px", "textDecoration": "none",
+                            "whiteSpace": "nowrap"})
+            if property_id else html.Span("View", style={"fontSize": "8px", "color": MUTED})
+        )
+
+        def add_attention(message, kind="warning", icon="↗"):
+            critical = kind == "critical"
+            accent = "#c62828" if critical else "#d99a36"
+            background = "#fff3f2" if critical else "#fff9ed"
+            attention_rows.append(html.Div([
+                html.Div([
+                    html.Span(icon, style={"fontSize": "11px", "fontWeight": "800",
+                                           "color": accent, "width": "16px",
+                                           "minWidth": "16px", "textAlign": "center"}),
+                    html.Span(message, style={"fontSize": "8px", "fontWeight": "600",
+                                              "color": "#34495e", "lineHeight": "1.25"}),
+                ], style={"display": "flex", "alignItems": "center", "gap": "7px",
+                          "minWidth": "0", "flex": "1"}),
+                view_link,
+            ], style={"display": "flex", "alignItems": "center", "justifyContent": "space-between",
+                      "gap": "8px", "minHeight": "32px", "padding": "5px 7px",
+                      "marginBottom": "5px", "borderLeft": f"3px solid {accent}",
+                      "background": background, "borderRadius": "6px"}))
+
+        if item["alerts"] > 0:
+            add_attention(
+                f"{name} has {item['alerts']} critical alert"
+                f"{'s' if item['alerts'] != 1 else ''}: Forecast overrun",
+                "critical", "✖",
+            )
+
+        if item["pending"] > 0:
+            add_attention(
+                f"{name} has {item['pending']} approval"
+                f"{'s' if item['pending'] != 1 else ''} awaiting review",
+                "warning", "⌛",
+            )
+
+        delta = item["forecast"] - item["budget"]
+        variance_pct = (delta / item["budget"] * 100) if item["budget"] else 0
+        if delta > 0 and item["budget"] > 0:
+            add_attention(
+                f"{name} is forecast +{variance_pct:.1f}% vs approved "
+                f"(+{_money(delta, True)})",
+                "warning", "↗",
+            )
 
     segment_cards = []
     product_icons = {
@@ -310,13 +348,13 @@ def layout():
             dbc.Row([
                 dbc.Col(_panel("Budget, actual and forecast by product",
                                dcc.Graph(figure=chart, config={"displayModeBar": False},
-                                         style={"height": "230px"}),
+                                         style={"height": "260px"}),
                                "Approved/planned budget compared with actual and year-end forecast"), xs=12, lg=7),
-                dbc.Col(_panel("Needs attention across portfolio",
-                               attention_rows or [html.Div("No properties currently require attention.",
+                dbc.Col(_panel("Needs attention across products",
+                               attention_rows or [html.Div("No products currently require attention.",
                                    style={"fontSize": "8px", "color": MUTED, "padding": "8px"})],
-                               f"{len(attention_properties)} properties need review"), xs=12, lg=5),
-            ], className="g-2 mb-3 align-items-start"),
+                               f"{len(attention_rows)} items"), xs=12, lg=5),
+            ], className="g-2 mb-3 align-items-stretch"),
             html.Div([
                 html.Div("PRODUCTS", style={"fontSize": "8px", "fontWeight": "800",
                          "letterSpacing": ".6px", "color": MUTED, "marginBottom": "7px"}),
