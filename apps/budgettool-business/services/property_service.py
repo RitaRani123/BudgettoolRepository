@@ -25,12 +25,17 @@ def get_properties(fiscal_year=2026):
         FROM {CATALOG_SCHEMA}.budget_actuals x
         INNER JOIN {CATALOG_SCHEMA}.budgets b ON x.budget_id = b.budget_id
         WHERE b.fiscal_year = {int(fiscal_year)}
+          AND b.budget_status = 'Approved'
         GROUP BY x.property_id
     ),
     forecast_rollup AS (
-        SELECT property_id, SUM(forecast_year_end) AS forecast_year_end
-        FROM {CATALOG_SCHEMA}.budget_forecasts
-        WHERE fiscal_year = {int(fiscal_year)} GROUP BY property_id
+        SELECT f.property_id, SUM(f.forecast_year_end) AS forecast_year_end
+        FROM {CATALOG_SCHEMA}.budget_forecasts f
+        INNER JOIN {CATALOG_SCHEMA}.budgets b ON f.budget_id = b.budget_id
+        WHERE b.fiscal_year = {int(fiscal_year)}
+          AND f.fiscal_year = {int(fiscal_year)}
+          AND b.budget_status = 'Approved'
+        GROUP BY f.property_id
     ),
     approval_latest AS (
         SELECT property_id, MAX_BY(comments, updated_date) AS comments
