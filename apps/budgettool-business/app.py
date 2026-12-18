@@ -645,25 +645,106 @@ def apply_new_budget_scope_filters(fiscal_year, business_unit, scoped_property, 
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
+    Input("save-new-budget-bottom", "n_clicks"),
+    Input("save-new-budget-draft-top", "n_clicks"),
+    Input("save-new-budget-draft-bottom", "n_clicks"),
     State("new-budget-property", "value"),
     State("new-budget-fiscal-year", "value"),
-    State("total-expenses-value", "children"),
     State("new-budget-owner", "value"),
-    State("new-budget-currency", "value"),
+    State("new-budget-name", "value"),
+    State("new-budget-function", "value"),
+    State("new-budget-scenario", "value"),
+    State("new-budget-period", "value"),
+    State("new-budget-assumptions", "value"),
+    State("new-budget-notes", "value"),
+    State("new-budget-cost-center", "value"),
+    State("new-budget-tier", "value"),
+    State("new-budget-property-type", "value"),
+    State("new-budget-management-contract-ref", "value"),
+    State("new-budget-owning-entity", "value"),
+    State("new-budget-filter-fiscal-year", "value"),
+    State("new-budget-filter-period", "value"),
+    State("new-budget-filter-business-unit", "value"),
+    State("new-budget-filter-property", "value"),
+    State({"type": "budget-line-category", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-description", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-qty", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-unit-cost", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-amount", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-phasing", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-category", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-description", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-qty", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-unit-cost", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-amount", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-phasing", "kind": "revenue", "index": ALL}, "value"),
     prevent_initial_call=True,
 )
-def save_new_budget(_clicks, property_id, fiscal_year, amount_text, owner, currency):
-    from services.budget_service import create_budget
+def save_new_budget(
+    _save_top, _save_bottom, _draft_top, _draft_bottom,
+    property_id, fiscal_year, owner, budget_name, budget_function, scenario,
+    budget_period, assumptions, notes, cost_center, tier, property_type,
+    management_contract_ref, owning_entity, scope_fiscal_year, scope_period,
+    business_unit, scope_property,
+    exp_categories, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing,
+    rev_categories, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing,
+):
+    from services.budget_service import save_budget
+
+    def collect_lines(categories, descriptions, quantities, unit_costs, amounts, phasings):
+        result = []
+        count = max(len(categories or []), len(descriptions or []), len(quantities or []),
+                    len(unit_costs or []), len(amounts or []), len(phasings or []))
+        for i in range(count):
+            get = lambda values, default=None: values[i] if values and i < len(values) else default
+            category = get(categories)
+            description = get(descriptions)
+            quantity = get(quantities, 1)
+            unit_cost = get(unit_costs)
+            amount = get(amounts)
+            phasing = get(phasings, "Even")
+            if all(value in (None, "") for value in (category, description, unit_cost, amount)):
+                continue
+            qty_value = float(quantity or 0)
+            unit_value = float(unit_cost or 0)
+            amount_value = float(amount) if amount not in (None, "") else qty_value * unit_value
+            result.append({
+                "category": category, "description": description,
+                "quantity": qty_value, "unit_cost": unit_value,
+                "amount": amount_value, "phasing": phasing or "Even",
+            })
+        return result
+
     try:
-        amount = float(str(amount_text or "").replace("$", "").replace(",", "").strip() or 0)
-        create_budget(
+        triggered = ctx.triggered_id
+        is_draft = triggered in ("save-new-budget-draft-top", "save-new-budget-draft-bottom")
+        expense_lines = collect_lines(exp_categories, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing)
+        revenue_lines = collect_lines(rev_categories, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing)
+        saved_id = save_budget(
             property_id=property_id,
-            fiscal_year=fiscal_year,
-            amount=amount,
+            fiscal_year=scope_fiscal_year or fiscal_year,
             owner_name=owner,
-            currency=currency,
+            budget_name=budget_name,
+            amount=sum(line["amount"] for line in expense_lines),
+            status="Draft" if is_draft else "In review",
+            currency="USD",
+            budget_function=budget_function,
+            scenario=scenario,
+            budget_period=budget_period,
+            assumptions=assumptions,
+            notes=notes,
+            cost_center=cost_center,
+            tier=tier,
+            property_type=property_type,
+            management_contract_ref=management_contract_ref,
+            owning_entity=owning_entity,
+            scope_period=scope_period,
+            business_unit=business_unit,
+            scope_property=scope_property,
+            expense_lines=expense_lines,
+            revenue_lines=revenue_lines,
         )
-        return get_relative_path("/") + "?budget_created=1", ""
+        return get_relative_path("/") + f"?budget_created=1&budget_id={saved_id}", ""
     except Exception as exc:
         return no_update, dbc.Alert(
             f"Unable to save budget: {exc}", color="danger", className="mt-3"
