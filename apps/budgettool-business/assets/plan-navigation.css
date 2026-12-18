@@ -137,3 +137,57 @@
 .dashboard-nav-dropdown:focus-within .dashboard-nav-menu {
   display: block;
 }
+
+
+/* Reliable Dashboard hover menu: bridge the trigger-to-menu gap. */
+.dashboard-nav-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 3000;
+}
+.dashboard-nav-dropdown::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+  display: none;
+}
+.dashboard-nav-dropdown:hover::after,
+.dashboard-nav-dropdown:focus-within::after {
+  display: block;
+}
+.dashboard-nav-trigger {
+  min-height: 38px;
+  box-sizing: border-box;
+}
+.dashboard-nav-menu {
+  top: 100%;
+  margin-top: 7px;
+  visibility: hidden;
+  opacity: 0;
+  display: block;
+  pointer-events: none;
+  transition: opacity .12s ease, visibility .12s ease;
+}
+.dashboard-nav-dropdown:hover .dashboard-nav-menu,
+.dashboard-nav-dropdown:focus-within .dashboard-nav-menu {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+.dashboard-nav-dropdown:hover > .dashboard-nav-trigger,
+.dashboard-nav-dropdown:focus-within > .dashboard-nav-trigger {
+  background: #fff;
+  color: #18344b;
+}
+.dashboard-nav-arrow {
+  transform: rotate(0deg);
+  transition: transform .18s ease;
+}
+.dashboard-nav-dropdown:hover .dashboard-nav-arrow,
+.dashboard-nav-dropdown:focus-within .dashboard-nav-arrow {
+  transform: rotate(180deg);
+}
