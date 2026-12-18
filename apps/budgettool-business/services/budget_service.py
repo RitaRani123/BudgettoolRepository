@@ -16,6 +16,46 @@ def get_budgets(fiscal_year=2026, property_id=None):
     return query_rows(f"SELECT * FROM {TABLE} WHERE " + " AND ".join(where) + " ORDER BY property_id, budget_id")
 
 
+def get_budget_planning_records(fiscal_year=2026):
+    """Return budget headers enriched with property and planning metadata."""
+    from database.databricks_connection import query_rows
+    rows = query_rows(
+        "SELECT b.budget_id, b.property_id, b.fiscal_year, b.budget_amount, "
+        "b.budget_status, b.owner_name, b.currency, "
+        "p.property_name, p.property_type, p.city, "
+        "d.budget_name, d.budget_function, d.scenario, d.budget_period, "
+        "d.business_unit, d.created_at "
+        "FROM budget_catalog.budget_schema.budgets b "
+        "LEFT JOIN budget_catalog.budget_schema.properties p "
+        "ON b.property_id = p.property_id AND b.fiscal_year = p.fiscal_year "
+        "LEFT JOIN budget_catalog.budget_schema.budget_details d "
+        "ON b.budget_id = d.budget_id "
+        "WHERE b.fiscal_year = " + str(int(fiscal_year)) +
+        " ORDER BY b.budget_id DESC"
+    )
+    result = []
+    for row in rows:
+        record = dict(row)
+        record["budget_name"] = record.get("budget_name") or (
+            (record.get("property_name") or "Property") + " – FY" + str(record.get("fiscal_year") or fiscal_year) + " Operating Budget"
+        )
+        record["practice"] = record.get("budget_function") or record.get("property_type") or "Property operations"
+        record["delivery_centre"] = (
+            (record.get("city") or "—") + " Delivery Centre"
+            if record.get("city") else "—"
+        )
+        record["scenario"] = record.get("scenario") or "Base"
+        record["budget_period"] = record.get("budget_period") or "Full year"
+        record["version"] = "v1"
+        record["created_by"] = record.get("owner_name") or "—"
+        record["modified_by"] = record.get("owner_name") or "—"
+        record["locked"] = "—"
+        record["budget_id_label"] = "BUD-" + str(record.get("budget_id") or "")
+        record["budget_amount"] = float(record.get("budget_amount") or 0)
+        result.append(record)
+    return result
+
+
 def _clean_lines(lines, label, allow_incomplete=False):
     cleaned = []
     for number, line in enumerate(lines or [], start=1):
