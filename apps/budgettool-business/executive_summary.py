@@ -301,6 +301,7 @@ def layout():
 
     return html.Div([
         html.Div([
+            html.Div(id="welcome-greeting", style={"display": "none"}),
             html.Div([
                 html.Span("▣", style={"fontSize": "21px", "color": "#8cc5e9", "marginRight": "8px"}),
                 html.Div([
@@ -313,7 +314,7 @@ def layout():
                 html.Span("Executive Dashboard", className="executive-nav-active"),
                 dcc.Link("Plan", href=get_relative_path("/new-budget"), className="executive-nav-link"),
             ], style={"display": "flex", "alignItems": "center", "gap": "15px"}),
-            html.Div("◉  Demo Administrator", style={"fontSize": "9px", "fontWeight": "600", "color": "white"}),
+            html.Div("◉  Workspace user", id="authenticated-user-name", style={"fontSize": "9px", "fontWeight": "600", "color": "white"}),
         ], style={"height": "43px", "background": "#102f4b", "display": "flex",
                   "alignItems": "center", "justifyContent": "space-between", "padding": "0 16px",
                   "gap": "12px", "flexWrap": "wrap"}),
