@@ -815,8 +815,8 @@ def download_alerts_csv(_clicks, records, search, severity, status, alert_type, 
     Input("app-url", "pathname"),
 )
 def display_authenticated_user(_pathname):
-    username = _get_logged_in_username()
-    return f"Good morning, {username}!", f"◉  {username}"
+    username = _get_logged_in_username().title()
+    return f"Good Morning, {username}!", f"◉  {username}"
 
 
 @dash_app.callback(
