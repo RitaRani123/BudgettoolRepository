@@ -46,7 +46,7 @@ def get_rows(fiscal_year=None):
                p.property_manager, b.budget_linked,
                m.rentable_area_sq_ft, m.units_suites, m.occupancy_pct,
                m.energy_consumption_kwh, m.maintenance_requests,
-               m.lease_renewals, m.outlook_pct, m.updated_at
+               m.lease_renewals, m.outlook_pct, m.volume_factor_vs_plan, m.updated_at
         FROM {SCHEMA}.properties p
         LEFT JOIN {SCHEMA}.property_metrics m
           ON p.property_id = m.property_id AND m.fiscal_year = {year}
