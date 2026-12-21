@@ -162,7 +162,7 @@ def layout():
                     ],style={**card,"padding":"0","marginTop":"10px","height":"100%","minHeight":"250px","display":"flex","flexDirection":"column"}),md=6),
                 ],className="g-2",align="stretch",style={"alignItems":"stretch"}),
                 html.Div([html.Div("Calculation detail  ·  Formulas applied before assumptions",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-calculation-detail",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
-                html.Div([html.Div("Monthly distribution",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-monthly-distribution",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),
+                html.Div([html.Div([html.Span("Savings opportunities",style={"fontSize":"11px","fontWeight":"800"}),html.Span("RULE-BASED",style={"fontSize":"8px","fontWeight":"800","color":"#245b7d","background":"#e8f1f8","padding":"4px 7px","borderRadius":"12px","marginLeft":"8px"})],style={"padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-savings-opportunities",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),
             ]),
         ],style={"display":"grid","gridTemplateColumns":"minmax(350px,.9fr) minmax(480px,1.1fr)","gap":"12px","padding":"8px","alignItems":"start"}),
     ],style={"background":"#f4f7fa","minHeight":"100vh","fontFamily":"Inter,Arial,sans-serif","color":INK})
@@ -196,7 +196,7 @@ def register_callbacks(app):
         Output("estimator-warning","children"),Output("estimator-method-note","children"),
         Output("estimator-category-breakdown","children"),Output("estimator-cost-center-breakdown","children"),
         Output("estimator-cost-drivers","children"),Output("estimator-calculation-detail","children"),
-        Output("estimator-monthly-distribution","children"),Output("estimator-result-store","data"),
+        Output("estimator-savings-opportunities","children"),Output("estimator-result-store","data"),
         Input("estimator-property","value"),Input("estimator-method","value"),Input("estimator-spread","value"),
         Input("estimator-inflation","value"),Input("estimator-unit-change","value"),
         Input("estimator-volume-change","value"),Input("estimator-headcount-change","value"),
@@ -415,6 +415,57 @@ def register_callbacks(app):
             values=[total*w/sum(weights) for w in weights]
             peak=max(values) or 1
             monthly=html.Div([html.Div([html.Div(m,style={"fontSize":"8px","color":MUTED}),html.Div(html.Div(style={"height":format(v/peak*100,".0f")+"%","background":"#397da5","width":"100%"}),style={"height":"65px","background":"#e8edf2","display":"flex","alignItems":"end","overflow":"hidden"}),html.Div(money(v),style={"fontSize":"7px","whiteSpace":"nowrap"})],style={"flex":"1","minWidth":"0","textAlign":"center"}) for m,v in zip(months,values)],style={"display":"flex","gap":"5px","overflowX":"auto"})
+            # Rule-based savings opportunities: target savings against baseline,
+            # plus controllable reductions where the recommendation exceeds an approved
+            # category allocation. Do not label approved-budget comparisons as prior-year actuals.
+            savings_items = []
+            target_savings = max(0.0, baseline * 0.02)
+            if target_savings > 0:
+                optimized_target = max(0.0, baseline - target_savings)
+                savings_items.append((
+                    "Achieve the 2% target-savings assumption",
+                    "Baseline cost less the 2% target: " + money(baseline) + " → " + money(optimized_target) + ". Assign an owner and savings plan by category.",
+                    target_savings,
+                ))
+            category_savings = []
+            for item in breakdown:
+                prior = item.get("existing")
+                recommended_value = float(item.get("recommended") or 0)
+                if prior is not None and recommended_value > float(prior or 0):
+                    increase = recommended_value - float(prior or 0)
+                    release = increase * 0.25
+                    if release >= 1:
+                        category_savings.append((item["category"], increase, release))
+            for category_name, increase, release in sorted(category_savings, key=lambda row: row[2], reverse=True):
+                savings_items.append((
+                    "Challenge " + category_name + " increase",
+                    "Recommendation is " + money(increase) + " above the approved category allocation. Holding the increase to 75% would release the amount shown.",
+                    release,
+                ))
+            variable_candidates = [
+                (row["category"], float(row["method_base"] or 0))
+                for row in breakdown
+                if any(term in row["category"].casefold() for term in ("repairs", "facility", "utilities", "leasing"))
+            ]
+            if variable_candidates:
+                largest_variable, variable_base = max(variable_candidates, key=lambda row: row[1])
+                negotiated_saving = variable_base * 0.01
+                if negotiated_saving >= 1:
+                    savings_items.append((
+                        "Negotiate unit rates on " + largest_variable,
+                        "Largest eligible variable-cost category; each 1% rate improvement is worth " + money(negotiated_saving) + ".",
+                        negotiated_saving,
+                    ))
+            savings_panel = html.Div([
+                html.Div([
+                    html.Div([
+                        html.Div(title,style={"fontSize":"9px","fontWeight":"700","color":INK}),
+                        html.Div(description,style={"fontSize":"8px","color":MUTED,"lineHeight":"1.45","marginTop":"3px"}),
+                    ],style={"flex":"1","minWidth":"0"}),
+                    html.B(money(amount),style={"fontSize":"9px","color":"#26734d","whiteSpace":"nowrap","paddingLeft":"12px"}),
+                ],style={"display":"flex","alignItems":"center","justifyContent":"space-between","gap":"10px","padding":"12px 2px","borderBottom":"1px solid #edf0f3"})
+                for title,description,amount in savings_items
+            ] or [html.Div("No savings opportunities can be calculated from the current baseline and available approved category data.",style={"fontSize":"9px","color":MUTED,"padding":"8px"})])
             expense_lines=[{"category":row["category"],"description":"Budget Estimator calculated allocation","quantity":1,"unit_cost":row["recommended"],"amount":row["recommended"],"phasing":"Monthly"} for row in breakdown if row["recommended"] > 0]
             data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"property_input_total":round(property_input_total,2),"expense_lines":expense_lines,"category_breakdown":breakdown,"low":round(low,2),"high":round(high,2),"baseline":round(baseline,2)}
             note=explanation+" The displayed range is a planning sensitivity band, not a statistical confidence interval."
@@ -511,7 +562,7 @@ def register_callbacks(app):
                 "width": "100%", "tableLayout": "fixed", "borderCollapse": "collapse",
                 "minWidth": "600px", "margin": "0",
             })
-            return context,panel,warning,note,table,center_panel,driver_panel,formula_table,monthly,data
+            return context,panel,warning,note,table,center_panel,driver_panel,formula_table,savings_panel,data
         except Exception as exc:
             alert=dbc.Alert("Unable to calculate estimate: "+str(exc),color="danger",className="py-1")
             return "Property context unavailable",alert,alert,"Check property selection and Databricks connection.",html.Div(),html.Div(),html.Div(),html.Div(),html.Div(),{}
