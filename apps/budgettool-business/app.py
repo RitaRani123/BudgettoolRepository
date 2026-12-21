@@ -436,8 +436,15 @@ def existing_budgets_layout(search_query=""):
                             placeholder="Property / Function: All",
                             style={"width": "265px", "fontSize": "10px"}),
                         dcc.Dropdown(id="budget-scenario-filter",
-                            options=[{"label": x, "value": x} for x in sorted({str(r.get("scenario") or "Base") for r in records})],
-                            placeholder="Scenario: All", clearable=True, style={"width": "145px", "fontSize": "10px"}),
+                            options=[
+                                {"label": "Scenario: All", "value": "__ALL__"},
+                                {"label": "Base", "value": "Base"},
+                                {"label": "Conservative", "value": "Conservative"},
+                                {"label": "Optimistic", "value": "Optimistic"},
+                                {"label": "Stretch", "value": "Stretch"},
+                            ],
+                            value="Base", clearable=False, searchable=False,
+                            style={"width": "165px", "fontSize": "10px"}),
                         dcc.Dropdown(id="budget-delivery-filter",
                             options=[{"label": x, "value": x} for x in sorted({str(r.get("delivery_centre") or "—") for r in records})],
                             placeholder="Delivery Centre: All", clearable=True, searchable=True, style={"width": "160px", "fontSize": "10px"}),
@@ -563,8 +570,8 @@ def filter_budget_planning(records, selected_status, search, practice, scenario,
         rows = [r for r in rows if
             str(r.get("property_name") or "").casefold() == str(practice).casefold()
             or str(r.get("budget_function") or "").casefold() == str(practice).casefold()]
-    if scenario:
-        rows = [r for r in rows if str(r.get("scenario") or "") == scenario]
+    if scenario and scenario != "__ALL__":
+        rows = [r for r in rows if str(r.get("scenario") or "Base").casefold() == str(scenario).casefold()]
     if delivery:
         rows = [r for r in rows if str(r.get("delivery_centre") or "") == delivery]
     if top_period:
