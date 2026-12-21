@@ -49,7 +49,7 @@ def layout():
     card = {"background":"white","border":"1px solid "+BORDER,"borderRadius":"11px","padding":"12px","marginBottom":"10px"}
     return html.Div([
         dcc.Store(id="estimator-result-store",data={}),
-        dcc.Store(id="estimator-scenario-store",storage_type="session",data=[]),
+
         dcc.Location(id="estimator-redirect",refresh=True),
         html.Div([
             html.Div("PLAN",style={"fontSize":"9px","fontWeight":"800","color":BLUE}),
@@ -138,6 +138,18 @@ def layout():
                     dbc.Button("➜ Transfer to Budget Planning",id="estimator-transfer",color="primary",size="sm",style={"fontSize":"10px","display":"inline-flex","visibility":"visible","opacity":"1","padding":"8px 12px"}),
                 ],style={"display":"flex","visibility":"visible","opacity":"1","alignItems":"center","gap":"0","flexWrap":"wrap","marginTop":"8px"}),
                 html.Div(id="estimator-action-message",style={"fontSize":"9px","marginTop":"7px"}),
+                dbc.Modal([
+                    dbc.ModalHeader(dbc.ModalTitle("Save scenario")),
+                    dbc.ModalBody([
+                        dbc.Label(["Scenario name ", html.Span("*",style={"color":"#c0392b"})],html_for="estimator-scenario-name"),
+                        dbc.Input(id="estimator-scenario-name",type="text",placeholder="Enter a scenario name",maxLength=160),
+                        html.Div("This scenario will be saved to Unity Catalog and remain available after you close the browser.",style={"fontSize":"9px","color":MUTED,"marginTop":"7px"}),
+                    ]),
+                    dbc.ModalFooter([
+                        dbc.Button("Cancel",id="estimator-scenario-cancel",color="light",outline=True),
+                        dbc.Button("Save",id="estimator-scenario-confirm",color="primary"),
+                    ]),
+                ],id="estimator-scenario-modal",is_open=False,centered=True,backdrop="static"),
                 html.Div([html.Div("Category breakdown",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-category-breakdown",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
                 dbc.Row([
                     dbc.Col(html.Div([html.Div("Cost Center breakdown",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-cost-center-breakdown",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),md=6),
@@ -295,18 +307,110 @@ def register_callbacks(app):
             warning=html.Div([quality_warning,baseline_warning],style={"display":"flex","flexDirection":"column","gap":"6px"})
             th={"fontSize":"8px","padding":"8px","background":"#1d4965","color":"white","fontWeight":"800","whiteSpace":"nowrap"}
             td={"fontSize":"9px","padding":"8px","borderBottom":"1px solid #e8edf2","whiteSpace":"nowrap"}
-            headers=["CATEGORY","METHOD BASE","LOW","RECOMMENDED","HIGH","CHANGE"]
-            table=html.Table([html.Thead(html.Tr([html.Th(h,style=th) for h in headers])),html.Tbody([html.Tr([html.Td(n,style=td),html.Td(money(subtotal*p),style=td),html.Td(money(low*p),style=td),html.Td(html.B(money(total*p)),style=td),html.Td(money(high*p),style=td),html.Td(format(reserve*100,".1f")+"%",style=td)]) for n,p in CATEGORIES])],style={"width":"100%","borderCollapse":"collapse","minWidth":"600px"})
+            # Compare the estimate with the latest approved budget's actual expense categories.
+            existing_by_category = {}
+            try:
+                from database.databricks_connection import query_rows
+                existing_rows = query_rows(
+                    "SELECT e.category, SUM(e.amount) AS amount "
+                    "FROM budget_catalog.budget_schema.budgets b "
+                    "JOIN budget_catalog.budget_schema.budget_expense_lines e ON e.budget_id = b.budget_id "
+                    "WHERE b.property_id = ? AND b.fiscal_year = ? "
+                    "AND lower(trim(b.budget_status)) = 'approved' "
+                    "AND b.budget_id = (SELECT MAX(b2.budget_id) "
+                    "FROM budget_catalog.budget_schema.budgets b2 "
+                    "WHERE b2.property_id = b.property_id AND b2.fiscal_year = b.fiscal_year "
+                    "AND lower(trim(b2.budget_status)) = 'approved') "
+                    "GROUP BY e.category",
+                    [int(property_id), int(year)],
+                )
+                existing_by_category = {str(row.get("category") or "").strip().casefold(): float(row.get("amount") or 0) for row in existing_rows}
+            except Exception:
+                existing_by_category = {}
+
+            category_components = [
+                ("Property Management Staff", ["Property Management Staff"]),
+                ("Repairs & Maintenance", ["Repairs & Maintenance"]),
+                ("Utilities", ["Utilities"]),
+                ("Property Taxes", ["Property Tax"]),
+                ("Insurance", ["Insurance"]),
+                ("Facility Services", ["Facility Services"]),
+                ("Leasing & Marketing", ["Leasing", "Marketing"]),
+                ("Capital Improvements", ["Capital Improvements"]),
+                ("Administration & Contracts", ["Administration", "Per-unit Contracts"]),
+                ("Reserve Contributions", []),
+            ]
+            base_component_total = sum(sum(property_costs.get(key, 0.0) for key in keys) for _, keys in category_components)
+            additional_total = sum(float(item.get("amount") or 0) for item in (extra_items or []))
+            allocatable_base = base_component_total + additional_total
+            allocation_scale = subtotal / allocatable_base if allocatable_base > 0 else 0.0
+            breakdown = []
+            for category_name, component_keys in category_components:
+                method_base = sum(property_costs.get(key, 0.0) for key in component_keys)
+                if category_name == "Administration & Contracts":
+                    method_base += additional_total
+                recommended_amount = method_base * allocation_scale
+                if category_name == "Reserve Contributions":
+                    recommended_amount = contingency_amount
+                elif not allocatable_base:
+                    recommended_amount = subtotal / (len(category_components) - 1)
+                low_amount = recommended_amount * (1 - range_pct)
+                high_amount = recommended_amount * (1 + range_pct)
+                existing_amount = existing_by_category.get(category_name.casefold())
+                if existing_amount is None:
+                    aliases = {
+                        "property taxes": ["property tax", "taxes"],
+                        "leasing & marketing": ["leasing", "marketing"],
+                        "administration & contracts": ["administration", "contracts"],
+                        "reserve contributions": ["reserve", "sirs"],
+                    }.get(category_name.casefold(), [])
+                    existing_amount = sum(value for key, value in existing_by_category.items() if any(alias in key for alias in aliases)) if aliases else None
+                change_amount = recommended_amount - existing_amount if existing_amount is not None else None
+                breakdown.append({
+                    "category": category_name, "method_base": round(method_base, 2),
+                    "low": round(low_amount, 2), "recommended": round(recommended_amount, 2),
+                    "high": round(high_amount, 2),
+                    "existing": round(existing_amount, 2) if existing_amount is not None else None,
+                    "change": round(change_amount, 2) if change_amount is not None else None,
+                })
+            if breakdown:
+                recommended_difference = round(total - sum(row["recommended"] for row in breakdown), 2)
+                breakdown[-1]["recommended"] = round(breakdown[-1]["recommended"] + recommended_difference, 2)
+                breakdown[-1]["low"] = round(breakdown[-1]["recommended"] * (1 - range_pct), 2)
+                breakdown[-1]["high"] = round(breakdown[-1]["recommended"] * (1 + range_pct), 2)
+                if breakdown[-1]["existing"] is not None:
+                    breakdown[-1]["change"] = round(breakdown[-1]["recommended"] - breakdown[-1]["existing"], 2)
+
+            th={"fontSize":"8px","padding":"8px","background":"#1d4965","color":"white","fontWeight":"800","whiteSpace":"nowrap","textAlign":"right"}
+            td={"fontSize":"9px","padding":"8px","borderBottom":"1px solid #e8edf2","whiteSpace":"nowrap","textAlign":"right"}
+            headers=["CATEGORY","METHOD BASE","LOW","RECOMMENDED","HIGH","EXISTING","CHANGE"]
+            rows=[]
+            for item in breakdown:
+                change_text = "—" if item["change"] is None else (("+" if item["change"] >= 0 else "−") + money(abs(item["change"])) + (f" ({item['change']/item['existing']*100:+.1f}%)" if item["existing"] else " (new)"))
+                rows.append(html.Tr([
+                    html.Td(item["category"],style={**td,"textAlign":"left","whiteSpace":"normal"}),
+                    html.Td(money(item["method_base"]),style=td),html.Td(money(item["low"]),style=td),
+                    html.Td(html.B(money(item["recommended"])),style=td),html.Td(money(item["high"]),style=td),
+                    html.Td(money(item["existing"]) if item["existing"] is not None else "—",style=td),
+                    html.Td(change_text,style={**td,"color":"#b33b3b" if item["change"] and item["change"] > 0 else "#26734d"}),
+                ]))
+            totals = {key: round(sum(row[key] or 0 for row in breakdown),2) for key in ("method_base","low","recommended","high","existing","change")}
+            has_existing = any(row["existing"] is not None for row in breakdown)
+            rows.append(html.Tr([
+                html.Th("TOTAL",style={"fontSize":"9px","padding":"9px 8px","background":"#f1f5f8","textAlign":"left","borderTop":"2px solid #d9e2e9"}),
+                *[html.Th(money(totals[key]) if key not in ("existing","change") or has_existing else "—",
+                          style={"fontSize":"9px","padding":"9px 8px","background":"#f1f5f8","textAlign":"right","fontWeight":"800","borderTop":"2px solid #d9e2e9"})
+                  for key in ("method_base","low","recommended","high","existing","change")]
+            ]))
+            table=html.Table([html.Thead(html.Tr([html.Th(h,style={**th,"textAlign":"left" if i==0 else "right"}) for i,h in enumerate(headers)])),html.Tbody(rows)],style={"width":"100%","borderCollapse":"collapse","minWidth":"760px"})
             patterns={"historical":[8,8,8,8,9,9,9,9,9,9,8,6],"even":[1]*12,"q4":[6,6,7,7,7,7,8,8,9,11,12,12],"summer":[7,7,8,9,10,11,11,10,8,7,6,6],"h1":[10,10,10,9,9,9,7,7,7,7,7,8]}
             weights=patterns.get(spread,patterns["historical"])
             months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
             values=[total*w/sum(weights) for w in weights]
             peak=max(values) or 1
             monthly=html.Div([html.Div([html.Div(m,style={"fontSize":"8px","color":MUTED}),html.Div(html.Div(style={"height":format(v/peak*100,".0f")+"%","background":"#397da5","width":"100%"}),style={"height":"65px","background":"#e8edf2","display":"flex","alignItems":"end","overflow":"hidden"}),html.Div(money(v),style={"fontSize":"7px","whiteSpace":"nowrap"})],style={"flex":"1","minWidth":"0","textAlign":"center"}) for m,v in zip(months,values)],style={"display":"flex","gap":"5px","overflowX":"auto"})
-            expense_lines=[{"category":cat,"description":"Budget Estimator allocation","quantity":1,"unit_cost":round(total*p,2),"amount":round(total*p,2),"phasing":"Monthly"} for cat,p in CATEGORIES]
-            expense_lines.extend([{"category":key,"description":"Property input cost model","quantity":1,"unit_cost":round(value,2),"amount":round(value,2),"phasing":"Monthly"} for key,value in property_costs.items() if value])
-            expense_lines.extend([{"category":"Additional items","description":item.get("name") or "Additional estimator item","quantity":1,"unit_cost":float(item.get("amount") or 0),"amount":float(item.get("amount") or 0),"phasing":"One-time"} for item in (extra_items or [])])
-            data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"property_input_total":round(property_input_total,2),"expense_lines":expense_lines}
+            expense_lines=[{"category":row["category"],"description":"Budget Estimator calculated allocation","quantity":1,"unit_cost":row["recommended"],"amount":row["recommended"],"phasing":"Monthly"} for row in breakdown if row["recommended"] > 0]
+            data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"property_input_total":round(property_input_total,2),"expense_lines":expense_lines,"category_breakdown":breakdown,"low":round(low,2),"high":round(high,2),"baseline":round(baseline,2)}
             note=explanation+" The displayed range is a planning sensitivity band, not a statistical confidence interval."
             center_panel=html.Div("No cost-center allocation records are currently available for this property. Add cost_center values to budget_details to display the existing budget-share breakdown.",style={"fontSize":"9px","color":MUTED,"padding":"8px"})
             driver_rows=[("Contingency",contingency_amount),("Cost escalation (inflation)",subtotal*inf),("Volume / activity change",baseline*volume),("Unit cost change",baseline*unit if method=="bottom_up" else 0),("Headcount change",baseline*staff if method=="headcount" else 0)]
@@ -318,15 +422,45 @@ def register_callbacks(app):
             alert=dbc.Alert("Unable to calculate estimate: "+str(exc),color="danger",className="py-1")
             return "Property context unavailable",alert,alert,"Check property selection and Databricks connection.",html.Div(),html.Div(),html.Div(),html.Div(),html.Div(),{}
 
-    @app.callback(Output("estimator-scenario-store","data"),Output("estimator-action-message","children"),
-        Input("estimator-save","n_clicks"),State("estimator-result-store","data"),
-        State("estimator-notes","value"),State("estimator-scenario-store","data"),prevent_initial_call=True)
-    def save_scenario(clicks,result,notes,saved):
+    @app.callback(
+        Output("estimator-scenario-modal","is_open"),Output("estimator-scenario-name","value"),
+        Input("estimator-save","n_clicks"),Input("estimator-scenario-cancel","n_clicks"),
+        State("estimator-property","value"),State("estimator-method","value"),
+        prevent_initial_call=True,
+    )
+    def toggle_scenario_modal(save_clicks,cancel_clicks,property_id,method):
+        from dash import ctx
+        if ctx.triggered_id == "estimator-scenario-cancel":
+            return False, no_update
+        try:
+            year=int(os.environ.get("BUDGET_FISCAL_YEAR","2026"))
+            prop=next((p for p in get_properties(year) if str(p.get("property_id"))==str(property_id)),{})
+            property_name=prop.get("name") or "Property"
+        except Exception:
+            year=int(os.environ.get("BUDGET_FISCAL_YEAR","2026"))
+            property_name="Property"
+        method_label=str(method or "bottom_up").replace("_"," ").title()
+        return True, f"FY{year} {property_name} {method_label}"
+
+    @app.callback(
+        Output("estimator-scenario-modal","is_open",allow_duplicate=True),
+        Output("estimator-action-message","children"),
+        Input("estimator-scenario-confirm","n_clicks"),
+        State("estimator-scenario-name","value"),State("estimator-result-store","data"),
+        State("estimator-notes","value"),prevent_initial_call=True,
+    )
+    def save_scenario(clicks,scenario_name,result,notes):
         if not result or not result.get("property_id"):
-            return no_update,dbc.Alert("Select a property before saving.",color="warning",className="py-1")
-        items=list(saved or [])
-        items.append({**result,"notes":notes or ""})
-        return items,dbc.Alert("Scenario saved in this browser session ("+str(len(items))+" saved).",color="success",className="py-1")
+            return True,dbc.Alert("Select a property and calculate an estimate before saving.",color="warning",className="py-1")
+        scenario_name=str(scenario_name or "").strip()
+        if not scenario_name:
+            return True,dbc.Alert("Scenario name is required.",color="warning",className="py-1")
+        try:
+            from services.estimator_scenario_service import save_estimator_scenario
+            scenario_id=save_estimator_scenario(scenario_name=scenario_name,result=result,notes=notes or "",created_by=os.environ.get("DATABRICKS_USER","Budget Tool User"))
+            return False,dbc.Alert(f"Scenario '{scenario_name}' saved to Unity Catalog (ID: {scenario_id}).",color="success",className="py-1")
+        except Exception as exc:
+            return True,dbc.Alert("Scenario could not be saved: "+str(exc),color="danger",className="py-1")
 
     @app.callback(Output("estimator-redirect","href"),Output("estimator-action-message","children",allow_duplicate=True),
         Input("estimator-transfer","n_clicks"),State("estimator-result-store","data"),
