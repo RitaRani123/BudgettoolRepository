@@ -152,9 +152,15 @@ def layout():
                 ],id="estimator-scenario-modal",is_open=False,centered=True,backdrop="static"),
                 html.Div([html.Div("Category breakdown",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-category-breakdown",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
                 dbc.Row([
-                    dbc.Col(html.Div([html.Div("Cost Center breakdown",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-cost-center-breakdown",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),md=6),
-                    dbc.Col(html.Div([html.Div("Cost drivers  ·  Effect of each assumption",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-cost-drivers",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),md=6),
-                ],className="g-2"),
+                    dbc.Col(html.Div([
+                        html.Div("Cost Center breakdown  ·  Allocated by existing budget shares",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),
+                        html.Div(id="estimator-cost-center-breakdown",style={"padding":"10px","flex":"1"})
+                    ],style={**card,"padding":"0","marginTop":"10px","height":"100%","minHeight":"250px","display":"flex","flexDirection":"column"}),md=6),
+                    dbc.Col(html.Div([
+                        html.Div("Cost drivers  ·  Effect of each assumption on the recommendation",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),
+                        html.Div(id="estimator-cost-drivers",style={"padding":"10px","flex":"1"})
+                    ],style={**card,"padding":"0","marginTop":"10px","height":"100%","minHeight":"250px","display":"flex","flexDirection":"column"}),md=6),
+                ],className="g-2",align="stretch",style={"alignItems":"stretch"}),
                 html.Div([html.Div("Calculation detail  ·  Formulas applied before assumptions",style={"fontSize":"10px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-calculation-detail",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
                 html.Div([html.Div("Monthly distribution",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-monthly-distribution",style={"padding":"10px"})],style={**card,"padding":"0","marginTop":"10px"}),
             ]),
@@ -412,9 +418,69 @@ def register_callbacks(app):
             expense_lines=[{"category":row["category"],"description":"Budget Estimator calculated allocation","quantity":1,"unit_cost":row["recommended"],"amount":row["recommended"],"phasing":"Monthly"} for row in breakdown if row["recommended"] > 0]
             data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"property_input_total":round(property_input_total,2),"expense_lines":expense_lines,"category_breakdown":breakdown,"low":round(low,2),"high":round(high,2),"baseline":round(baseline,2)}
             note=explanation+" The displayed range is a planning sensitivity band, not a statistical confidence interval."
-            center_panel=html.Div("No cost-center allocation records are currently available for this property. Add cost_center values to budget_details to display the existing budget-share breakdown.",style={"fontSize":"9px","color":MUTED,"padding":"8px"})
-            driver_rows=[("Contingency",contingency_amount),("Cost escalation (inflation)",subtotal*inf),("Volume / activity change",baseline*volume),("Unit cost change",baseline*unit if method=="bottom_up" else 0),("Headcount change",baseline*staff if method=="headcount" else 0)]
-            driver_panel=html.Div([html.Div([html.Span(label,style={"fontSize":"9px","color":"#536579"}),html.Span(("+" if value>=0 else "")+money(value),style={"fontSize":"9px","fontWeight":"700","color":"#a33b3b"})],style={"display":"flex","justifyContent":"space-between","padding":"9px 0","borderBottom":"1px solid #edf0f3"}) for label,value in driver_rows])
+            # Allocate the latest approved property budget across configured cost centres.
+            center_rows = []
+            try:
+                from database.databricks_connection import query_rows
+                center_rows = query_rows(
+                    "SELECT COALESCE(NULLIF(TRIM(d.cost_center), ''), 'Unallocated') AS cost_center, "
+                    "SUM(b.budget_amount) AS amount "
+                    "FROM budget_catalog.budget_schema.budgets b "
+                    "LEFT JOIN budget_catalog.budget_schema.budget_details d ON d.budget_id = b.budget_id "
+                    "WHERE b.property_id = ? AND b.fiscal_year = ? "
+                    "AND lower(trim(b.budget_status)) = 'approved' "
+                    "AND b.budget_id = (SELECT MAX(b2.budget_id) "
+                    "FROM budget_catalog.budget_schema.budgets b2 "
+                    "WHERE b2.property_id = b.property_id AND b2.fiscal_year = b.fiscal_year "
+                    "AND lower(trim(b2.budget_status)) = 'approved') "
+                    "GROUP BY COALESCE(NULLIF(TRIM(d.cost_center), ''), 'Unallocated') "
+                    "ORDER BY amount DESC",
+                    [int(property_id), int(year)],
+                )
+            except Exception:
+                center_rows = []
+            center_total = sum(float(row.get("amount") or 0) for row in center_rows)
+            if not center_rows and approved > 0:
+                center_rows = [{"cost_center": "Unallocated", "amount": approved}]
+                center_total = approved
+            if center_rows:
+                center_items = []
+                for row in center_rows:
+                    amount = float(row.get("amount") or 0)
+                    share = amount / center_total * 100 if center_total else 0
+                    center_items.append(html.Div([
+                        html.Div([
+                            html.Span(str(row.get("cost_center") or "Unallocated"), style={"fontSize":"9px","color":"#34495e","fontWeight":"600","maxWidth":"65%","overflowWrap":"anywhere"}),
+                            html.B(money(amount), style={"fontSize":"9px","color":INK,"whiteSpace":"nowrap"}),
+                            html.Div(html.Div(style={"height":"5px","width":format(share,".1f")+"%","background":"#245b7d","borderRadius":"5px"}),style={"height":"5px","background":"#e7ebef","borderRadius":"5px","minWidth":"64px","flex":"0 0 28%"}),
+                        ],style={"display":"flex","alignItems":"center","justifyContent":"space-between","gap":"9px"}),
+                    ],style={"border":"1px solid #e2e8ed","borderRadius":"9px","padding":"10px","marginBottom":"7px"}))
+                center_panel = html.Div(center_items + [
+                    html.Div([html.Span("Total allocated",style={"fontSize":"9px","fontWeight":"700"}),html.B(money(center_total),style={"fontSize":"10px"})],
+                        style={"display":"flex","justifyContent":"space-between","borderTop":"1px solid #e8edf2","padding":"8px 2px 0","marginTop":"3px"})
+                ])
+            else:
+                center_panel = html.Div("No approved budget is available for this property and fiscal year.",style={"fontSize":"9px","color":MUTED,"padding":"8px"})
+            driver_rows=[
+                ("Contingency", contingency_amount),
+                ("Cost escalation (inflation)", subtotal * inf),
+                ("Volume / activity change", baseline * volume),
+                ("Unit cost change", property_input_total * unit if method=="bottom_up" else baseline * unit if method in ("historical","growth","seasonal","fixed_variable") else 0),
+                ("Headcount change", baseline * staff if method=="headcount" else 0),
+            ]
+            driver_items = [
+                html.Div([html.Span(label,style={"fontSize":"9px","color":"#536579"}),
+                    html.Span(("+" if value>=0 else "−")+money(abs(value)),style={"fontSize":"9px","fontWeight":"700","color":"#b33b3b" if value>0 else "#26734d"})],
+                    style={"display":"flex","justifyContent":"space-between","alignItems":"center","padding":"10px 0","borderBottom":"1px solid #edf0f3"})
+                for label,value in driver_rows
+            ]
+            ranked_categories = sorted([(row["category"], row["recommended"]) for row in breakdown], key=lambda item: item[1], reverse=True)[:3]
+            top_text = "Top categories: " + (", ".join(
+                label + " (" + format((value / total * 100), ".0f") + "%)" for label,value in ranked_categories
+            ) if total else "No category allocation available")
+            driver_panel = html.Div(driver_items + [
+                html.Div(top_text,style={"fontSize":"9px","color":MUTED,"lineHeight":"1.5","paddingTop":"12px"})
+            ])
             formulas=[("Property Management Staff",str(float(staff_count or 0))+" FTE × "+money(cost_fte)+" per FTE",property_costs["Property Management Staff"]),("Repairs & Maintenance",str(float(area or 0))+" sq ft × "+money(repair_rate)+" per sq ft",property_costs["Repairs & Maintenance"]),("Utilities",str(float(energy or 0))+" kWh × "+money(energy_rate)+" per kWh",property_costs["Utilities"]),("Property Taxes",str(float(area or 0))+" sq ft × "+money(tax_rate)+" per sq ft",property_costs["Property Tax"]),("Insurance",str(float(area or 0))+" sq ft × "+money(insurance_rate)+" per sq ft",property_costs["Insurance"]),("Facility Services",str(float(area or 0))+" sq ft × "+money(facility_rate)+" per sq ft",property_costs["Facility Services"]),("Leasing & Marketing",str(int(leases or 0))+" leases × "+money(leasing_rate)+" + "+money(marketing)+" marketing",property_costs["Leasing"]+property_costs["Marketing"]),("Capital Improvements","Planned capital projects = "+money(capex),property_costs["Capital Improvements"]),("Administration & Contracts",money(admin)+" administration + "+money(contracts)+" contracts",property_costs["Administration"]+property_costs["Per-unit Contracts"])]
             formula_table=html.Table([html.Thead(html.Tr([html.Th("CATEGORY",style=th),html.Th("FORMULA",style=th),html.Th("RESULT",style={**th,"textAlign":"right"})])),html.Tbody([html.Tr([html.Td(label,style=td),html.Td(formula,style={**td,"whiteSpace":"normal"}),html.Td(money(value),style={**td,"textAlign":"right"})]) for label,formula,value in formulas])],style={"width":"100%","borderCollapse":"collapse","minWidth":"560px"})
             return context,panel,warning,note,table,center_panel,driver_panel,formula_table,monthly,data
