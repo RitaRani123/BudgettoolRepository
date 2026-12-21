@@ -34,6 +34,21 @@ def _execute(statement):
 def get_rows(fiscal_year=None):
     """Load the portfolio even when the optional property_metrics table is not installed."""
     year = int(fiscal_year or FY())
+    # Older deployments may have property_metrics without the optional
+    # volume_factor_vs_plan column. Detect the live schema before composing SQL.
+    has_volume_factor = False
+    try:
+        described = query_rows(f"DESCRIBE TABLE {SCHEMA}.property_metrics")
+        column_names = {
+            str(next(iter(row.values()))).strip().lower()
+            for row in described if row and next(iter(row.values())) is not None
+        }
+        has_volume_factor = "volume_factor_vs_plan" in column_names
+    except Exception:
+        # The main query below will produce the normal missing-table handling.
+        pass
+    volume_factor_expr = "m.volume_factor_vs_plan" if has_volume_factor else "CAST(NULL AS DOUBLE)"
+
     metric_query = f"""
         WITH budget_rollup AS (
             SELECT property_id,
@@ -46,7 +61,7 @@ def get_rows(fiscal_year=None):
                p.property_manager, b.budget_linked,
                m.rentable_area_sq_ft, m.units_suites, m.occupancy_pct,
                m.energy_consumption_kwh, m.maintenance_requests,
-               m.lease_renewals, m.outlook_pct, m.volume_factor_vs_plan, m.updated_at
+               m.lease_renewals, m.outlook_pct, {volume_factor_expr} AS volume_factor_vs_plan, m.updated_at
         FROM {SCHEMA}.properties p
         LEFT JOIN {SCHEMA}.property_metrics m
           ON p.property_id = m.property_id AND m.fiscal_year = {year}
@@ -82,6 +97,7 @@ def get_rows(fiscal_year=None):
                    CAST(NULL AS BIGINT) AS maintenance_requests,
                    CAST(NULL AS BIGINT) AS lease_renewals,
                    CAST(NULL AS DOUBLE) AS outlook_pct,
+                   CAST(NULL AS DOUBLE) AS volume_factor_vs_plan,
                    CAST(NULL AS TIMESTAMP) AS updated_at
             FROM {SCHEMA}.properties p
             LEFT JOIN budget_rollup b ON p.property_id = b.property_id
