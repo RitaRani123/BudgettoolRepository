@@ -133,8 +133,10 @@ def layout():
                 html.Div(id="estimator-result-panel"),
                 html.Div(id="estimator-warning"),
                 html.Div(id="estimator-method-note",style={"fontSize":"9px","color":MUTED,"margin":"8px 0"}),
-                dbc.Button("▧ Save scenario",id="estimator-save",color="light",outline=True,size="sm",style={"fontSize":"9px","marginRight":"6px"}),
-                dbc.Button("➜ Transfer to Budget Planning",id="estimator-transfer",color="primary",size="sm",style={"fontSize":"9px"}),
+                html.Div([
+                    dbc.Button("▧ Save scenario",id="estimator-save",color="light",outline=True,size="sm",style={"fontSize":"10px","marginRight":"8px","display":"inline-flex","visibility":"visible","opacity":"1","border":"1px solid #1d4965","color":"#1d4965","background":"transparent","padding":"8px 12px"}),
+                    dbc.Button("➜ Transfer to Budget Planning",id="estimator-transfer",color="primary",size="sm",style={"fontSize":"10px","display":"inline-flex","visibility":"visible","opacity":"1","padding":"8px 12px"}),
+                ],style={"display":"flex","visibility":"visible","opacity":"1","alignItems":"center","gap":"0","flexWrap":"wrap","marginTop":"8px"}),
                 html.Div(id="estimator-action-message",style={"fontSize":"9px","marginTop":"7px"}),
                 html.Div([html.Div("Category breakdown",style={"fontSize":"11px","fontWeight":"800","padding":"10px","borderBottom":"1px solid "+BORDER}),html.Div(id="estimator-category-breakdown",style={"padding":"10px","overflowX":"auto"})],style={**card,"padding":"0","marginTop":"10px"}),
                 dbc.Row([
@@ -284,7 +286,13 @@ def register_callbacks(app):
                     html.Div([html.Div("− Potential savings",style={"fontSize":"9px","color":"#c8d9e8"}),html.B(money(potential_savings),style={"fontSize":"12px","color":"white"})]),
                 ],style={"display":"grid","gridTemplateColumns":"repeat(4,minmax(0,1fr))","gap":"12px","borderTop":"1px solid rgba(220,235,246,.25)","margin":"0 18px","padding":"12px 0 15px"}),
             ],style={"background":"linear-gradient(115deg,#123e5d,#1b3853)","borderRadius":"12px","boxShadow":"0 5px 16px rgba(20,45,70,.16)","overflow":"hidden"})
-            warning=dbc.Alert("No approved budget, forecast or actuals found. A $250,000 planning baseline is being used; verify it before approval." if fallback else "Baseline uses approved budget, otherwise forecast, otherwise actuals.",color="warning" if fallback else "light",className="py-2",style={"fontSize":"9px"})
+            zero_components=[label for label,value in property_costs.items() if value <= 0]
+            quality_warning=dbc.Alert([
+                html.Div("⚠  Data-quality warnings",style={"fontWeight":"800","marginBottom":"4px"}),
+                html.Ul([html.Li(str(len(zero_components))+" cost component(s) calculate to zero – check the inputs.")],style={"marginBottom":"0","paddingLeft":"18px"})
+            ],color="warning",className="py-2",style={"fontSize":"10px","background":"#fff3cd","borderColor":"#ffe69c","color":"#664d03","borderRadius":"10px"}) if zero_components else html.Div()
+            baseline_warning=dbc.Alert("No approved budget, forecast or actuals found. A $250,000 planning baseline is being used; verify it before approval." if fallback else "Baseline uses approved budget, otherwise forecast, otherwise actuals.",color="warning" if fallback else "light",className="py-2",style={"fontSize":"9px"})
+            warning=html.Div([quality_warning,baseline_warning],style={"display":"flex","flexDirection":"column","gap":"6px"})
             th={"fontSize":"8px","padding":"8px","background":"#1d4965","color":"white","fontWeight":"800","whiteSpace":"nowrap"}
             td={"fontSize":"9px","padding":"8px","borderBottom":"1px solid #e8edf2","whiteSpace":"nowrap"}
             headers=["CATEGORY","METHOD BASE","LOW","RECOMMENDED","HIGH","CHANGE"]
