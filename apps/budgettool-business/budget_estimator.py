@@ -196,7 +196,7 @@ def register_callbacks(app):
         Output("estimator-warning","children"),Output("estimator-method-note","children"),
         Output("estimator-category-breakdown","children"),Output("estimator-cost-center-breakdown","children"),
         Output("estimator-cost-drivers","children"),Output("estimator-calculation-detail","children"),
-        Output("estimator-monthly-distribution","children"),Output("estimator-result-store","data"),
+        Output("estimator-savings-opportunities","children"),Output("estimator-result-store","data"),
         Input("estimator-property","value"),Input("estimator-method","value"),Input("estimator-spread","value"),
         Input("estimator-inflation","value"),Input("estimator-unit-change","value"),
         Input("estimator-volume-change","value"),Input("estimator-headcount-change","value"),
