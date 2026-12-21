@@ -482,7 +482,35 @@ def register_callbacks(app):
                 html.Div(top_text,style={"fontSize":"9px","color":MUTED,"lineHeight":"1.5","paddingTop":"12px"})
             ])
             formulas=[("Property Management Staff",str(float(staff_count or 0))+" FTE × "+money(cost_fte)+" per FTE",property_costs["Property Management Staff"]),("Repairs & Maintenance",str(float(area or 0))+" sq ft × "+money(repair_rate)+" per sq ft",property_costs["Repairs & Maintenance"]),("Utilities",str(float(energy or 0))+" kWh × "+money(energy_rate)+" per kWh",property_costs["Utilities"]),("Property Taxes",str(float(area or 0))+" sq ft × "+money(tax_rate)+" per sq ft",property_costs["Property Tax"]),("Insurance",str(float(area or 0))+" sq ft × "+money(insurance_rate)+" per sq ft",property_costs["Insurance"]),("Facility Services",str(float(area or 0))+" sq ft × "+money(facility_rate)+" per sq ft",property_costs["Facility Services"]),("Leasing & Marketing",str(int(leases or 0))+" leases × "+money(leasing_rate)+" + "+money(marketing)+" marketing",property_costs["Leasing"]+property_costs["Marketing"]),("Capital Improvements","Planned capital projects = "+money(capex),property_costs["Capital Improvements"]),("Administration & Contracts",money(admin)+" administration + "+money(contracts)+" contracts",property_costs["Administration"]+property_costs["Per-unit Contracts"])]
-            formula_table=html.Table([html.Thead(html.Tr([html.Th("CATEGORY",style=th),html.Th("FORMULA",style=th),html.Th("RESULT",style={**th,"textAlign":"right"})])),html.Tbody([html.Tr([html.Td(label,style=td),html.Td(formula,style={**td,"whiteSpace":"normal"}),html.Td(money(value),style={**td,"textAlign":"right"})]) for label,formula,value in formulas])],style={"width":"100%","borderCollapse":"collapse","minWidth":"560px"})
+            # Calculation detail uses its own column styles. Do not reuse the category
+            # breakdown styles above: those are right-aligned numeric columns.
+            calc_header = {
+                "fontSize": "9px", "padding": "10px 12px", "background": "#1d4965",
+                "color": "white", "fontWeight": "800", "verticalAlign": "middle",
+                "borderBottom": "1px solid #dce5eb",
+            }
+            calc_cell = {
+                "fontSize": "10px", "padding": "10px 12px",
+                "borderBottom": "1px solid #e8edf2", "verticalAlign": "middle",
+                "lineHeight": "1.45",
+            }
+            formula_table = html.Table([
+                html.Thead(html.Tr([
+                    html.Th("CATEGORY", style={**calc_header, "width": "28%", "textAlign": "left"}),
+                    html.Th("FORMULA", style={**calc_header, "width": "52%", "textAlign": "center"}),
+                    html.Th("RESULT", style={**calc_header, "width": "20%", "textAlign": "right"}),
+                ])),
+                html.Tbody([
+                    html.Tr([
+                        html.Td(label, style={**calc_cell, "width": "28%", "textAlign": "left", "fontWeight": "500"}),
+                        html.Td(formula, style={**calc_cell, "width": "52%", "textAlign": "center", "whiteSpace": "normal", "overflowWrap": "anywhere", "color": "#536579"}),
+                        html.Td(money(value), style={**calc_cell, "width": "20%", "textAlign": "right", "whiteSpace": "nowrap", "fontWeight": "600"}),
+                    ]) for label, formula, value in formulas
+                ])
+            ], style={
+                "width": "100%", "tableLayout": "fixed", "borderCollapse": "collapse",
+                "minWidth": "600px", "margin": "0",
+            })
             return context,panel,warning,note,table,center_panel,driver_panel,formula_table,monthly,data
         except Exception as exc:
             alert=dbc.Alert("Unable to calculate estimate: "+str(exc),color="danger",className="py-1")
