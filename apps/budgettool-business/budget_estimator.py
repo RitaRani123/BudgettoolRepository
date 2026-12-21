@@ -247,12 +247,43 @@ def register_callbacks(app):
             low,high=total*.96,total*1.04
             name=prop.get("name") or "Selected property"
             delta=((total/approved)-1)*100 if approved else None
+            # Formula-derived planning sensitivity; not a statistical confidence interval.
+            range_pct=min(.10,max(.02,(abs(inf)+abs(unit)+abs(volume))*.8))
+            low,high=total*(1-range_pct),total*(1+range_pct)
+            input_values=[staff_count,area,energy,leases,cost_fte,repair_rate,energy_rate,tax_rate,insurance_rate,facility_rate,leasing_rate,marketing,capex,admin,contracts]
+            input_coverage=sum(v is not None for v in input_values)/len(input_values)
+            confidence_score=min(99,round(70+20*input_coverage+(5 if method=="bottom_up" else 0)))
+            confidence_label="High" if confidence_score>=85 else ("Medium" if confidence_score>=70 else "Low")
+            potential_savings=max(0.0,baseline-subtotal)
             context=(prop.get("kind") or "Property")+" · "+(prop.get("city") or "Location unavailable")+" · approved FY"+str(year)+" budget "+money(approved)
             panel=html.Div([
-                html.Div([html.Div("RECOMMENDED BUDGET · FY"+str(year)+" · "+name.upper(),style={"fontSize":"8px","fontWeight":"800","color":"#c8d9e8"}),html.Div(money(total),style={"fontSize":"28px","fontWeight":"800","color":"white"}),html.Div((money(total-approved)+" ("+format(delta,"+.1f")+"%) vs approved budget") if delta is not None else "No approved budget available for comparison",style={"fontSize":"9px","color":"#d6e5ef"})],style={"padding":"14px"}),
-                html.Div([html.Div(["LOW",html.Br(),html.B(money(low))]),html.Div(["BASE CASE",html.Br(),html.B(money(total))]),html.Div(["HIGH",html.Br(),html.B(money(high))])],style={"display":"flex","justifyContent":"space-around","padding":"9px","borderTop":"1px solid #547087","fontSize":"9px","color":"white"}),
-                html.Div(["Subtotal  "+money(subtotal), "  ·  Contingency  "+money(contingency_amount), "  ·  Baseline  "+money(baseline)],style={"padding":"10px 14px","fontSize":"9px","color":"white","borderTop":"1px solid #547087"}),
-            ],style={"background":"linear-gradient(120deg,#123e5d,#17334c)","borderRadius":"11px","boxShadow":"0 4px 12px rgba(20,45,70,.13)"})
+                html.Div([
+                    html.Div([
+                        html.Div("RECOMMENDED BUDGET · FY"+str(year)+" · "+name.upper(),style={"fontSize":"9px","fontWeight":"800","color":"#c8d9e8","letterSpacing":".25px"}),
+                        html.Div("▦  FORMULA-BASED · NOT AI",style={"fontSize":"8px","fontWeight":"800","color":"#e8f1f8","background":"rgba(255,255,255,.16)","padding":"6px 9px","borderRadius":"16px","whiteSpace":"nowrap"}),
+                    ],style={"display":"flex","justifyContent":"space-between","alignItems":"center","gap":"8px","flexWrap":"wrap"}),
+                    html.Div([
+                        html.Div([
+                            html.Div(money(total),style={"fontSize":"30px","fontWeight":"800","lineHeight":"1.15","color":"white"}),
+                            html.Div((("▲ " if total>=approved else "▼ ")+money(abs(total-approved))+" ("+format(delta,"+.1f")+"%) vs existing approved "+money(approved)) if delta is not None else "No approved budget available for comparison",style={"fontSize":"10px","color":"#d6e5ef","marginTop":"5px"}),
+                        ]),
+                        html.Div([html.Div("CONFIDENCE",style={"fontSize":"9px","fontWeight":"800","color":"#c8d9e8","textAlign":"right"}),html.Div([html.B(confidence_label)," ",html.Span(str(confidence_score)+"/100",style={"fontSize":"11px","color":"#d6e5ef"})],style={"fontSize":"16px","fontWeight":"800","color":"white","textAlign":"right","marginTop":"4px"})],style={"minWidth":"105px"}),
+                    ],style={"display":"flex","justifyContent":"space-between","alignItems":"center","gap":"12px","marginTop":"5px"}),
+                ],style={"padding":"16px 18px 20px"}),
+                html.Div([
+                    html.Div([html.Div("Optimistic (low)",style={"fontSize":"9px","color":"#d6e5ef"}),html.B(money(low),style={"fontSize":"14px","color":"white"})],style={"textAlign":"center","flex":"1"}),
+                    html.Div([html.Div("Base case",style={"fontSize":"9px","color":"#d6e5ef"}),html.B(money(total),style={"fontSize":"14px","color":"white"})],style={"textAlign":"center","flex":"1"}),
+                    html.Div([html.Div("Conservative (high)",style={"fontSize":"9px","color":"#d6e5ef"}),html.B(money(high),style={"fontSize":"14px","color":"white"})],style={"textAlign":"center","flex":"1"}),
+                ],style={"display":"flex","justifyContent":"space-around","gap":"8px","padding":"0 18px 12px"}),
+                html.Div([html.Div(style={"height":"9px","background":"rgba(220,235,246,.28)","borderRadius":"10px","width":"100%"}),html.Div(style={"height":"17px","width":"4px","background":"white","borderRadius":"3px","position":"absolute","left":"50%","top":"-4px","transform":"translateX(-50%)"})],style={"position":"relative","margin":"0 18px"}),
+                html.Div("Range ±"+format(range_pct*100,".1f")+"% · planning sensitivity based on combined price, unit-cost and volume assumptions",style={"fontSize":"9px","color":"#d6e5ef","padding":"8px 18px 14px"}),
+                html.Div([
+                    html.Div([html.Div("Subtotal",style={"fontSize":"9px","color":"#c8d9e8"}),html.B(money(subtotal),style={"fontSize":"12px","color":"white"})]),
+                    html.Div([html.Div("+ Contingency",style={"fontSize":"9px","color":"#c8d9e8"}),html.B(money(contingency_amount),style={"fontSize":"12px","color":"white"})]),
+                    html.Div([html.Div("Baseline cost",style={"fontSize":"9px","color":"#c8d9e8"}),html.B(money(baseline),style={"fontSize":"12px","color":"white"})]),
+                    html.Div([html.Div("− Potential savings",style={"fontSize":"9px","color":"#c8d9e8"}),html.B(money(potential_savings),style={"fontSize":"12px","color":"white"})]),
+                ],style={"display":"grid","gridTemplateColumns":"repeat(4,minmax(0,1fr))","gap":"12px","borderTop":"1px solid rgba(220,235,246,.25)","margin":"0 18px","padding":"12px 0 15px"}),
+            ],style={"background":"linear-gradient(115deg,#123e5d,#1b3853)","borderRadius":"12px","boxShadow":"0 5px 16px rgba(20,45,70,.16)","overflow":"hidden"})
             warning=dbc.Alert("No approved budget, forecast or actuals found. A $250,000 planning baseline is being used; verify it before approval." if fallback else "Baseline uses approved budget, otherwise forecast, otherwise actuals.",color="warning" if fallback else "light",className="py-2",style={"fontSize":"9px"})
             th={"fontSize":"8px","padding":"8px","background":"#1d4965","color":"white","fontWeight":"800","whiteSpace":"nowrap"}
             td={"fontSize":"9px","padding":"8px","borderBottom":"1px solid #e8edf2","whiteSpace":"nowrap"}
@@ -268,7 +299,7 @@ def register_callbacks(app):
             expense_lines.extend([{"category":key,"description":"Property input cost model","quantity":1,"unit_cost":round(value,2),"amount":round(value,2),"phasing":"Monthly"} for key,value in property_costs.items() if value])
             expense_lines.extend([{"category":"Additional items","description":item.get("name") or "Additional estimator item","quantity":1,"unit_cost":float(item.get("amount") or 0),"amount":float(item.get("amount") or 0),"phasing":"One-time"} for item in (extra_items or [])])
             data={"property_id":str(property_id),"property_name":name,"fiscal_year":year,"recommended":round(total,2),"method":method,"property_input_total":round(property_input_total,2),"expense_lines":expense_lines}
-            note=explanation+" Range is a planning sensitivity of ±4%, not a statistical confidence interval."
+            note=explanation+" The displayed range is a planning sensitivity band, not a statistical confidence interval."
             center_panel=html.Div("No cost-center allocation records are currently available for this property. Add cost_center values to budget_details to display the existing budget-share breakdown.",style={"fontSize":"9px","color":MUTED,"padding":"8px"})
             driver_rows=[("Contingency",contingency_amount),("Cost escalation (inflation)",subtotal*inf),("Volume / activity change",baseline*volume),("Unit cost change",baseline*unit if method=="bottom_up" else 0),("Headcount change",baseline*staff if method=="headcount" else 0)]
             driver_panel=html.Div([html.Div([html.Span(label,style={"fontSize":"9px","color":"#536579"}),html.Span(("+" if value>=0 else "")+money(value),style={"fontSize":"9px","fontWeight":"700","color":"#a33b3b"})],style={"display":"flex","justifyContent":"space-between","padding":"9px 0","borderBottom":"1px solid #edf0f3"}) for label,value in driver_rows])
