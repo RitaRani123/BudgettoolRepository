@@ -317,7 +317,7 @@ def existing_budgets_layout(search_query=""):
         columns = [
             {"name": "BUDGET ID", "id": "budget_id_label"},
             {"name": "NAME", "id": "budget_name"},
-            {"name": "PRACTICE", "id": "practice"},
+            {"name": "PROPERTY / FUNCTION", "id": "property_function_label"},
             {"name": "DELIVERY CENTRE", "id": "delivery_centre"},
             {"name": "OWNER", "id": "owner_name"},
             {"name": "LOCK", "id": "locked"},
@@ -424,8 +424,17 @@ def existing_budgets_layout(search_query=""):
                             debounce=True, style={"height": "34px", "width": "175px", "fontSize": "10px",
                                 "border": "1px solid #d6dfe7", "borderRadius": "7px", "padding": "6px 9px"}),
                         dcc.Dropdown(id="budget-practice-filter",
-                            options=[{"label": x, "value": x} for x in sorted({str(r.get("practice") or "—") for r in records})],
-                            placeholder="Practice: All", clearable=True, searchable=True, style={"width": "145px", "fontSize": "10px"}),
+                            options=[{"label": "Property / Function: All", "value": "__ALL__"}] + [
+                                {"label": value, "value": value} for value in sorted({
+                                    str(candidate).strip()
+                                    for row in records
+                                    for candidate in (row.get("property_name"), row.get("budget_function"))
+                                    if candidate and str(candidate).strip()
+                                }, key=str.casefold)
+                            ],
+                            value="__ALL__", clearable=False, searchable=True,
+                            placeholder="Property / Function: All",
+                            style={"width": "265px", "fontSize": "10px"}),
                         dcc.Dropdown(id="budget-scenario-filter",
                             options=[{"label": x, "value": x} for x in sorted({str(r.get("scenario") or "Base") for r in records})],
                             placeholder="Scenario: All", clearable=True, style={"width": "145px", "fontSize": "10px"}),
@@ -550,8 +559,10 @@ def filter_budget_planning(records, selected_status, search, practice, scenario,
     rows = list(records or [])
     if selected_status and selected_status != "All":
         rows = [r for r in rows if str(r.get("budget_status") or "").casefold() == str(selected_status).casefold()]
-    if practice:
-        rows = [r for r in rows if str(r.get("practice") or "") == practice]
+    if practice and practice != "__ALL__":
+        rows = [r for r in rows if
+            str(r.get("property_name") or "").casefold() == str(practice).casefold()
+            or str(r.get("budget_function") or "").casefold() == str(practice).casefold()]
     if scenario:
         rows = [r for r in rows if str(r.get("scenario") or "") == scenario]
     if delivery:
@@ -565,7 +576,7 @@ def filter_budget_planning(records, selected_status, search, practice, scenario,
     if search:
         term = str(search).strip().casefold()
         rows = [r for r in rows if term in " ".join(str(r.get(k) or "") for k in
-            ("budget_id_label", "budget_name", "practice", "delivery_centre", "owner_name",
+            ("budget_id_label", "budget_name", "property_name", "budget_function", "delivery_centre", "owner_name",
              "created_by", "modified_by", "scenario", "budget_status")).casefold()]
     return rows, 0, "Showing " + str(len(rows)) + " budget record(s)"
 
