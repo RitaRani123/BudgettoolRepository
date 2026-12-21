@@ -125,7 +125,8 @@ def get_budget_planning_records(fiscal_year=2026):
             + " – FY" + str(record.get("fiscal_year") or fiscal_year)
             + " Operating Budget"
         )
-        record["practice"] = record.get("budget_function") or record.get("property_type") or "Property operations"
+        record["practice"] = record.get("budget_function") or "Property operations"
+        record["property_function_label"] = record.get("property_name") or record.get("budget_function") or "—"
         record["delivery_centre"] = (
             (record.get("city") or "—") + " Delivery Centre" if record.get("city") else "—"
         )
