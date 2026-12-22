@@ -5,6 +5,7 @@ import os
 from dash import Input, Output, State, ALL, ctx, dcc, html, no_update
 from dash.exceptions import PreventUpdate
 import dash_bootstrap_components as dbc
+import plotly.graph_objects as go
 from database.databricks_connection import query_rows, get_connection
 
 SCHEMA = "budget_catalog.budget_schema"
@@ -227,6 +228,30 @@ def _page_content(year, rows, error, populated, metrics_missing=False):
         html.Div([dcc.Dropdown(id="pm-year",options=[{"label":f"FY{year}","value":year}],value=year,clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-period",options=[{"label":"Full year","value":"Full year"}],value="Full year",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-business-unit",options=[{"label":"All business units","value":"All"},{"label":"Residential Portfolio","value":"Residential Portfolio"},{"label":"Commercial Portfolio","value":"Commercial Portfolio"},{"label":"Corporate","value":"Corporate"}],value="All",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-property-filter",options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in rows],value="All",clearable=False,className="pm-filter")],className="pm-filters")],className="pm-heading-row"),
         html.Div([_metric_card("Rentable area",_fmt(sum(float(r.get("rentable_area_sq_ft") or 0) for r in rows)) if populated else "—","sq ft","bi-box","#eaf2f8"),_metric_card("Units / suites",_fmt(sum(float(r.get("units_suites") or 0) for r in rows)) if any(r.get("units_suites") is not None for r in rows) else "—","units","bi-speedometer2","#eaf2f8"),_metric_card("Occupancy (avg)",_fmt(sum(float(r["occupancy_pct"]) for r in rows if r.get("occupancy_pct") is not None)/max(1,sum(1 for r in rows if r.get("occupancy_pct") is not None)),"%") if any(r.get("occupancy_pct") is not None for r in rows) else "—","average","bi-percent","#eaf2f8"),_metric_card("Energy consumption",_fmt(sum(float(r.get("energy_consumption_kwh") or 0) for r in rows)) if any(r.get("energy_consumption_kwh") is not None for r in rows) else "—","kWh","bi-lightning-charge","#eaf2f8"),_metric_card("Maintenance requests",_fmt(sum(float(r.get("maintenance_requests") or 0) for r in rows)) if any(r.get("maintenance_requests") is not None for r in rows) else "—","requests","bi-tools","#eaf2f8"),_metric_card("Lease renewals / new leases",_fmt(sum(float(r.get("lease_renewals") or 0) for r in rows)) if any(r.get("lease_renewals") is not None for r in rows) else "—","leases","bi-file-earmark-text","#eaf2f8"),_metric_card("Volume factor vs plan",_fmt(sum(float(r["volume_factor_vs_plan"]) for r in rows if r.get("volume_factor_vs_plan") is not None)/max(1,sum(1 for r in rows if r.get("volume_factor_vs_plan") is not None)),"×") if any(r.get("volume_factor_vs_plan") is not None for r in rows) else "—","Applied to variable cost forecasts","bi-arrows-expand","#edf5ee")],className="pm-kpi-grid",id="pm-kpis"),
         html.Div([html.Div([html.Strong("♧ Connected data flow"),html.Span(f"  Estimator: {len(populated)} properties have metric inputs · {len(rows)} properties in portfolio.",id="pm-flow-status")]),html.Div([dcc.Link("Open Estimator",href="/budget-estimator",className="pm-outline-button"),dcc.Link("Forecasting",href="/executive-summary",className="pm-outline-button")],className="pm-flow-actions")],className="pm-flow-bar"),
+        html.Div([
+            html.Div([
+                html.Strong("Metric comparison"),
+                dcc.Dropdown(
+                    id="pm-comparison-metric",
+                    options=[{"label":label,"value":key} for key,label,_ in METRIC_FIELDS],
+                    value="rentable_area_sq_ft",
+                    clearable=False,
+                    searchable=False,
+                    className="pm-comparison-select",
+                    style={"width":"220px","fontSize":"12px"}
+                )
+            ],style={"display":"flex","alignItems":"center","justifyContent":"space-between","gap":"12px","padding":"14px 18px","borderBottom":"1px solid #e5e9ed"}),
+            dcc.Graph(
+                id="pm-comparison-chart",
+                config={"displayModeBar":False,"responsive":True},
+                style={"height":"440px","width":"100%"},
+                figure=go.Figure().update_layout(
+                    annotations=[{"text":"Loading property metrics…","xref":"paper","yref":"paper","x":0.5,"y":0.5,"showarrow":False}],
+                    margin={"l":130,"r":35,"t":15,"b":35},
+                    paper_bgcolor="white",plot_bgcolor="white"
+                )
+            )
+        ],className="pm-chart-card",style={"background":"#fff","border":"1px solid #dfe5ea","borderRadius":"12px","marginTop":"16px","overflow":"hidden"}),
         html.Div([html.Div([html.Div([html.Strong(f"Property · FY{year}"),html.Div("Annual operating volumes. Editing a value updates the estimator inputs.",className="pm-subtext")]),dbc.Button("+ Add property",id="pm-add-property",color="primary",size="sm",className="pm-add-button")],className="pm-table-title"),html.Div([dbc.Input(id="pm-search",placeholder="⌕  Search...",type="search",debounce=True,className="pm-search"),dbc.Button("⇩ CSV",id="pm-export",color="light",outline=True,size="sm")],className="pm-table-tools"),html.Div(id="pm-table-wrap",children=_table(rows[:10])),html.Div([html.Div("Showing 1–" + str(min(10,len(rows))) + " of " + str(len(rows)) + " properties",id="pm-page-info",className="pm-subtext"),html.Div([dbc.Button("Previous",id="pm-prev",color="light",outline=True,size="sm",disabled=True),dbc.Button("Next",id="pm-next",color="light",outline=True,size="sm",disabled=len(rows)<=10)],className="d-flex gap-2 pm-pagination-controls",style={"display":"flex","visibility":"visible","opacity":"1","gap":"8px"})],className="d-flex justify-content-between align-items-center px-3 py-2 pm-pagination-visible",style={"display":"flex","visibility":"visible","opacity":"1","position":"relative","zIndex":"1"},id="pm-pagination"),html.Div(id="pm-message",className="pm-message")],className="pm-table-card"),
         dbc.Modal([dbc.ModalHeader(dbc.ModalTitle(id="pm-modal-title")),dbc.ModalBody([
             html.Div([dbc.Label("Property *"),dcc.Dropdown(id="pm-property-choice",options=[{"label":r.get("property_name"),"value":int(r["property_id"])} for r in rows],placeholder="Select property",clearable=False)],id="pm-property-choice-wrap",style={"display":"none","marginBottom":"14px"}),
@@ -239,6 +264,62 @@ def _page_content(year, rows, error, populated, metrics_missing=False):
     ],className="pm-page")
 
 def register_callbacks(app):
+    @app.callback(
+        Output("pm-comparison-chart","figure"),
+        Input("pm-refresh","data"),Input("pm-year","value"),
+        Input("pm-business-unit","value"),Input("pm-property-filter","value"),
+        Input("pm-comparison-metric","value")
+    )
+    def refresh_metric_comparison(refresh,year,business_unit,property_filter,metric_key):
+        metric_meta=next((item for item in METRIC_FIELDS if item[0]==metric_key),METRIC_FIELDS[0])
+        metric_key,label,_=metric_meta
+        try:
+            rows=get_rows(year)
+            if business_unit and business_unit!="All":
+                rows=[r for r in rows if r.get("business_unit")==business_unit]
+            if property_filter and property_filter!="All":
+                rows=[r for r in rows if str(r.get("property_id"))==str(property_filter)]
+            valid=[]
+            for row in rows:
+                value=row.get(metric_key)
+                if value is None:
+                    continue
+                try:
+                    numeric=float(value)
+                except (TypeError,ValueError):
+                    continue
+                valid.append((str(row.get("property_name") or "Unnamed property"),numeric))
+            valid.sort(key=lambda item:item[1])
+            if not valid:
+                fig=go.Figure()
+                fig.add_annotation(text=f"No {label.lower()} values are available for the selected filters. Add or update property metrics to populate this comparison.",xref="paper",yref="paper",x=0.5,y=0.5,showarrow=False,font={"size":13,"color":"#64748b"})
+                fig.update_xaxes(visible=False); fig.update_yaxes(visible=False)
+            else:
+                names=[item[0] for item in valid]
+                values=[item[1] for item in valid]
+                fig=go.Figure(go.Bar(
+                    x=values,y=names,orientation="h",
+                    marker={"color":"#24577b"},
+                    hovertemplate="<b>%{y}</b><br>"+label+": %{x:,.2f}<extra></extra>"
+                ))
+                fig.update_xaxes(title=None,showgrid=True,gridcolor="#edf1f4",zeroline=False,tickformat=",.0f")
+                fig.update_yaxes(title=None,showgrid=False,automargin=True,categoryorder="array",categoryarray=names)
+            fig.update_layout(
+                margin={"l":18,"r":30,"t":12,"b":38},
+                height=max(360,min(900,26*len(valid)+90)) if valid else 360,
+                paper_bgcolor="white",plot_bgcolor="white",
+                font={"family":"Inter, Arial, sans-serif","size":11,"color":"#536273"},
+                showlegend=False,bargap=0.28,
+                hoverlabel={"bgcolor":"#172f45","font":{"color":"white"}}
+            )
+            return fig
+        except Exception as exc:
+            fig=go.Figure()
+            fig.add_annotation(text=f"Unable to load metric comparison: {exc}",xref="paper",yref="paper",x=0.5,y=0.5,showarrow=False,font={"size":12,"color":"#b42318"})
+            fig.update_xaxes(visible=False);fig.update_yaxes(visible=False)
+            fig.update_layout(margin={"l":20,"r":20,"t":15,"b":20},height=360,paper_bgcolor="white",plot_bgcolor="white")
+            return fig
+
     @app.callback(Output("pm-kpis","children"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-period","value"),Input("pm-business-unit","value"),Input("pm-property-filter","value"))
     def refresh_kpis(refresh, year, period, business_unit, property_filter):
         try:
