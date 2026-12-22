@@ -198,7 +198,7 @@ def _table(rows):
             html.Td("$" + _fmt(row.get("budget_linked")) if row.get("budget_linked") is not None else "—"),
             html.Td(html.Div([
                 dbc.Button("✎", id={"type":"pm-edit","id":int(row["property_id"])}, size="sm", color="light", className="pm-action", title="Edit property metrics"),
-                dbc.Button("▤", id={"type":"pm-delete","id":int(row["property_id"])}, size="sm", color="light", className="pm-action pm-delete-action", title="Delete property")
+                dbc.Button(html.I(className="bi bi-trash"), id={"type":"pm-delete","id":int(row["property_id"])}, size="sm", color="danger", outline=True, className="pm-action pm-delete-action", title="Delete property")
             ], className="pm-row-actions"))
         ]))
     if not body:
@@ -370,6 +370,17 @@ def register_callbacks(app):
         raise PreventUpdate
 
     @app.callback(
+        Output("pm-selected-property","data",allow_duplicate=True),
+        Output({"type":"pm-field","field":ALL},"value",allow_duplicate=True),
+        Input("pm-property-choice","value"),State("pm-year","value"),
+        prevent_initial_call=True)
+    def load_selected_property_metrics(property_id,year):
+        if property_id in (None,""): raise PreventUpdate
+        row=next((r for r in get_rows(year) if int(r["property_id"])==int(property_id)),None)
+        if not row: raise PreventUpdate
+        return int(property_id),[row.get(c) for c,_,_ in METRIC_FIELDS]
+
+    @app.callback(
         Output("pm-delete-modal","is_open",allow_duplicate=True),Output("pm-message","children",allow_duplicate=True),Output("pm-refresh","data",allow_duplicate=True),
         Input("pm-delete-confirm","n_clicks"),State("pm-delete-selected","data"),State("pm-refresh","data"),prevent_initial_call=True)
     def delete_property(clicks,pid,refresh):
@@ -384,11 +395,23 @@ def register_callbacks(app):
         except Exception as exc:
             return False,dbc.Alert(f"Delete failed. Check table permissions and linked records. Details: {exc}",color="danger"),no_update
 
-    @app.callback(Output("pm-csv-download","data"),Input("pm-export","n_clicks"),State("pm-year","value"),prevent_initial_call=True)
-    def export_metrics(clicks,year):
+    @app.callback(
+        Output("pm-csv-download","data"),Input("pm-export","n_clicks"),
+        State("pm-year","value"),State("pm-search","value"),
+        State("pm-business-unit","value"),State("pm-property-filter","value"),
+        prevent_initial_call=True)
+    def export_metrics(clicks,year,search,business_unit,property_filter):
         if not clicks: raise PreventUpdate
-        rows=get_rows(year); output=io.StringIO()
-        fields=["property_id","property_name","property_type","city","state"]+[f[0] for f in METRIC_FIELDS]
+        rows=get_rows(year)
+        if business_unit and business_unit != "All":
+            rows=[r for r in rows if r.get("business_unit")==business_unit]
+        if property_filter and property_filter != "All":
+            rows=[r for r in rows if str(r.get("property_id"))==str(property_filter)]
+        if search and search.strip():
+            q=search.strip().casefold()
+            rows=[r for r in rows if any(q in str(r.get(k) or "").casefold() for k in ("property_name","property_type","city","state","property_manager"))]
+        output=io.StringIO()
+        fields=["property_id","property_name","property_type","business_unit","city","state","property_manager","budget_linked"]+[f[0] for f in METRIC_FIELDS]
         writer=csv.DictWriter(output,fieldnames=fields); writer.writeheader()
         for row in rows: writer.writerow({k:row.get(k) for k in fields})
         return dcc.send_string(output.getvalue(),f"property_metrics_FY{year}.csv")
