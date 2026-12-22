@@ -277,8 +277,6 @@ def register_callbacks(app):
             rows=get_rows(year)
             if business_unit and business_unit!="All":
                 rows=[r for r in rows if r.get("business_unit")==business_unit]
-            if property_filter and property_filter!="All":
-                rows=[r for r in rows if str(r.get("property_id"))==str(property_filter)]
             valid=[]
             for row in rows:
                 value=row.get(metric_key)
