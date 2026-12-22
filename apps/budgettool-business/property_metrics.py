@@ -58,7 +58,13 @@ def get_rows(fiscal_year=None):
             GROUP BY property_id
         )
         SELECT p.property_id, p.property_name, p.property_type, p.city, p.state,
-               p.property_manager, b.budget_linked,
+               p.property_manager,
+               CASE
+                 WHEN lower(coalesce(p.property_type, '')) = 'residential' THEN 'Residential Portfolio'
+                 WHEN lower(coalesce(p.property_type, '')) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
+                 ELSE 'Corporate'
+               END AS business_unit,
+               b.budget_linked, m.property_id AS metrics_property_id,
                m.rentable_area_sq_ft, m.units_suites, m.occupancy_pct,
                m.energy_consumption_kwh, m.maintenance_requests,
                m.lease_renewals, m.outlook_pct, {volume_factor_expr} AS volume_factor_vs_plan, m.updated_at
@@ -73,6 +79,7 @@ def get_rows(fiscal_year=None):
         rows = query_rows(metric_query)
         for row in rows:
             row["_metrics_table_missing"] = False
+            row["_metrics_populated"] = row.get("metrics_property_id") is not None
         return rows
     except Exception as exc:
         message = str(exc).upper()
@@ -89,7 +96,13 @@ def get_rows(fiscal_year=None):
                 GROUP BY property_id
             )
             SELECT p.property_id, p.property_name, p.property_type, p.city, p.state,
-                   p.property_manager, b.budget_linked,
+                   p.property_manager,
+                   CASE
+                     WHEN lower(coalesce(p.property_type, '')) = 'residential' THEN 'Residential Portfolio'
+                     WHEN lower(coalesce(p.property_type, '')) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
+                     ELSE 'Corporate'
+                   END AS business_unit,
+                   b.budget_linked, CAST(NULL AS BIGINT) AS metrics_property_id,
                    CAST(NULL AS DOUBLE) AS rentable_area_sq_ft,
                    CAST(NULL AS DOUBLE) AS units_suites,
                    CAST(NULL AS DOUBLE) AS occupancy_pct,
@@ -107,6 +120,7 @@ def get_rows(fiscal_year=None):
         rows = query_rows(fallback_query)
         for row in rows:
             row["_metrics_table_missing"] = True
+            row["_metrics_populated"] = False
         return rows
 
 def save_metrics(property_id, values, fiscal_year=None):
@@ -196,7 +210,8 @@ def layout():
     except Exception as exc:
         rows, error = [], str(exc)
     populated = [r for r in rows if r.get("rentable_area_sq_ft") is not None]
-    return _page_content(year, rows, error, populated)
+    metrics_missing = bool(rows) and not any(r.get("_metrics_populated") for r in rows)
+    return _page_content(year, rows, error, populated, metrics_missing=metrics_missing)
 
 
 def _page_content(year, rows, error, populated, metrics_missing=False):
@@ -206,7 +221,7 @@ def _page_content(year, rows, error, populated, metrics_missing=False):
         dcc.Store(id="pm-refresh", data=0), dcc.Store(id="pm-selected-property"), dcc.Store(id="pm-page", data=1),
         dcc.Download(id="pm-csv-download"),
         html.Div([html.Div([html.Div("PLAN",className="pm-eyebrow"),html.H3("Property Metrics",className="pm-title"),html.Div("Operating volumes that feed the Estimator, forecasts and Budget Planning.",className="pm-subtitle")]),
-        html.Div([dcc.Dropdown(id="pm-year",options=[{"label":f"FY{year}","value":year}],value=year,clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-period",options=[{"label":"Full year","value":"Full year"}],value="Full year",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-business-unit",options=[{"label":"All business units","value":"All"}],value="All",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-property-filter",options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in rows],value="All",clearable=False,className="pm-filter")],className="pm-filters")],className="pm-heading-row"),
+        html.Div([dcc.Dropdown(id="pm-year",options=[{"label":f"FY{year}","value":year}],value=year,clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-period",options=[{"label":"Full year","value":"Full year"}],value="Full year",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-business-unit",options=[{"label":"All business units","value":"All"},{"label":"Residential Portfolio","value":"Residential Portfolio"},{"label":"Commercial Portfolio","value":"Commercial Portfolio"},{"label":"Corporate","value":"Corporate"}],value="All",clearable=False,className="pm-filter"),dcc.Dropdown(id="pm-property-filter",options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in rows],value="All",clearable=False,className="pm-filter")],className="pm-filters")],className="pm-heading-row"),
         html.Div([_metric_card("Rentable area",_fmt(sum(float(r.get("rentable_area_sq_ft") or 0) for r in rows)) if populated else "—","sq ft","bi-box","#eaf2f8"),_metric_card("Units / suites",_fmt(sum(float(r.get("units_suites") or 0) for r in rows)) if any(r.get("units_suites") is not None for r in rows) else "—","units","bi-speedometer2","#eaf2f8"),_metric_card("Occupancy (avg)",_fmt(sum(float(r["occupancy_pct"]) for r in rows if r.get("occupancy_pct") is not None)/max(1,sum(1 for r in rows if r.get("occupancy_pct") is not None)),"%") if any(r.get("occupancy_pct") is not None for r in rows) else "—","average","bi-percent","#eaf2f8"),_metric_card("Energy consumption",_fmt(sum(float(r.get("energy_consumption_kwh") or 0) for r in rows)) if any(r.get("energy_consumption_kwh") is not None for r in rows) else "—","kWh","bi-lightning-charge","#eaf2f8"),_metric_card("Maintenance requests",_fmt(sum(float(r.get("maintenance_requests") or 0) for r in rows)) if any(r.get("maintenance_requests") is not None for r in rows) else "—","requests","bi-tools","#eaf2f8"),_metric_card("Lease renewals / new leases",_fmt(sum(float(r.get("lease_renewals") or 0) for r in rows)) if any(r.get("lease_renewals") is not None for r in rows) else "—","leases","bi-file-earmark-text","#eaf2f8"),_metric_card("Volume factor vs plan",_fmt(sum(float(r["volume_factor_vs_plan"]) for r in rows if r.get("volume_factor_vs_plan") is not None)/max(1,sum(1 for r in rows if r.get("volume_factor_vs_plan") is not None)),"×") if any(r.get("volume_factor_vs_plan") is not None for r in rows) else "—","Applied to variable cost forecasts","bi-arrows-expand","#edf5ee")],className="pm-kpi-grid",id="pm-kpis"),
         html.Div([html.Div([html.Strong("♧ Connected data flow"),html.Span(f"  Estimator: {len(populated)} properties have metric inputs · {len(rows)} properties in portfolio.",id="pm-flow-status")]),html.Div([dcc.Link("Open Estimator",href="/budget-estimator",className="pm-outline-button"),dcc.Link("Forecasting",href="/executive-summary",className="pm-outline-button")],className="pm-flow-actions")],className="pm-flow-bar"),
         html.Div([html.Div([html.Div([html.Strong(f"Property · FY{year}"),html.Div("Annual operating volumes. Editing a value updates the estimator inputs.",className="pm-subtext")]),dbc.Button("+ Add property",id="pm-add-property",color="primary",size="sm",className="pm-add-button")],className="pm-table-title"),html.Div([dbc.Input(id="pm-search",placeholder="⌕  Search...",type="search",debounce=True,className="pm-search"),dbc.Button("⇩ CSV",id="pm-export",color="light",outline=True,size="sm")],className="pm-table-tools"),html.Div(id="pm-table-wrap",children=_table(rows[:10])),html.Div([html.Div("Showing 1–" + str(min(10,len(rows))) + " of " + str(len(rows)) + " properties",id="pm-page-info",className="pm-subtext"),html.Div([dbc.Button("Previous",id="pm-prev",color="light",outline=True,size="sm",disabled=True),dbc.Button("Next",id="pm-next",color="light",outline=True,size="sm",disabled=len(rows)<=10)],className="d-flex gap-2 pm-pagination-controls",style={"display":"flex","visibility":"visible","opacity":"1","gap":"8px"})],className="d-flex justify-content-between align-items-center px-3 py-2 pm-pagination-visible",style={"display":"flex","visibility":"visible","opacity":"1","position":"relative","zIndex":"1"},id="pm-pagination"),html.Div(id="pm-message",className="pm-message")],className="pm-table-card"),
@@ -214,12 +229,14 @@ def _page_content(year, rows, error, populated, metrics_missing=False):
     ],className="pm-page")
 
 def register_callbacks(app):
-    @app.callback(Output("pm-kpis","children"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-property-filter","value"))
-    def refresh_kpis(refresh, year, property_filter):
+    @app.callback(Output("pm-kpis","children"),Input("pm-refresh","data"),Input("pm-year","value"),Input("pm-period","value"),Input("pm-business-unit","value"),Input("pm-property-filter","value"))
+    def refresh_kpis(refresh, year, period, business_unit, property_filter):
         try:
             rows = get_rows(year)
         except Exception:
             rows = []
+        if business_unit and business_unit != "All":
+            rows = [r for r in rows if r.get("business_unit") == business_unit]
         if property_filter and property_filter != "All":
             rows = [r for r in rows if str(r.get("property_id")) == str(property_filter)]
         def sum_metric(key):
@@ -247,12 +264,14 @@ def register_callbacks(app):
         Input("pm-search","value"),
         Input("pm-refresh","data"),
         Input("pm-year","value"),
+        Input("pm-business-unit","value"),
+        Input("pm-period","value"),
         Input("pm-property-filter","value"),
         Input("pm-prev","n_clicks"),
         Input("pm-next","n_clicks"),
         State("pm-page","data"),
     )
-    def refresh_table(search, refresh, year, property_filter, prev_clicks, next_clicks, current_page):
+    def refresh_table(search, refresh, year, business_unit, period, property_filter, prev_clicks, next_clicks, current_page):
         page_size = 10
         try:
             all_rows = get_rows(year)
@@ -260,6 +279,8 @@ def register_callbacks(app):
             return dbc.Alert(f"Could not load property portfolio: {exc}",color="danger"),"Unity Catalog query failed",no_update,1,"",True,True
         options=[{"label":"All property","value":"All"}]+[{"label":r["property_name"],"value":str(r["property_id"])} for r in all_rows]
         rows = all_rows
+        if business_unit and business_unit != "All":
+            rows=[r for r in rows if r.get("business_unit") == business_unit]
         if property_filter and property_filter != "All":
             rows=[r for r in rows if str(r.get("property_id")) == str(property_filter)]
         if search:
@@ -269,7 +290,7 @@ def register_callbacks(app):
         pages = max(1, (total + page_size - 1) // page_size)
         triggered = ctx.triggered_id
         page = int(current_page or 1)
-        if triggered in ("pm-search", "pm-refresh", "pm-year", "pm-property-filter"):
+        if triggered in ("pm-search", "pm-refresh", "pm-year", "pm-business-unit", "pm-period", "pm-property-filter"):
             page = 1
         elif triggered == "pm-prev":
             page = max(1, page - 1)
@@ -278,9 +299,9 @@ def register_callbacks(app):
         page = min(page, pages)
         start = (page - 1) * page_size
         end = min(start + page_size, total)
-        count=sum(1 for r in rows if r.get("rentable_area_sq_ft") is not None)
-        metrics_missing=any(r.get("_metrics_table_missing") for r in rows)
-        status = (f"Property list loaded · run notebook 04 to enable operating metrics · {total} properties in portfolio." if metrics_missing else f"Estimator: {count} properties have metric inputs · {total} properties in portfolio.")
+        count=sum(1 for r in rows if r.get("_metrics_populated"))
+        metrics_missing=bool(rows) and not any(r.get("_metrics_populated") for r in rows)
+        status = (f"Property list loaded · no FY{year} metric rows found; run notebook 04_create_property_metrics_table.py · {total} properties in portfolio." if metrics_missing else f"Estimator: {count} properties have metric inputs · {total} properties in portfolio.")
         info = f"Showing {start + 1 if total else 0}–{end} of {total} properties · Page {page} of {pages} · 10 per page"
         return _table(rows[start:end]), status, options, page, info, page <= 1, page >= pages
 
