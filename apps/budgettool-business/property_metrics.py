@@ -242,17 +242,28 @@ def _page_content(year, rows, error, populated, metrics_missing=False):
                     style={"width":"220px","fontSize":"12px"}
                 )
             ],style={"display":"flex","alignItems":"center","justifyContent":"space-between","gap":"12px","padding":"14px 18px","borderBottom":"1px solid #e5e9ed"}),
-            dcc.Graph(
-                id="pm-comparison-chart",
-                config={"displayModeBar":False,"responsive":True},
-                style={"height":"440px","width":"100%"},
-                figure=go.Figure().update_layout(
-                    annotations=[{"text":"Loading property metrics…","xref":"paper","yref":"paper","x":0.5,"y":0.5,"showarrow":False}],
-                    margin={"l":130,"r":35,"t":15,"b":35},
-                    paper_bgcolor="white",plot_bgcolor="white"
-                )
+            html.Div(
+                dcc.Graph(
+                    id="pm-comparison-chart",
+                    config={"displayModeBar":False,"responsive":True},
+                    style={"width":"100%"},
+                    figure=go.Figure().update_layout(
+                        annotations=[{"text":"Loading property metrics…","xref":"paper","yref":"paper","x":0.5,"y":0.5,"showarrow":False}],
+                        margin={"l":130,"r":35,"t":15,"b":35},
+                        paper_bgcolor="white",plot_bgcolor="white",height=520
+                    )
+                ),
+                className="pm-comparison-scroll",
+                style={
+                    "height":"440px",
+                    "maxHeight":"440px",
+                    "overflowY":"auto",
+                    "overflowX":"hidden",
+                    "width":"100%",
+                    "position":"relative"
+                }
             )
-        ],className="pm-chart-card",style={"background":"#fff","border":"1px solid #dfe5ea","borderRadius":"12px","marginTop":"16px","overflow":"hidden"}),
+        ],className="pm-chart-card",style={"background":"#fff","border":"1px solid #dfe5ea","borderRadius":"12px","marginTop":"16px","overflow":"visible"}),
         dbc.Modal([dbc.ModalHeader(dbc.ModalTitle(id="pm-modal-title")),dbc.ModalBody([
             html.Div([dbc.Label("Property *"),dcc.Dropdown(id="pm-property-choice",options=[{"label":r.get("property_name"),"value":int(r["property_id"])} for r in rows],placeholder="Select property",clearable=False)],id="pm-property-choice-wrap",style={"display":"none","marginBottom":"14px"}),
             dbc.Row([dbc.Col([dbc.Label("Property name *"),dbc.Input(id="pm-name",placeholder="Property name")],md=6),dbc.Col([dbc.Label("Property type"),dcc.Dropdown(id="pm-kind",options=[{"label":x,"value":x} for x in ["Residential","Office","Retail","Industrial","Mixed Use"]],placeholder="Select type")],md=6),dbc.Col([dbc.Label("City"),dbc.Input(id="pm-city")],md=6),dbc.Col([dbc.Label("State"),dbc.Input(id="pm-state")],md=6),dbc.Col([dbc.Label("Property manager"),dbc.Input(id="pm-manager")],md=12)],className="g-2 mb-3",id="pm-property-fields"),
