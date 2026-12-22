@@ -289,28 +289,58 @@ def register_callbacks(app):
                 except (TypeError,ValueError):
                     continue
                 valid.append((str(row.get("property_name") or "Unnamed property"),numeric))
-            valid.sort(key=lambda item:item[1])
+            # Keep the comparison at portfolio level: the property selector is a
+            # table/detail filter, while this chart compares every property in the
+            # selected business unit. Do not manufacture values for missing metrics.
             if not valid:
                 fig=go.Figure()
-                fig.add_annotation(text=f"No {label.lower()} values are available for the selected filters. Add or update property metrics to populate this comparison.",xref="paper",yref="paper",x=0.5,y=0.5,showarrow=False,font={"size":13,"color":"#64748b"})
+                fig.add_annotation(
+                    text=f"No {label.lower()} values are available for this selection. "
+                         "Run notebook 04_create_property_metrics_table.py or enter metric values.",
+                    xref="paper",yref="paper",x=0.5,y=0.5,showarrow=False,
+                    font={"size":13,"color":"#64748b"}
+                )
                 fig.update_xaxes(visible=False); fig.update_yaxes(visible=False)
             else:
+                # Highest value at the top, like the supplied reference chart.
+                valid.sort(key=lambda item:item[1], reverse=True)
                 names=[item[0] for item in valid]
                 values=[item[1] for item in valid]
                 fig=go.Figure(go.Bar(
                     x=values,y=names,orientation="h",
-                    marker={"color":"#24577b"},
+                    marker={
+                        "color":"#24577b",
+                        "line":{"color":"#1b4968","width":0.4}
+                    },
+                    width=0.62,
                     hovertemplate="<b>%{y}</b><br>"+label+": %{x:,.2f}<extra></extra>"
                 ))
-                fig.update_xaxes(title=None,showgrid=True,gridcolor="#edf1f4",zeroline=False,tickformat=",.0f")
-                fig.update_yaxes(title=None,showgrid=False,automargin=True,categoryorder="array",categoryarray=names)
+                fig.update_xaxes(
+                    title=None,showgrid=True,gridcolor="#e9eef3",
+                    zeroline=False,tickformat=",.0f",ticks="outside",
+                    tickfont={"size":10,"color":"#718096"},
+                    automargin=True
+                )
+                fig.update_yaxes(
+                    title=None,showgrid=False,automargin=True,
+                    categoryorder="array",categoryarray=list(reversed(names)),
+                    tickfont={"size":10,"color":"#536273"},
+                    ticks=""
+                )
+                fig.add_annotation(
+                    text=f"{len(valid)} properties with {label.lower()} values",
+                    xref="paper",yref="paper",x=0,y=1.12,
+                    xanchor="left",showarrow=False,
+                    font={"size":10,"color":"#718096"}
+                )
             fig.update_layout(
-                margin={"l":18,"r":30,"t":12,"b":38},
-                height=max(360,min(900,26*len(valid)+90)) if valid else 360,
+                margin={"l":12,"r":28,"t":42,"b":42},
+                height=max(420,min(1050,30*len(valid)+120)) if valid else 380,
                 paper_bgcolor="white",plot_bgcolor="white",
                 font={"family":"Inter, Arial, sans-serif","size":11,"color":"#536273"},
-                showlegend=False,bargap=0.28,
-                hoverlabel={"bgcolor":"#172f45","font":{"color":"white"}}
+                showlegend=False,bargap=0.34,
+                hoverlabel={"bgcolor":"#172f45","font":{"color":"white"}},
+                dragmode=False
             )
             return fig
         except Exception as exc:
