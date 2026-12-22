@@ -246,19 +246,21 @@ def _page_content(year, rows, error, populated, metrics_missing=False):
                 dcc.Graph(
                     id="pm-comparison-chart",
                     config={"displayModeBar":False,"responsive":True},
-                    style={"width":"100%"},
+                    style={"width":"100%","height":"1050px"},
                     figure=go.Figure().update_layout(
                         annotations=[{"text":"Loading property metrics…","xref":"paper","yref":"paper","x":0.5,"y":0.5,"showarrow":False}],
                         margin={"l":130,"r":35,"t":15,"b":35},
-                        paper_bgcolor="white",plot_bgcolor="white",height=520
+                        paper_bgcolor="white",plot_bgcolor="white",height=1050
                     )
                 ),
                 className="pm-comparison-scroll",
                 style={
                     "height":"440px",
                     "maxHeight":"440px",
-                    "overflowY":"auto",
+                    "overflowY":"scroll",
                     "overflowX":"hidden",
+                    "scrollbarGutter":"stable",
+                    "minHeight":"0",
                     "width":"100%",
                     "position":"relative"
                 }
@@ -344,7 +346,7 @@ def register_callbacks(app):
                 )
             fig.update_layout(
                 margin={"l":12,"r":28,"t":42,"b":42},
-                height=max(420,min(1050,30*len(valid)+120)) if valid else 380,
+                height=max(420,min(1800,30*len(valid)+120)) if valid else 380,
                 paper_bgcolor="white",plot_bgcolor="white",
                 font={"family":"Inter, Arial, sans-serif","size":11,"color":"#536273"},
                 showlegend=False,bargap=0.34,
