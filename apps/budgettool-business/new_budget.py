@@ -351,7 +351,9 @@ def layout():
                     ),
                     dbc.ModalFooter([
                         dbc.Button("Cancel", id="budget-assistant-scenario-cancel", color="light",
-                                   outline=True, style={"border": "1px solid #d5dee7", "minWidth": "78px"}),
+                                   outline=True, style={"backgroundColor": "#ffffff", "color": "#263746",
+                                   "border": "1px solid #9aa9b6", "minWidth": "78px",
+                                   "fontWeight": "600", "opacity": "1", "boxShadow": "none"}),
                         dbc.Button("Confirm", id="budget-assistant-scenario-confirm", color="primary",
                                    style={"background": "#20577d", "borderColor": "#20577d", "minWidth": "78px"})
                     ])
