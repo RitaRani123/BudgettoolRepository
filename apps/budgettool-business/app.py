@@ -1253,8 +1253,8 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
     State("budget-assistant-pending-scenario-store", "data"),
     prevent_initial_call=True,
 )
-def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _copy_approved, _copy_increase, _copy_actuals,
-                            _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows, previous_history, added_history, pending_scenario):
+def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenario_confirm, _duplicate_clicks, _delete_clicks,
+                            expense_rows, revenue_rows, previous_history, added_history, pending_scenario):
     import copy
     from new_budget import line_row
 
