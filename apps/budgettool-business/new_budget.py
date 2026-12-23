@@ -71,8 +71,15 @@ def line_row(kind, index, source=None, scenario=None):
             {"label": "Even", "value": "Even"}, {"label": "Monthly", "value": "Monthly"},
             {"label": "Quarterly", "value": "Quarterly"}, {"label": "Annual", "value": "Annual"},
         ], source.get("phasing") or "Even")),
-        html.Td("—", style={"textAlign": "right", "color": MUTED}),
-        html.Td("New", style={"textAlign": "right", "color": MUTED}),
+        html.Td(
+            f"${float(source.get('previous_actual') if source.get('previous_actual') is not None else 0):,.2f}",
+            style={"textAlign": "right", "color": MUTED, "fontVariantNumeric": "tabular-nums"}
+        ),
+        html.Td(
+            f"${float(source.get('amount') if source.get('amount') is not None else 0):,.2f}",
+            style={"textAlign": "right", "color": "#18344b", "fontWeight": "700",
+                   "fontVariantNumeric": "tabular-nums"}
+        ),
         html.Td([
             dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index},
                        color="primary", outline=True, size="sm", title="Duplicate line",
@@ -426,7 +433,7 @@ def layout():
                     html.Table([
                         html.Thead(html.Tr([
                             html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap"})
-                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
+                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
                             html.B("☑  EXPENSES", style={"fontSize": "9px"}),
