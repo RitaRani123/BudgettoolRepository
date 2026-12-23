@@ -1286,7 +1286,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             if action == "budget-assistant-pending-scenario-store" and switching:
                 return no_update, no_update, no_update, no_update, no_update
             if action == "budget-assistant-scenario-confirm" and not switching:
-                return no_update, no_update, no_update, no_update, no_update, False
+                return no_update, no_update, no_update, no_update, False
             multiplier = 1.04 if scenario in ("increase", "actuals") else 1.0
             if scenario not in ("approved", "increase", "actuals"):
                 return no_update, no_update, no_update, no_update, no_update
