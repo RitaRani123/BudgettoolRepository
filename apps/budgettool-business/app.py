@@ -1235,6 +1235,12 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplica
 
         # Copy the selected property's previous-year line items into the editable tables.
         if action == "budget-assistant-add-previous-lines":
+            # Dash can register this dynamic button as an Input when the selected
+            # property's Smart Checks content is rendered. That registration can
+            # trigger the callback with n_clicks unset/zero. Only a real click
+            # (n_clicks >= 1) is allowed to copy prior-year rows into Line Items.
+            if not isinstance(_assistant_add, (int, float)) or _assistant_add < 1:
+                return no_update, no_update, no_update, no_update
             if not previous_history:
                 return no_update, no_update, "No previous-year line items are available.", no_update
             property_key = str(previous_history.get("property_id") or "")
