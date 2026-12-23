@@ -1038,6 +1038,14 @@ def populate_selected_property_details(property_id, selected_fiscal_year):
 
 
 @dash_app.callback(
+    Output("budget-details-fiscal-year", "children"),
+    Input("new-budget-filter-fiscal-year", "value"),
+)
+def update_budget_details_fiscal_year(fiscal_year):
+    return f" FY{int(fiscal_year or 2026)} · Property"
+
+
+@dash_app.callback(
     Output("new-budget-properties-store", "data"),
     Input("new-budget-filter-fiscal-year", "value"),
     prevent_initial_call=False,
