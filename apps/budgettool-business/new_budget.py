@@ -526,7 +526,7 @@ def layout():
                                 html.Td("", style={"background": "white", "padding": "9px 10px"}),
                             ]),
                         ]),
-                    ], style={"width": "100%", "borderCollapse": "collapse", "borderSpacing": "0", "fontSize": "9px", "minWidth": "1000px", "tableLayout": "auto"}),
+                    ], style={"width": "100%", "borderCollapse": "separate", "borderSpacing": "8px 0", "fontSize": "9px", "minWidth": "1000px", "tableLayout": "auto"}),
                 ], style={"padding": "0 10px 10px", "overflowX": "auto"}),
             ], id="budget-line-items-section", style={**card_style, "padding": "0", "marginBottom": "12px"}),
             html.Div([
