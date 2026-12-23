@@ -459,7 +459,7 @@ def layout():
                     html.Table([
                         html.Thead(html.Tr([
                             html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap",
-                                                     "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT", "PREV. ACTUAL", "PROPOSED Δ"} else "left"})
+                                                     "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT"} else "left"})
                             for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
