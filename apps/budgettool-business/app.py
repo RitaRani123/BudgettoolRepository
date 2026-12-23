@@ -1210,6 +1210,29 @@ def save_new_budget(
 
 
 
+# Quick Start clicks stage a scenario and ask for confirmation before applying it.
+@dash_app.callback(
+    Output("budget-assistant-scenario-confirmation", "displayed"),
+    Output("budget-assistant-pending-scenario-store", "data"),
+    Input("budget-assistant-copy-approved", "n_clicks"),
+    Input("budget-assistant-copy-increase", "n_clicks"),
+    Input("budget-assistant-copy-actuals", "n_clicks"),
+    State("budget-assistant-added-store", "data"),
+    prevent_initial_call=True,
+)
+def request_budget_assistant_scenario(_approved, _increase, _actuals, added_history):
+    selected = {
+        "budget-assistant-copy-approved": "approved",
+        "budget-assistant-copy-increase": "increase",
+        "budget-assistant-copy-actuals": "actuals",
+    }.get(ctx.triggered_id)
+    if not selected:
+        return no_update, no_update
+    if not ctx.triggered or not isinstance(ctx.triggered[0].get("value"), (int, float)) or ctx.triggered[0]["value"] < 1:
+        return no_update, no_update
+    return True, {"scenario": selected}
+
+
 # New Budget line items: one callback owns both table containers.
 # This avoids competing callbacks writing to the same children properties.
 @dash_app.callback(
@@ -1220,19 +1243,18 @@ def save_new_budget(
     Input("add-expense-line", "n_clicks"),
     Input("add-revenue-line", "n_clicks"),
     Input("budget-assistant-add-previous-lines", "n_clicks"),
-    Input("budget-assistant-copy-approved", "n_clicks"),
-    Input("budget-assistant-copy-increase", "n_clicks"),
-    Input("budget-assistant-copy-actuals", "n_clicks"),
+    Input("budget-assistant-scenario-confirmation", "submit_n_clicks"),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
     Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
     State("expense-lines-container", "children"),
     State("revenue-lines-container", "children"),
     State("budget-assistant-history-store", "data"),
     State("budget-assistant-added-store", "data"),
+    State("budget-assistant-pending-scenario-store", "data"),
     prevent_initial_call=True,
 )
 def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _copy_approved, _copy_increase, _copy_actuals,
-                            _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows, previous_history, added_history):
+                            _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows, previous_history, added_history, pending_scenario):
     import copy
     from new_budget import line_row
 
@@ -1244,15 +1266,10 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _copy_ap
         action = ctx.triggered_id
 
         # Quick Start scenario actions only run on an explicit button click.
-        scenario_actions = {
-            "budget-assistant-copy-approved": ("approved", 1.0),
-            "budget-assistant-copy-increase": ("increase", 1.04),
-            "budget-assistant-copy-actuals": ("actuals", 1.04),
-        }
-        if action in scenario_actions:
-            scenario, multiplier = scenario_actions[action]
-            clicks = {"approved": _copy_approved, "increase": _copy_increase, "actuals": _copy_actuals}[scenario]
-            if not isinstance(clicks, (int, float)) or clicks < 1:
+        if action == "budget-assistant-scenario-confirmation" and pending_scenario:
+            scenario = pending_scenario.get("scenario")
+            multiplier = 1.04 if scenario in ("increase", "actuals") else 1.0
+            if scenario not in ("approved", "increase", "actuals"):
                 return no_update, no_update, no_update, no_update
             if not previous_history or not previous_history.get("property_id"):
                 return no_update, no_update, "Select a property with previous-year data first.", no_update
