@@ -1218,9 +1218,10 @@ def save_new_budget(
     Input("budget-assistant-copy-increase", "n_clicks"),
     Input("budget-assistant-copy-actuals", "n_clicks"),
     State("budget-assistant-added-store", "data"),
+    State("budget-assistant-history-store", "data"),
     prevent_initial_call=True,
 )
-def request_budget_assistant_scenario(_approved, _increase, _actuals, added_history):
+def request_budget_assistant_scenario(_approved, _increase, _actuals, added_history, previous_history):
     selected = {
         "budget-assistant-copy-approved": "approved",
         "budget-assistant-copy-increase": "increase",
@@ -1230,8 +1231,9 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
         return no_update, no_update
     if not ctx.triggered or not isinstance(ctx.triggered[0].get("value"), (int, float)) or ctx.triggered[0]["value"] < 1:
         return no_update, no_update
-    current_property = str((added_history or {}).get("property_id") or "")
-    switching = bool(added_history and current_property and
+    current_property = str((previous_history or {}).get("property_id") or "")
+    applied_property = str((added_history or {}).get("property_id") or "")
+    switching = bool(added_history and current_property and current_property == applied_property and
                      added_history.get("scenario") and added_history.get("scenario") != selected)
     return switching, {"scenario": selected}
 
