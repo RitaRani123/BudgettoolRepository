@@ -1209,6 +1209,7 @@ def save_new_budget(
     Output("expense-lines-container", "children"),
     Output("revenue-lines-container", "children"),
     Output("line-item-action-debug", "children"),
+    Output("budget-assistant-added-store", "data"),
     Input("add-expense-line", "n_clicks"),
     Input("add-revenue-line", "n_clicks"),
     Input("budget-assistant-add-previous-lines", "n_clicks"),
@@ -1217,10 +1218,11 @@ def save_new_budget(
     State("expense-lines-container", "children"),
     State("revenue-lines-container", "children"),
     State("budget-assistant-history-store", "data"),
+    State("budget-assistant-added-store", "data"),
     prevent_initial_call=True,
 )
 def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplicate_clicks, _delete_clicks,
-                            expense_rows, revenue_rows, previous_history):
+                            expense_rows, revenue_rows, previous_history, added_history):
     import copy
     from new_budget import line_row
 
@@ -1234,13 +1236,17 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplica
         # Copy the selected property's previous-year line items into the editable tables.
         if action == "budget-assistant-add-previous-lines":
             if not previous_history:
-                return no_update, no_update, "No previous-year line items are available."
-            from new_budget import line_row
+                return no_update, no_update, "No previous-year line items are available.", no_update
+            property_key = str(previous_history.get("property_id") or "")
+            if added_history and str(added_history.get("property_id") or "") == property_key:
+                return no_update, no_update, "Previous-year lines have already been added for this property.", no_update
+            expenses = previous_history.get("expenses") or []
+            revenues = previous_history.get("revenues") or []
+            if not expenses and not revenues:
+                return no_update, no_update, "No previous-year line items are available to add.", no_update
             expense_rows = [row for row in expense_rows if not (
                 isinstance(row, dict) and row.get("props", {}).get("id") == "expense-empty-state"
             )]
-            expenses = previous_history.get("expenses") or []
-            revenues = previous_history.get("revenues") or []
             expense_rows = expense_rows + [
                 line_row("expense", len(expense_rows) + i, source)
                 for i, source in enumerate(expenses)
@@ -1251,28 +1257,28 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplica
             ]
             return expense_rows, revenue_rows, (
                 f"Added {len(expenses)} previous-year expense and {len(revenues)} revenue lines."
-            )
+            ), {"property_id": property_key, "added": True}
 
         # Add buttons are handled directly; exactly one row is appended per click.
         if action == "add-expense-line":
             if (expense_rows and isinstance(expense_rows[0], dict)
                     and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
                 expense_rows = []
-            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row."
+            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row.", no_update
 
         if action == "add-revenue-line":
-            return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row."
+            return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row.", no_update
 
         # Ignore structural pattern-input changes caused by mounting newly added rows.
         if not isinstance(action, dict):
-            return no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update
         if not ctx.triggered or not ctx.triggered[0].get("value"):
-            return no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update
 
         kind = action.get("kind")
         target_index = action.get("index")
         if kind not in ("expense", "revenue"):
-            return no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update
         rows = expense_rows if kind == "expense" else revenue_rows
 
         def find_line_index(node):
@@ -1330,11 +1336,11 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplica
                 rows.append(cloned)
 
         if kind == "expense":
-            return rows, no_update, "Updated expense rows."
-        return no_update, rows, "Updated revenue rows."
+            return rows, no_update, "Updated expense rows.", no_update
+        return no_update, rows, "Updated revenue rows.", no_update
     except Exception as exc:
         traceback.print_exc()
-        return no_update, no_update, f"Line-item callback error: {type(exc).__name__}: {exc}"
+        return no_update, no_update, f"Line-item callback error: {type(exc).__name__}: {exc}", no_update
 
 
 @dash_app.callback(
