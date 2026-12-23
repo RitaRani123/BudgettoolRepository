@@ -32,6 +32,9 @@ register_budget_estimator_callbacks(dash_app)
 from property_metrics import register_callbacks as register_property_metrics_callbacks
 register_property_metrics_callbacks(dash_app)
 
+from reserves import register_callbacks as register_reserves_callbacks
+register_reserves_callbacks(dash_app)
+
 
 from services.property_service import get_properties, get_property_kpis, STATUSES
 from services.budget_service import get_previous_property_budget_assistant
