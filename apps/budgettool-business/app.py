@@ -1510,6 +1510,12 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
     Output("total-expenses-value", "children"),
     Output("total-revenue-value", "children"),
     Output("net-budget-value", "children"),
+    Output("total-expenses-previous-value", "children"),
+    Output("total-expenses-delta-value", "children"),
+    Output("total-revenue-previous-value", "children"),
+    Output("total-revenue-delta-value", "children"),
+    Output("net-previous-value", "children"),
+    Output("net-delta-value", "children"),
     Output("category-rollup-content", "children"),
     Output("monthly-rollup-content", "children"),
     Output("category-rollup-card", "style"),
@@ -1522,6 +1528,8 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
     Output("summary-staffing-cost-note", "children"),
     Output("summary-fixed-cost", "children"),
     Output("summary-fixed-cost-note", "children"),
+    Input({"type": "budget-line-previous-actual", "kind": "expense", "index": ALL}, "value"),
+    Input({"type": "budget-line-previous-actual", "kind": "revenue", "index": ALL}, "value"),
     Input({"type": "budget-line-amount", "kind": "expense", "index": ALL}, "value"),
     Input({"type": "budget-line-qty", "kind": "expense", "index": ALL}, "value"),
     Input({"type": "budget-line-unit-cost", "kind": "expense", "index": ALL}, "value"),
@@ -1535,7 +1543,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
     Input("new-budget-filter-period", "value"),
     prevent_initial_call=False,
 )
-def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, exp_phasing,
+def recalculate_budget_totals(exp_previous, rev_previous, exp_amounts, exp_qty, exp_unit, exp_categories, exp_phasing,
                               rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing,
                               selected_period):
     def build_lines(amounts, quantities, unit_costs, categories, phasings, kind):
@@ -1555,7 +1563,13 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
     revenues = build_lines(rev_amounts, rev_qty, rev_unit, rev_categories, rev_phasing, "Revenue")
     expense_total = sum(x["amount"] for x in expenses)
     revenue_total = sum(x["amount"] for x in revenues)
+    expense_previous_total = sum(float(x or 0) for x in (exp_previous or []))
+    revenue_previous_total = sum(float(x or 0) for x in (rev_previous or []))
+    expense_delta_total = expense_total - expense_previous_total
+    revenue_delta_total = revenue_total - revenue_previous_total
     net_total = revenue_total - expense_total
+    net_previous_total = revenue_previous_total - expense_previous_total
+    net_delta_total = net_total - net_previous_total
     money = lambda value: f"${value:,.2f}"
     staffing_categories = {"payroll"}
     fixed_categories = {"insurance", "property taxes", "management fees"}
@@ -1635,6 +1649,9 @@ def recalculate_budget_totals(exp_amounts, exp_qty, exp_unit, exp_categories, ex
     category_style = {"display": "block"} if (expenses or revenues) else {"display": "none"}
     monthly_style = {"display": "block"} if expenses else {"display": "none"}
     return (money(expense_total), money(revenue_total), money(net_total),
+            money(expense_previous_total), money(expense_delta_total),
+            money(revenue_previous_total), money(revenue_delta_total),
+            money(net_previous_total), money(net_delta_total),
             category_table, monthly_table, category_style, monthly_style,
             money(expense_total), f"{len(expenses)} expense lines",
             money(revenue_total), f"{len(revenues)} revenue lines",
