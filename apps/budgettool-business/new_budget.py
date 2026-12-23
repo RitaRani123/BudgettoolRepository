@@ -43,8 +43,10 @@ def section(title, subtitle, children):
 
 
 
-def line_row(kind, index, source=None):
-    """Editable expense/revenue row, optionally prefilled from prior-year history."""
+def line_row(kind, index, source=None, scenario=None):
+    """Editable row; scenario rows are tagged so a different Quick Start can replace them."""
+    row_id = ({"type": "budget-assistant-scenario-row", "kind": kind, "index": index, "scenario": scenario}
+              if scenario else None)
     source = source or {}
     categories = (
         ["Repairs & maintenance", "Utilities", "Insurance", "Property taxes",
@@ -79,7 +81,7 @@ def line_row(kind, index, source=None):
                        color="danger", outline=True, size="sm", title="Delete line",
                        style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"}),
         ], style={"whiteSpace": "nowrap"}),
-    ], style={"background": "white", "verticalAlign": "middle"})
+    ], id=row_id, style={"background": "white", "verticalAlign": "middle"})
 
 
 def layout():
