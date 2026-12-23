@@ -1220,6 +1220,9 @@ def save_new_budget(
     Input("add-expense-line", "n_clicks"),
     Input("add-revenue-line", "n_clicks"),
     Input("budget-assistant-add-previous-lines", "n_clicks"),
+    Input("budget-assistant-copy-approved", "n_clicks"),
+    Input("budget-assistant-copy-increase", "n_clicks"),
+    Input("budget-assistant-copy-actuals", "n_clicks"),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
     Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
     State("expense-lines-container", "children"),
@@ -1228,8 +1231,8 @@ def save_new_budget(
     State("budget-assistant-added-store", "data"),
     prevent_initial_call=True,
 )
-def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplicate_clicks, _delete_clicks,
-                            expense_rows, revenue_rows, previous_history, added_history):
+def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _copy_approved, _copy_increase, _copy_actuals,
+                            _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows, previous_history, added_history):
     import copy
     from new_budget import line_row
 
@@ -1240,7 +1243,71 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplica
         revenue_rows = list(revenue_rows or [])
         action = ctx.triggered_id
 
-        # Copy the selected property's previous-year line items into the editable tables.
+        # Quick Start scenario actions only run on an explicit button click.
+        scenario_actions = {
+            "budget-assistant-copy-approved": ("approved", 1.0),
+            "budget-assistant-copy-increase": ("increase", 1.04),
+            "budget-assistant-copy-actuals": ("actuals", 1.04),
+        }
+        if action in scenario_actions:
+            scenario, multiplier = scenario_actions[action]
+            clicks = {"approved": _copy_approved, "increase": _copy_increase, "actuals": _copy_actuals}[scenario]
+            if not isinstance(clicks, (int, float)) or clicks < 1:
+                return no_update, no_update, no_update, no_update
+            if not previous_history or not previous_history.get("property_id"):
+                return no_update, no_update, "Select a property with previous-year data first.", no_update
+            property_key = str(previous_history.get("property_id"))
+            expenses = list(previous_history.get("expenses") or [])
+            revenues = list(previous_history.get("revenues") or [])
+            if scenario == "actuals":
+                from database.databricks_connection import query_rows
+                year = int(previous_history.get("fiscal_year") or 0)
+                actual_rows = query_rows(
+                    "SELECT COALESCE(SUM(actual_amount), 0) AS actual_total "
+                    "FROM budget_catalog.budget_schema.budget_actuals "
+                    f"WHERE property_id = {int(property_key)} AND year(period_start) = {year}"
+                )
+                actual_total = float(dict(actual_rows[0]).get("actual_total") or 0) if actual_rows else 0.0
+                if actual_total <= 0:
+                    return no_update, no_update, f"No stored actuals were found for FY{year}.", no_update
+                expenses = [{"category": "Other", "description": "Previous-year actuals +4%",
+                             "quantity": 1, "unit_cost": round(actual_total * 1.04, 2),
+                             "amount": round(actual_total * 1.04, 2), "phasing": "Even"}]
+                revenues = []
+            elif multiplier != 1.0:
+                expenses = [{**line, "unit_cost": round(float(line.get("unit_cost") or 0) * multiplier, 2),
+                             "amount": round(float(line.get("amount") or 0) * multiplier, 2)} for line in expenses]
+                revenues = [{**line, "unit_cost": round(float(line.get("unit_cost") or 0) * multiplier, 2),
+                             "amount": round(float(line.get("amount") or 0) * multiplier, 2)} for line in revenues]
+            # Keep manually-created rows; replace only rows tagged as scenario-generated.
+            def is_scenario_row(row):
+                rid = row.get("props", {}).get("id") if isinstance(row, dict) else None
+                return isinstance(rid, dict) and rid.get("type") == "budget-assistant-scenario-row"
+            expense_rows = [row for row in expense_rows if not is_scenario_row(row) and
+                            not (isinstance(row, dict) and row.get("props", {}).get("id") == "expense-empty-state")]
+            revenue_rows = [row for row in revenue_rows if not is_scenario_row(row)]
+            def next_index(rows):
+                found = []
+                def walk(node):
+                    if isinstance(node, dict):
+                        cid = node.get("props", {}).get("id")
+                        if isinstance(cid, dict) and cid.get("type") == "budget-line-category":
+                            found.append(cid.get("index"))
+                        for child in (node.get("props", {}).get("children") if isinstance(node.get("props", {}).get("children"), list) else [node.get("props", {}).get("children")]):
+                            walk(child)
+                    elif isinstance(node, list):
+                        for child in node: walk(child)
+                walk(rows)
+                vals = [x for x in found if isinstance(x, int)]
+                return max(vals, default=-1) + 1
+            expense_start, revenue_start = next_index(expense_rows), next_index(revenue_rows)
+            expense_rows += [line_row("expense", expense_start+i, line, scenario=scenario) for i, line in enumerate(expenses)]
+            revenue_rows += [line_row("revenue", revenue_start+i, line, scenario=scenario) for i, line in enumerate(revenues)]
+            return expense_rows, revenue_rows, f"Applied Quick Start scenario: {scenario}. Manual lines were preserved.", {
+                "property_id": property_key, "scenario": scenario, "added": True
+            }
+
+        # Legacy Smart Checks action remains explicit and maps to the unchanged approved-budget scenario.
         if action == "budget-assistant-add-previous-lines":
             # Dash can register this dynamic button as an Input when the selected
             # property's Smart Checks content is rendered. That registration can
@@ -1251,8 +1318,8 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplica
             if not previous_history:
                 return no_update, no_update, "No previous-year line items are available.", no_update
             property_key = str(previous_history.get("property_id") or "")
-            if added_history and str(added_history.get("property_id") or "") == property_key:
-                return no_update, no_update, "Previous-year lines have already been added for this property.", no_update
+            if added_history and str(added_history.get("property_id") or "") == property_key and added_history.get("scenario") == "approved":
+                return no_update, no_update, "Previous-year approved lines have already been added for this property.", no_update
             expenses = previous_history.get("expenses") or []
             revenues = previous_history.get("revenues") or []
             if not expenses and not revenues:
@@ -1261,16 +1328,16 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplica
                 isinstance(row, dict) and row.get("props", {}).get("id") == "expense-empty-state"
             )]
             expense_rows = expense_rows + [
-                line_row("expense", len(expense_rows) + i, source)
+                line_row("expense", len(expense_rows) + i, source, scenario="approved")
                 for i, source in enumerate(expenses)
             ]
             revenue_rows = revenue_rows + [
-                line_row("revenue", len(revenue_rows) + i, source)
+                line_row("revenue", len(revenue_rows) + i, source, scenario="approved")
                 for i, source in enumerate(revenues)
             ]
             return expense_rows, revenue_rows, (
                 f"Added {len(expenses)} previous-year expense and {len(revenues)} revenue lines."
-            ), {"property_id": property_key, "added": True}
+            ), {"property_id": property_key, "scenario": "approved", "added": True}
 
         # Add buttons are handled directly; exactly one row is appended per click.
         if action == "add-expense-line":
