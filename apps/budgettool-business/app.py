@@ -1211,14 +1211,16 @@ def save_new_budget(
     Output("line-item-action-debug", "children"),
     Input("add-expense-line", "n_clicks"),
     Input("add-revenue-line", "n_clicks"),
+    Input("budget-assistant-add-previous-lines", "n_clicks"),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
     Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
     State("expense-lines-container", "children"),
     State("revenue-lines-container", "children"),
+    State("budget-assistant-history-store", "data"),
     prevent_initial_call=True,
 )
-def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _delete_clicks,
-                            expense_rows, revenue_rows):
+def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _duplicate_clicks, _delete_clicks,
+                            expense_rows, revenue_rows, previous_history):
     import copy
     from new_budget import line_row
 
@@ -1228,6 +1230,28 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _duplicate_clicks, _dele
         expense_rows = list(expense_rows or [])
         revenue_rows = list(revenue_rows or [])
         action = ctx.triggered_id
+
+        # Copy the selected property's previous-year line items into the editable tables.
+        if action == "budget-assistant-add-previous-lines":
+            if not previous_history:
+                return no_update, no_update, "No previous-year line items are available."
+            from new_budget import line_row
+            expense_rows = [row for row in expense_rows if not (
+                isinstance(row, dict) and row.get("props", {}).get("id") == "expense-empty-state"
+            )]
+            expenses = previous_history.get("expenses") or []
+            revenues = previous_history.get("revenues") or []
+            expense_rows = expense_rows + [
+                line_row("expense", len(expense_rows) + i, source)
+                for i, source in enumerate(expenses)
+            ]
+            revenue_rows = revenue_rows + [
+                line_row("revenue", len(revenue_rows) + i, source)
+                for i, source in enumerate(revenues)
+            ]
+            return expense_rows, revenue_rows, (
+                f"Added {len(expenses)} previous-year expense and {len(revenues)} revenue lines."
+            )
 
         # Add buttons are handled directly; exactly one row is appended per click.
         if action == "add-expense-line":
@@ -1688,54 +1712,73 @@ security.init_app(server, extra_script_sources=dash_app.csp_hashes())
 
 
 @dash_app.callback(
-    Output("budget-assistant-body", "style"), Output("budget-assistant-copy-approved", "disabled"),
-    Output("budget-assistant-copy-increase", "disabled"), Output("budget-assistant-copy-actuals", "disabled"),
-    Output("budget-assistant-property-hint", "children"), Output("budget-assistant-smart-checks", "children"),
+    Output("budget-assistant-quick-start", "style"),
+    Output("budget-assistant-copy-approved", "disabled"),
+    Output("budget-assistant-copy-increase", "disabled"),
+    Output("budget-assistant-copy-actuals", "disabled"),
+    Output("budget-assistant-property-hint", "children"),
+    Output("budget-assistant-smart-checks", "children"),
+    Output("budget-assistant-history-store", "data"),
     Input("new-budget-property", "value"), Input("new-budget-fiscal-year", "value"),
 )
 def update_property_budget_assistant(property_id, fiscal_year):
-    active = {"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px", "opacity": "1", "filter": "none", "pointerEvents": "auto"}
-    inactive = {**active, "opacity": "0.45", "filter": "grayscale(1)", "pointerEvents": "none"}
+    active = {"minWidth": "0", "opacity": "1", "filter": "none", "pointerEvents": "auto"}
+    inactive = {**active, "opacity": "0.42", "filter": "grayscale(1)", "pointerEvents": "none"}
     if property_id in (None, ""):
-        # Keep the Smart Checks boxes/lines rendered. On first load the layout
-        # placeholders remain visible; after a property is cleared, the last
-        # displayed property figures remain visible but greyed out.
-        return inactive, True, True, True, "Select a property to load its previous-year budget.", no_update
+        return inactive, True, True, True, "Choose a property above to unlock these.", html.Div(
+            "No line items yet. Select a property to load previous-year checks.",
+            style={"background": "#e8f3fb", "color": "#285b7d", "borderRadius": "7px",
+                   "padding": "9px 11px", "fontSize": "10px", "visibility": "visible", "opacity": "1"}
+        ), None
     try:
         history = get_previous_property_budget_assistant(property_id, fiscal_year or 2026)
         prior, budget = history["fiscal_year"], history.get("budget")
-        if not budget:
-            return active, False, False, False, f"No approved FY{prior} budget was found for this property.", dbc.Alert(f"No approved FY{prior} budget or line-item history is available for this property.", color="info", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
-        amount = float(budget.get("budget_amount") or 0)
         expenses, revenues = history.get("expenses") or [], history.get("revenues") or []
+        currency = str((budget or {}).get("currency") or "USD")
+        amount = float((budget or {}).get("budget_amount") or 0)
         expense_total = sum(float(row.get("amount") or 0) for row in expenses)
         revenue_total = sum(float(row.get("amount") or 0) for row in revenues)
-        currency = str(budget.get("currency") or "USD")
-        # Use plain, high-contrast blocks rather than Bootstrap Alert styles. The
-        # explicit inline visibility/text styles keep figures readable without hover.
-        visible_text = {
-            "display": "block", "visibility": "visible", "opacity": "1",
-            "color": "#18344b", "WebkitTextFillColor": "#18344b",
-            "fontSize": "10px", "fontWeight": "600", "lineHeight": "1.5",
-        }
-        checks = html.Div([
-            html.Div([
-                html.Div(f"FY{prior} approved budget", style={**visible_text, "fontSize": "9px", "fontWeight": "700", "marginBottom": "3px"}),
-                html.Div(f"{currency} {amount:,.2f}", style={**visible_text, "fontSize": "14px", "fontWeight": "800"}),
-            ], style={"display": "block", "visibility": "visible", "opacity": "1", "backgroundColor": "#eaf5ee",
-                      "border": "1px solid #b9ddc6", "borderRadius": "6px", "padding": "8px 10px", "marginTop": "7px"}),
-            html.Div(f"{len(expenses)} expense lines · total {currency} {expense_total:,.2f}",
-                     style={**visible_text, "marginTop": "8px"}),
-            html.Div(f"{len(revenues)} revenue lines · total {currency} {revenue_total:,.2f}",
-                     style={**visible_text, "marginTop": "5px"}),
-            html.Div("Previous-year records are loaded for this property only.",
-                     style={"display": "block", "visibility": "visible", "opacity": "1", "fontSize": "8px",
-                            "color": "#526579", "WebkitTextFillColor": "#526579", "marginTop": "7px"}),
-        ], style={"display": "block", "visibility": "visible", "opacity": "1", "color": "#18344b",
-                  "WebkitTextFillColor": "#18344b", "backgroundColor": "transparent"})
-        return active, False, False, False, f"Previous approved budget · FY{prior} · {currency} {amount:,.2f}", checks
+        has_lines = bool(expenses or revenues)
+        visible = {"display": "block", "visibility": "visible", "opacity": "1",
+                   "color": "#18344b", "WebkitTextFillColor": "#18344b", "fontSize": "10px"}
+        checks = [
+            html.Div(
+                f"FY{prior} approved budget: {currency} {amount:,.2f}" if budget else
+                f"No approved FY{prior} budget was found for this property.",
+                style={**visible, "background": "#e8f3fb", "borderRadius": "7px",
+                       "padding": "9px 11px", "marginBottom": "7px"}
+            ),
+            html.Div(f"{len(expenses)} expense lines · {currency} {expense_total:,.2f}",
+                     style={**visible, "padding": "4px 2px"}),
+            html.Div(f"{len(revenues)} revenue lines · {currency} {revenue_total:,.2f}",
+                     style={**visible, "padding": "4px 2px"}),
+        ]
+        if has_lines:
+            preview = []
+            for line in (expenses + revenues)[:10]:
+                preview.append(html.Div(
+                    f"{line.get('category') or 'Other'} · {line.get('description') or '—'} · {currency} {float(line.get('amount') or 0):,.2f}",
+                    style={"fontSize": "9px", "color": "#526579", "padding": "2px 0"}
+                ))
+            checks.extend([
+                html.Div(preview, style={"marginTop": "5px", "marginBottom": "7px"}),
+                dbc.Button("Add them", id="budget-assistant-add-previous-lines", color="light",
+                           outline=True, size="sm", style={"fontSize": "9px", "border": "1px solid #17496b",
+                           "color": "#17496b", "fontWeight": "700", "float": "right"}),
+                html.Div(style={"clear": "both"}),
+            ])
+        else:
+            checks.append(html.Div("No previous-year line items are available to add.",
+                                   style={"fontSize": "9px", "color": "#718096", "marginTop": "7px"}))
+        data = {"property_id": str(property_id), "fiscal_year": int(prior),
+                "expenses": expenses, "revenues": revenues}
+        hint = (f"Previous approved budget · FY{prior} · {currency} {amount:,.2f}"
+                if budget else f"No approved FY{prior} budget was found for this property.")
+        return active, False, False, False, hint, html.Div(checks, style=visible), data
     except Exception as exc:
-        return active, False, False, False, "Previous-year data could not be loaded.", dbc.Alert(f"Unable to load previous-year budget data: {exc}", color="warning", className="py-2 mt-2 mb-0", style={"fontSize": "9px"})
+        return active, False, False, False, "Previous-year data could not be loaded.", dbc.Alert(
+            f"Unable to load previous-year budget data: {exc}", color="warning",
+            className="py-2 mt-2 mb-0", style={"fontSize": "9px"}), None
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
