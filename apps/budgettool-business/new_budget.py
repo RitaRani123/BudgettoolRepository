@@ -256,7 +256,7 @@ def layout():
                     html.Span(f" FY{fiscal_year} · Property", id="budget-details-fiscal-year", style={"fontSize": "9px", "color": MUTED}),
                     dbc.Button("⌃ Hide details", color="light", outline=True, size="sm",
                                style={"fontSize": "9px", "marginLeft": "auto"}),
-                ], style={"display": "flex", "alignItems": "center", "padding": "11px 14px",
+                ], style={"display": "flex", "alignItems": "center", "gap": "5px", "padding": "11px 14px",
                           "borderBottom": f"1px solid {BORDER}"}),
                 html.Div([
                     html.Div([
