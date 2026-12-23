@@ -332,6 +332,7 @@ def layout():
                              style={"fontSize": "9px", "color": MUTED}),
                 ], style={"padding": "10px 12px", "borderBottom": f"1px solid {BORDER}"}),
                 dcc.Store(id="budget-assistant-history-store", data=None),
+                dcc.Store(id="budget-assistant-added-store", data=None),
                 html.Div([
                     html.Div([
                         html.Div("QUICK START", style={"fontSize": "9px", "fontWeight": "800", "color": MUTED, "marginBottom": "7px"}),
