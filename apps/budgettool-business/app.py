@@ -165,7 +165,7 @@ property_layout = html.Div([
                     dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"), refresh=True, className="plan-nav-link plan-nav-active"),
                     dcc.Link("▦  Budget Estimator", href=get_relative_path("/budget-estimator"), className="plan-nav-link"),
                     dcc.Link("▤  Property Metrics", href=get_relative_path("/resource-usage-drivers"), className="plan-nav-link"),
-                    dcc.Link("▧  Reserves", href=get_relative_path("/resource-usage-drivers"), className="plan-nav-link"),
+                    dcc.Link("▧  Reserves", href=get_relative_path("/reserves"), className="plan-nav-link"),
                     dcc.Link("▦  Fee Schedule", href=get_relative_path("/resource-usage-drivers"), className="plan-nav-link"),
                 ], className="plan-nav-menu"),
             ], className="plan-nav-dropdown"),
@@ -513,7 +513,7 @@ def display_app_page(pathname, search):
     if normalized_path == "/budget-estimator" or normalized_path.endswith("/budget-estimator"):
         from budget_estimator import layout as budget_estimator_layout
         return budget_estimator_layout()
-    if normalized_path == "/resource-usage-drivers" or normalized_path.endswith("/resource-usage-drivers"):
+    if normalized_path == "/reserves" or normalized_path.endswith("/reserves"):\n        from reserves import layout as reserves_layout, register_callbacks as register_reserves_callbacks\n        register_reserves_callbacks(dash_app)\n        return reserves_layout()\n    if normalized_path == "/resource-usage-drivers" or normalized_path.endswith("/resource-usage-drivers"):
         from property_metrics import layout as property_metrics_layout
         return property_metrics_layout()
     if normalized_path == "/executive-summary" or normalized_path.endswith("/executive-summary") or normalized_path == "executive-summary":
