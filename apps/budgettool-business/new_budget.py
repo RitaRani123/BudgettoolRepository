@@ -76,9 +76,18 @@ def line_row(kind, index, source=None, scenario=None):
             style={"textAlign": "right", "color": MUTED, "fontVariantNumeric": "tabular-nums"}
         ),
         html.Td(
-            f"${float(source.get('amount') if source.get('amount') is not None else 0) - float(source.get('previous_actual') if source.get('previous_actual') is not None else 0):+,.2f}",
-            style={"textAlign": "right", "color": "#18344b", "fontWeight": "700",
-                   "fontVariantNumeric": "tabular-nums"}
+            (
+                (("↑ " if (float(source.get("amount") or 0) - float(source.get("previous_actual") or 0)) > 0 else
+                  "↓ " if (float(source.get("amount") or 0) - float(source.get("previous_actual") or 0)) < 0 else "") +
+                 f"${abs(float(source.get('amount') or 0) - float(source.get('previous_actual') or 0)):,.2f}"
+                 if (float(source.get("amount") or 0) - float(source.get("previous_actual") or 0)) == 0
+                 else
+                 (("↑ +" if (float(source.get("amount") or 0) - float(source.get("previous_actual") or 0)) > 0 else "↓ -") +
+                  f"${abs(float(source.get('amount') or 0) - float(source.get('previous_actual') or 0)):,.2f}"))
+            ),
+            style={"textAlign": "right",
+                   "color": "#c0392b" if kind == "expense" else "#21865a",
+                   "fontWeight": "700", "fontVariantNumeric": "tabular-nums"}
         ),
         html.Td([
             dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index},
