@@ -76,7 +76,7 @@ def line_row(kind, index, source=None, scenario=None):
             style={"textAlign": "right", "color": MUTED, "fontVariantNumeric": "tabular-nums"}
         ),
         html.Td(
-            f"${float(source.get('amount') if source.get('amount') is not None else 0):,.2f}",
+            f"${float(source.get('amount') if source.get('amount') is not None else 0) - float(source.get('previous_actual') if source.get('previous_actual') is not None else 0):+,.2f}",
             style={"textAlign": "right", "color": "#18344b", "fontWeight": "700",
                    "fontVariantNumeric": "tabular-nums"}
         ),
@@ -445,7 +445,7 @@ def layout():
                     html.Table([
                         html.Thead(html.Tr([
                             html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap"})
-                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED", "ACTIONS"]
+                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
                             html.B("☑  EXPENSES", style={"fontSize": "9px"}),
