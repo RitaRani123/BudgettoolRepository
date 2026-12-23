@@ -459,7 +459,7 @@ def layout():
                     html.Table([
                         html.Thead(html.Tr([
                             html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap",
-                                                     "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT"} else "left"})
+                                                     "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT", "PREV. ACTUAL", "PROPOSED Δ"} else "left"})
                             for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
@@ -526,7 +526,7 @@ def layout():
                                 html.Td("", style={"background": "white", "padding": "9px 10px"}),
                             ]),
                         ]),
-                    ], style={"width": "100%", "borderCollapse": "collapse", "fontSize": "9px", "minWidth": "1000px"}),
+                    ], style={"width": "100%", "borderCollapse": "collapse", "borderSpacing": "0", "fontSize": "9px", "minWidth": "1000px", "tableLayout": "auto"}),
                 ], style={"padding": "0 10px 10px", "overflowX": "auto"}),
             ], id="budget-line-items-section", style={**card_style, "padding": "0", "marginBottom": "12px"}),
             html.Div([
