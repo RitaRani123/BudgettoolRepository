@@ -343,10 +343,20 @@ def layout():
                 dcc.Store(id="budget-assistant-history-store", data=None),
                 dcc.Store(id="budget-assistant-added-store", data=None),
                 dcc.Store(id="budget-assistant-pending-scenario-store", data=None),
-                dcc.ConfirmDialog(
-                    id="budget-assistant-scenario-confirmation",
-                    message="Apply this Quick Start scenario? If a previous scenario is already applied, its generated lines will be replaced. Manually added lines will be kept."
-                ),
+                dbc.Modal([
+                    dbc.ModalHeader(dbc.ModalTitle("Replace current amounts?"), close_button=True),
+                    dbc.ModalBody(
+                        "Lines that also exist in the previous approved budget will be overwritten with the new amounts. Lines you added yourself will be kept.",
+                        style={"fontSize": "13px", "color": "#425466", "lineHeight": "1.5"}
+                    ),
+                    dbc.ModalFooter([
+                        dbc.Button("Cancel", id="budget-assistant-scenario-cancel", color="light",
+                                   outline=True, style={"border": "1px solid #d5dee7", "minWidth": "78px"}),
+                        dbc.Button("Confirm", id="budget-assistant-scenario-confirm", color="primary",
+                                   style={"background": "#20577d", "borderColor": "#20577d", "minWidth": "78px"})
+                    ])
+                ], id="budget-assistant-scenario-modal", is_open=False, centered=True,
+                   backdrop="static", keyboard=False, size="sm"),
                 html.Div([
                     html.Div([
                         html.Div("QUICK START", style={"fontSize": "9px", "fontWeight": "800", "color": MUTED, "marginBottom": "7px"}),

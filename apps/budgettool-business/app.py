@@ -1212,7 +1212,7 @@ def save_new_budget(
 
 # Quick Start clicks stage a scenario and ask for confirmation before applying it.
 @dash_app.callback(
-    Output("budget-assistant-scenario-confirmation", "displayed"),
+    Output("budget-assistant-scenario-modal", "is_open"),
     Output("budget-assistant-pending-scenario-store", "data"),
     Input("budget-assistant-copy-approved", "n_clicks"),
     Input("budget-assistant-copy-increase", "n_clicks"),
@@ -1245,10 +1245,12 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
     Output("revenue-lines-container", "children"),
     Output("line-item-action-debug", "children"),
     Output("budget-assistant-added-store", "data"),
+    Output("budget-assistant-scenario-modal", "is_open"),
     Input("add-expense-line", "n_clicks"),
     Input("add-revenue-line", "n_clicks"),
     Input("budget-assistant-add-previous-lines", "n_clicks"),
-    Input("budget-assistant-scenario-confirmation", "submit_n_clicks"),
+    Input("budget-assistant-scenario-confirm", "n_clicks"),
+    Input("budget-assistant-scenario-cancel", "n_clicks"),
     Input("budget-assistant-pending-scenario-store", "data"),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
     Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
@@ -1259,9 +1261,9 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
     State("budget-assistant-pending-scenario-store", "data"),
     prevent_initial_call=True,
 )
-def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenario_confirm, pending_scenario,
-                            _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows, previous_history, added_history,
-                            _pending_scenario_state):
+def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenario_confirm, _scenario_cancel,
+                            pending_scenario, _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows,
+                            previous_history, added_history, _pending_scenario_state):
     import copy
     from new_budget import line_row
 
@@ -1272,21 +1274,24 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
         revenue_rows = list(revenue_rows or [])
         action = ctx.triggered_id
 
-        # Quick Start scenario actions only run on an explicit button click.
-        if action in ("budget-assistant-scenario-confirmation", "budget-assistant-pending-scenario-store") and pending_scenario:
+        if action == "budget-assistant-scenario-cancel":
+            return no_update, no_update, no_update, no_update, False
+
+        # Quick Start applies immediately on first selection, and waits for modal confirmation when switching.
+        if action in ("budget-assistant-scenario-confirm", "budget-assistant-pending-scenario-store") and pending_scenario:
             scenario = pending_scenario.get("scenario")
             same_property = bool(added_history and previous_history and
                                  str(added_history.get("property_id") or "") == str(previous_history.get("property_id") or ""))
             switching = bool(same_property and added_history.get("scenario") and added_history.get("scenario") != scenario)
             if action == "budget-assistant-pending-scenario-store" and switching:
-                return no_update, no_update, no_update, no_update
-            if action == "budget-assistant-scenario-confirmation" and not switching:
-                return no_update, no_update, no_update, no_update
+                return no_update, no_update, no_update, no_update, no_update
+            if action == "budget-assistant-scenario-confirm" and not switching:
+                return no_update, no_update, no_update, no_update, False
             multiplier = 1.04 if scenario in ("increase", "actuals") else 1.0
             if scenario not in ("approved", "increase", "actuals"):
-                return no_update, no_update, no_update, no_update
+                return no_update, no_update, no_update, no_update, no_update
             if not previous_history or not previous_history.get("property_id"):
-                return no_update, no_update, "Select a property with previous-year data first.", no_update
+                return no_update, no_update, "Select a property with previous-year data first.", no_update, False
             property_key = str(previous_history.get("property_id"))
             expenses = [
                 {**line, "previous_actual": float(line.get("amount") or 0)}
@@ -1306,7 +1311,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                 )
                 actual_total = float(dict(actual_rows[0]).get("actual_total") or 0) if actual_rows else 0.0
                 if actual_total <= 0:
-                    return no_update, no_update, f"No stored actuals were found for FY{year}.", no_update
+                    return no_update, no_update, f"No stored actuals were found for FY{year}.", no_update, False
                 expenses = [{"category": "Other", "description": "Previous-year actuals +4%",
                              "quantity": 1, "unit_cost": round(actual_total * 1.04, 2),
                              "amount": round(actual_total * 1.04, 2),
@@ -1343,16 +1348,16 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             revenue_rows += [line_row("revenue", revenue_start+i, line, scenario=scenario) for i, line in enumerate(revenues)]
             return expense_rows, revenue_rows, f"Applied Quick Start scenario: {scenario}. Manual lines were preserved.", {
                 "property_id": property_key, "scenario": scenario, "added": True
-            }
+            }, False
 
         # Smart Checks "Add them" explicitly appends previous approved lines.
         # It is intentionally independent of Quick Start scenario state, so it
         # remains usable even after another scenario has been selected.
         if action == "budget-assistant-add-previous-lines":
             if not isinstance(_assistant_add, (int, float)) or _assistant_add < 1:
-                return no_update, no_update, no_update, no_update
+                return no_update, no_update, no_update, no_update, no_update
             if not previous_history or not previous_history.get("property_id"):
-                return no_update, no_update, "Select a property to load previous-year lines first.", no_update
+                return no_update, no_update, "Select a property to load previous-year lines first.", no_update, no_update
             property_key = str(previous_history.get("property_id"))
             expenses = [
                 {**line, "previous_actual": float(line.get("amount") or 0)}
@@ -1363,7 +1368,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                 for line in (previous_history.get("revenues") or [])
             ]
             if not expenses and not revenues:
-                return no_update, no_update, "No previous-year expense or revenue lines are available to add.", no_update
+                return no_update, no_update, "No previous-year expense or revenue lines are available to add.", no_update, no_update
 
             def is_scenario_row(row):
                 rid = row.get("props", {}).get("id") if isinstance(row, dict) else None
@@ -1414,21 +1419,21 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             if (expense_rows and isinstance(expense_rows[0], dict)
                     and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
                 expense_rows = []
-            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row.", no_update
+            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row.", no_update, no_update
 
         if action == "add-revenue-line":
-            return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row.", no_update
+            return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row.", no_update, no_update
 
         # Ignore structural pattern-input changes caused by mounting newly added rows.
         if not isinstance(action, dict):
-            return no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update
         if not ctx.triggered or not ctx.triggered[0].get("value"):
-            return no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update
 
         kind = action.get("kind")
         target_index = action.get("index")
         if kind not in ("expense", "revenue"):
-            return no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update
         rows = expense_rows if kind == "expense" else revenue_rows
 
         def find_line_index(node):
@@ -1486,11 +1491,11 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                 rows.append(cloned)
 
         if kind == "expense":
-            return rows, no_update, "Updated expense rows.", no_update
-        return no_update, rows, "Updated revenue rows.", no_update
+            return rows, no_update, "Updated expense rows.", no_update, no_update
+        return no_update, rows, "Updated revenue rows.", no_update, no_update
     except Exception as exc:
         traceback.print_exc()
-        return no_update, no_update, f"Line-item callback error: {type(exc).__name__}: {exc}", no_update
+        return no_update, no_update, f"Line-item callback error: {type(exc).__name__}: {exc}", no_update, no_update
 
 
 @dash_app.callback(
