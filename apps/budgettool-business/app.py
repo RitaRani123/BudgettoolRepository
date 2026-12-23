@@ -1318,10 +1318,18 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                              "previous_actual": round(actual_total, 2), "phasing": "Even"}]
                 revenues = []
             elif multiplier != 1.0:
-                expenses = [{**line, "unit_cost": round(float(line.get("unit_cost") or 0) * multiplier, 2),
-                             "amount": round(float(line.get("amount") or 0) * multiplier, 2)} for line in expenses]
-                revenues = [{**line, "unit_cost": round(float(line.get("unit_cost") or 0) * multiplier, 2),
-                             "amount": round(float(line.get("amount") or 0) * multiplier, 2)} for line in revenues]
+                # Use the exact same previous-approved amount as the comparison baseline.
+                # This keeps Amount = Prev. Actual * 1.04 and Proposed Δ = Amount - Prev. Actual.
+                expenses = [{
+                    **line,
+                    "unit_cost": round(float(line.get("unit_cost") or 0) * multiplier, 2),
+                    "amount": round(float(line.get("previous_actual") or 0) * multiplier, 2),
+                } for line in expenses]
+                revenues = [{
+                    **line,
+                    "unit_cost": round(float(line.get("unit_cost") or 0) * multiplier, 2),
+                    "amount": round(float(line.get("previous_actual") or 0) * multiplier, 2),
+                } for line in revenues]
             # Keep manually-created rows; replace only rows tagged as scenario-generated.
             def is_scenario_row(row):
                 rid = row.get("props", {}).get("id") if isinstance(row, dict) else None
