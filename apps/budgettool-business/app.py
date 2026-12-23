@@ -1230,7 +1230,10 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
         return no_update, no_update
     if not ctx.triggered or not isinstance(ctx.triggered[0].get("value"), (int, float)) or ctx.triggered[0]["value"] < 1:
         return no_update, no_update
-    return True, {"scenario": selected}
+    current_property = str((added_history or {}).get("property_id") or "")
+    switching = bool(added_history and current_property and
+                     added_history.get("scenario") and added_history.get("scenario") != selected)
+    return switching, {"scenario": selected}
 
 
 # New Budget line items: one callback owns both table containers.
@@ -1244,6 +1247,7 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
     Input("add-revenue-line", "n_clicks"),
     Input("budget-assistant-add-previous-lines", "n_clicks"),
     Input("budget-assistant-scenario-confirmation", "submit_n_clicks"),
+    Input("budget-assistant-pending-scenario-store", "data"),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
     Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
     State("expense-lines-container", "children"),
@@ -1253,8 +1257,8 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
     State("budget-assistant-pending-scenario-store", "data"),
     prevent_initial_call=True,
 )
-def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenario_confirm, _duplicate_clicks, _delete_clicks,
-                            expense_rows, revenue_rows, previous_history, added_history, pending_scenario):
+def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenario_confirm, pending_scenario,
+                            _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows, previous_history, added_history):
     import copy
     from new_budget import line_row
 
@@ -1266,8 +1270,15 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
         action = ctx.triggered_id
 
         # Quick Start scenario actions only run on an explicit button click.
-        if action == "budget-assistant-scenario-confirmation" and pending_scenario:
+        if action in ("budget-assistant-scenario-confirmation", "budget-assistant-pending-scenario-store") and pending_scenario:
             scenario = pending_scenario.get("scenario")
+            same_property = bool(added_history and previous_history and
+                                 str(added_history.get("property_id") or "") == str(previous_history.get("property_id") or ""))
+            switching = bool(same_property and added_history.get("scenario") and added_history.get("scenario") != scenario)
+            if action == "budget-assistant-pending-scenario-store" and switching:
+                return no_update, no_update, no_update, no_update
+            if action == "budget-assistant-scenario-confirmation" and not switching:
+                return no_update, no_update, no_update, no_update
             multiplier = 1.04 if scenario in ("increase", "actuals") else 1.0
             if scenario not in ("approved", "increase", "actuals"):
                 return no_update, no_update, no_update, no_update
