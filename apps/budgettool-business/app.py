@@ -1275,7 +1275,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
         action = ctx.triggered_id
 
         if action == "budget-assistant-scenario-cancel":
-            return no_update, no_update, no_update, no_update, no_update, False
+            return no_update, no_update, no_update, no_update, False
 
         # Quick Start applies immediately on first selection, and waits for modal confirmation when switching.
         if action in ("budget-assistant-scenario-confirm", "budget-assistant-pending-scenario-store") and pending_scenario:
@@ -1426,14 +1426,14 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
 
         # Ignore structural pattern-input changes caused by mounting newly added rows.
         if not isinstance(action, dict):
-            return no_update, no_update, no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update
         if not ctx.triggered or not ctx.triggered[0].get("value"):
-            return no_update, no_update, no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update
 
         kind = action.get("kind")
         target_index = action.get("index")
         if kind not in ("expense", "revenue"):
-            return no_update, no_update, no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update
         rows = expense_rows if kind == "expense" else revenue_rows
 
         def find_line_index(node):
