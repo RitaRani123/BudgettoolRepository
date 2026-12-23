@@ -43,8 +43,9 @@ def section(title, subtitle, children):
 
 
 
-def line_row(kind, index):
-    """Editable expense/revenue row. Pattern IDs let rows be added dynamically."""
+def line_row(kind, index, source=None):
+    """Editable expense/revenue row, optionally prefilled from prior-year history."""
+    source = source or {}
     categories = (
         ["Repairs & maintenance", "Utilities", "Insurance", "Property taxes",
          "Landscaping", "Cleaning", "Payroll", "Management fees", "Other"]
@@ -55,19 +56,19 @@ def line_row(kind, index):
     small = {"width": "100%", "minWidth": "70px", "fontSize": "10px"}
     return html.Tr([
         html.Td(str(index + 1), style={"fontSize": "9px", "color": MUTED}),
-        html.Td(dropdown({"type": "budget-line-category", "kind": kind, "index": index}, options, "— Select —")),
+        html.Td(dropdown({"type": "budget-line-category", "kind": kind, "index": index}, options, "— Select —", value=source.get("category"))),
         html.Td(dcc.Input(id={"type": "budget-line-description", "kind": kind, "index": index},
-                          type="text", placeholder="Description", debounce=True, style={**small, "minWidth": "130px"})),
+                          type="text", value=source.get("description") or "", placeholder="Description", debounce=True, style={**small, "minWidth": "130px"})),
         html.Td(dcc.Input(id={"type": "budget-line-qty", "kind": kind, "index": index},
-                          type="number", min=0, step=1, value=1, debounce=True, style={**small, "maxWidth": "65px"})),
+                          type="number", min=0, step=1, value=source.get("quantity") if source.get("quantity") is not None else 1, debounce=True, style={**small, "maxWidth": "65px"})),
         html.Td(dcc.Input(id={"type": "budget-line-unit-cost", "kind": kind, "index": index},
-                          type="number", min=0, step=0.01, placeholder="0.00", debounce=True, style={**small, "maxWidth": "85px"})),
+                          type="number", min=0, step=0.01, value=source.get("unit_cost"), placeholder="0.00", debounce=True, style={**small, "maxWidth": "85px"})),
         html.Td(dcc.Input(id={"type": "budget-line-amount", "kind": kind, "index": index},
-                          type="number", min=0, step=0.01, placeholder="0.00", debounce=True, style={**small, "maxWidth": "90px"})),
+                          type="number", min=0, step=0.01, value=source.get("amount"), placeholder="0.00", debounce=True, style={**small, "maxWidth": "90px"})),
         html.Td(dropdown({"type": "budget-line-phasing", "kind": kind, "index": index}, [
             {"label": "Even", "value": "Even"}, {"label": "Monthly", "value": "Monthly"},
             {"label": "Quarterly", "value": "Quarterly"}, {"label": "Annual", "value": "Annual"},
-        ], "Even")),
+        ], source.get("phasing") or "Even")),
         html.Td("—", style={"textAlign": "right", "color": MUTED}),
         html.Td("New", style={"textAlign": "right", "color": MUTED}),
         html.Td([
@@ -330,6 +331,7 @@ def layout():
                     html.Div("Quick start, suggestions and checks · rule-based, runs in your browser (no AI service)",
                              style={"fontSize": "9px", "color": MUTED}),
                 ], style={"padding": "10px 12px", "borderBottom": f"1px solid {BORDER}"}),
+                dcc.Store(id="budget-assistant-history-store", data=None),
                 html.Div([
                     html.Div([
                         html.Div("QUICK START", style={"fontSize": "9px", "fontWeight": "800", "color": MUTED, "marginBottom": "7px"}),
@@ -340,7 +342,7 @@ def layout():
                         dbc.Button("▤  Previous-year actuals + 4%", id="budget-assistant-copy-actuals", color="light", outline=True, disabled=True,
                                    className="w-100 text-start", style={"fontSize": "9px"}),
                         html.Div("Select a property to load its previous-year budget.", id="budget-assistant-property-hint", style={"fontSize": "8px", "color": MUTED, "marginTop": "5px"}),
-                    ], style={"minWidth": "0"}),
+                    ], id="budget-assistant-quick-start", style={"minWidth": "0"}),
                     html.Div([
                         html.Div("SMART CHECKS  ✓", style={"fontSize": "9px", "fontWeight": "800", "color": "#39815a"}),
                         html.Div(id="budget-assistant-smart-checks", children=html.Div([
@@ -353,7 +355,7 @@ def layout():
                             html.Div("Select a property to load its previous-year figures.", style={"fontSize": "8px", "color": "#8a96a3", "marginTop": "7px"}),
                         ])),
                     ], style={"minWidth": "0"}),
-                ], id="budget-assistant-body", style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px", "opacity": "0.45", "filter": "grayscale(1)", "pointerEvents": "none"}),
+                ], id="budget-assistant-body", style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px"}),
             ], id="budget-review-section", style={**card_style, "marginBottom": "12px"}),
             # Summary strip — each KPI is a distinct cell, matching the supplied reference.
             html.Div([
