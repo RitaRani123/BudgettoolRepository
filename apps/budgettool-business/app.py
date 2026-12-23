@@ -1420,7 +1420,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             ])
             return expense_rows, revenue_rows, (
                 f"Added {len(expenses)} previous-year expense and {len(revenues)} revenue lines."
-            ), {"property_id": property_key, "scenario": "approved", "added": True}
+            ), {"property_id": property_key, "scenario": "approved", "added": True}, no_update
 
         # Add buttons are handled directly; exactly one row is appended per click.
         if action == "add-expense-line":
