@@ -457,9 +457,26 @@ def layout():
                           "padding": "10px 12px", "gap": "8px", "flexWrap": "wrap"}),
                 html.Div([
                     html.Table([
+                        html.Colgroup([
+                            html.Col(style={"width": "3%"}),
+                            html.Col(style={"width": "18%"}),
+                            html.Col(style={"width": "17%"}),
+                            html.Col(style={"width": "6%"}),
+                            html.Col(style={"width": "7%"}),
+                            html.Col(style={"width": "7%"}),
+                            html.Col(style={"width": "14%"}),
+                            html.Col(style={"width": "9%"}),
+                            html.Col(style={"width": "9%"}),
+                            html.Col(style={"width": "10%"}),
+                        ]),
                         html.Thead(html.Tr([
-                            html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap",
-                                                     "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT", "PREV. ACTUAL", "PROPOSED Δ"} else "left"})
+                            html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px",
+                                              "fontWeight": "800", "letterSpacing": ".25px",
+                                              "padding": "10px 8px", "whiteSpace": "nowrap",
+                                              "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT", "PREV. ACTUAL", "PROPOSED Δ"} else "left",
+                                              "border": "0",
+                                              "borderRadius": "8px 0 0 8px" if x == "#" else
+                                                              "0 8px 8px 0" if x == "ACTIONS" else "0"})
                             for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
@@ -526,7 +543,7 @@ def layout():
                                 html.Td("", style={"background": "white", "padding": "9px 10px"}),
                             ]),
                         ]),
-                    ], style={"width": "100%", "borderCollapse": "separate", "borderSpacing": "8px 0", "fontSize": "9px", "minWidth": "1000px", "tableLayout": "auto"}),
+                    ], style={"width": "100%", "borderCollapse": "collapse", "borderSpacing": "0", "fontSize": "9px", "minWidth": "1180px", "tableLayout": "fixed", "background": "white"}),
                 ], style={"padding": "0 10px 10px", "overflowX": "auto"}),
             ], id="budget-line-items-section", style={**card_style, "padding": "0", "marginBottom": "12px"}),
             html.Div([
