@@ -1275,7 +1275,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
         action = ctx.triggered_id
 
         if action == "budget-assistant-scenario-cancel":
-            return no_update, no_update, no_update, no_update, False
+            return no_update, no_update, no_update, no_update, no_update, False
 
         # Quick Start applies immediately on first selection, and waits for modal confirmation when switching.
         if action in ("budget-assistant-scenario-confirm", "budget-assistant-pending-scenario-store") and pending_scenario:
@@ -1284,14 +1284,14 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                                  str(added_history.get("property_id") or "") == str(previous_history.get("property_id") or ""))
             switching = bool(same_property and added_history.get("scenario") and added_history.get("scenario") != scenario)
             if action == "budget-assistant-pending-scenario-store" and switching:
-                return no_update, no_update, no_update, no_update
+                return no_update, no_update, no_update, no_update, no_update
             if action == "budget-assistant-scenario-confirm" and not switching:
-                return no_update, no_update, no_update, no_update, False
+                return no_update, no_update, no_update, no_update, no_update, False
             multiplier = 1.04 if scenario in ("increase", "actuals") else 1.0
             if scenario not in ("approved", "increase", "actuals"):
-                return no_update, no_update, no_update, no_update
+                return no_update, no_update, no_update, no_update, no_update
             if not previous_history or not previous_history.get("property_id"):
-                return no_update, no_update, "Select a property with previous-year data first.", no_update
+                return no_update, no_update, "Select a property with previous-year data first.", no_update, False
             property_key = str(previous_history.get("property_id"))
             expenses = [
                 {**line, "previous_actual": float(line.get("amount") or 0)}
@@ -1311,7 +1311,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                 )
                 actual_total = float(dict(actual_rows[0]).get("actual_total") or 0) if actual_rows else 0.0
                 if actual_total <= 0:
-                    return no_update, no_update, f"No stored actuals were found for FY{year}.", no_update
+                    return no_update, no_update, f"No stored actuals were found for FY{year}.", no_update, False
                 expenses = [{"category": "Other", "description": "Previous-year actuals +4%",
                              "quantity": 1, "unit_cost": round(actual_total * 1.04, 2),
                              "amount": round(actual_total * 1.04, 2),
@@ -1355,9 +1355,9 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
         # remains usable even after another scenario has been selected.
         if action == "budget-assistant-add-previous-lines":
             if not isinstance(_assistant_add, (int, float)) or _assistant_add < 1:
-                return no_update, no_update, no_update, no_update
+                return no_update, no_update, no_update, no_update, no_update
             if not previous_history or not previous_history.get("property_id"):
-                return no_update, no_update, "Select a property to load previous-year lines first.", no_update
+                return no_update, no_update, "Select a property to load previous-year lines first.", no_update, no_update
             property_key = str(previous_history.get("property_id"))
             expenses = [
                 {**line, "previous_actual": float(line.get("amount") or 0)}
@@ -1368,7 +1368,7 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                 for line in (previous_history.get("revenues") or [])
             ]
             if not expenses and not revenues:
-                return no_update, no_update, "No previous-year expense or revenue lines are available to add.", no_update
+                return no_update, no_update, "No previous-year expense or revenue lines are available to add.", no_update, no_update
 
             def is_scenario_row(row):
                 rid = row.get("props", {}).get("id") if isinstance(row, dict) else None
@@ -1419,21 +1419,21 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             if (expense_rows and isinstance(expense_rows[0], dict)
                     and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
                 expense_rows = []
-            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row.", no_update
+            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row.", no_update, no_update
 
         if action == "add-revenue-line":
-            return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row.", no_update
+            return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row.", no_update, no_update
 
         # Ignore structural pattern-input changes caused by mounting newly added rows.
         if not isinstance(action, dict):
-            return no_update, no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update, no_update
         if not ctx.triggered or not ctx.triggered[0].get("value"):
-            return no_update, no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update, no_update
 
         kind = action.get("kind")
         target_index = action.get("index")
         if kind not in ("expense", "revenue"):
-            return no_update, no_update, no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update, no_update, no_update
         rows = expense_rows if kind == "expense" else revenue_rows
 
         def find_line_index(node):
