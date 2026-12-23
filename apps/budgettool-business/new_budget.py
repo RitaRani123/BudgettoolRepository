@@ -57,7 +57,12 @@ def line_row(kind, index, source=None, scenario=None):
     options = [{"label": item, "value": item} for item in categories]
     small = {"width": "100%", "minWidth": "70px", "fontSize": "10px"}
     return html.Tr([
-        html.Td(str(index + 1), style={"fontSize": "9px", "color": MUTED}),
+        html.Td([
+            str(index + 1),
+            dcc.Input(id={"type": "budget-line-previous-actual", "kind": kind, "index": index},
+                      type="number", value=float(source.get("previous_actual") or 0),
+                      style={"display": "none"}, readOnly=True),
+        ], style={"fontSize": "9px", "color": MUTED}),
         html.Td(dropdown({"type": "budget-line-category", "kind": kind, "index": index}, options, "— Select —", value=source.get("category"))),
         html.Td(dcc.Input(id={"type": "budget-line-description", "kind": kind, "index": index},
                           type="text", value=source.get("description") or "", placeholder="Description", debounce=True, style={**small, "minWidth": "130px"})),
@@ -453,7 +458,8 @@ def layout():
                 html.Div([
                     html.Table([
                         html.Thead(html.Tr([
-                            html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap"})
+                            html.Th(x, style={"background": PRIMARY, "color": "white", "fontSize": "8px", "padding": "9px 7px", "whiteSpace": "nowrap",
+                                                     "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT", "PREV. ACTUAL", "PROPOSED Δ"} else "left"})
                             for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
@@ -473,7 +479,13 @@ def layout():
                             html.Td(html.Strong("$0.00", id="total-expenses-value",
                                                 style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums"}),
                                     style={"background": "#f3f6f9", "padding": "9px 7px"}),
-                            html.Td("", colSpan=4, style={"background": "#f3f6f9", "padding": "9px 10px"}),
+                            html.Td(html.Strong("$0.00", id="total-expenses-previous-value",
+                                                style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums"}),
+                                    style={"background": "#f3f6f9", "padding": "9px 7px"}),
+                            html.Td(html.Strong("$0.00", id="total-expenses-delta-value",
+                                                style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums", "color": "#c0392b"}),
+                                    style={"background": "#f3f6f9", "padding": "9px 7px"}),
+                            html.Td("", style={"background": "#f3f6f9", "padding": "9px 10px"}),
                         ])]),
                         html.Tbody([html.Tr([html.Td([
                             html.B("☑  REVENUE", style={"fontSize": "9px"}),
@@ -488,7 +500,13 @@ def layout():
                                 html.Td(html.Strong("$0.00", id="total-revenue-value",
                                                     style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums"}),
                                         style={"background": "#f3f6f9", "padding": "9px 7px"}),
-                                html.Td("", colSpan=4, style={"background": "#f3f6f9", "padding": "9px 10px"}),
+                                html.Td(html.Strong("$0.00", id="total-revenue-previous-value",
+                                                    style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums"}),
+                                        style={"background": "#f3f6f9", "padding": "9px 7px"}),
+                                html.Td(html.Strong("$0.00", id="total-revenue-delta-value",
+                                                    style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums", "color": "#21865a"}),
+                                        style={"background": "#f3f6f9", "padding": "9px 7px"}),
+                                html.Td("", style={"background": "#f3f6f9", "padding": "9px 10px"}),
                             ]),
                             html.Tr([
                                 html.Td(html.B("Net (revenue − expenses)", style={"fontSize": "9px"}),
@@ -496,7 +514,13 @@ def layout():
                                 html.Td(html.Strong("$0.00", id="net-budget-value",
                                                     style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums", "color": "#247443"}),
                                         style={"background": "white", "padding": "9px 7px"}),
-                                html.Td("", colSpan=4, style={"background": "white", "padding": "9px 10px"}),
+                                html.Td(html.Strong("$0.00", id="net-previous-value",
+                                                    style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums"}),
+                                        style={"background": "white", "padding": "9px 7px"}),
+                                html.Td(html.Strong("$0.00", id="net-delta-value",
+                                                    style={"display": "block", "textAlign": "right", "fontVariantNumeric": "tabular-nums", "color": "#247443"}),
+                                        style={"background": "white", "padding": "9px 7px"}),
+                                html.Td("", style={"background": "white", "padding": "9px 10px"}),
                             ]),
                         ]),
                     ], style={"width": "100%", "borderCollapse": "collapse", "fontSize": "9px", "minWidth": "1000px"}),
