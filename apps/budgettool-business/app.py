@@ -1288,8 +1288,14 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             if not previous_history or not previous_history.get("property_id"):
                 return no_update, no_update, "Select a property with previous-year data first.", no_update
             property_key = str(previous_history.get("property_id"))
-            expenses = list(previous_history.get("expenses") or [])
-            revenues = list(previous_history.get("revenues") or [])
+            expenses = [
+                {**line, "previous_actual": float(line.get("amount") or 0)}
+                for line in (previous_history.get("expenses") or [])
+            ]
+            revenues = [
+                {**line, "previous_actual": float(line.get("amount") or 0)}
+                for line in (previous_history.get("revenues") or [])
+            ]
             if scenario == "actuals":
                 from database.databricks_connection import query_rows
                 year = int(previous_history.get("fiscal_year") or 0)
@@ -1303,7 +1309,8 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                     return no_update, no_update, f"No stored actuals were found for FY{year}.", no_update
                 expenses = [{"category": "Other", "description": "Previous-year actuals +4%",
                              "quantity": 1, "unit_cost": round(actual_total * 1.04, 2),
-                             "amount": round(actual_total * 1.04, 2), "phasing": "Even"}]
+                             "amount": round(actual_total * 1.04, 2),
+                             "previous_actual": round(actual_total, 2), "phasing": "Even"}]
                 revenues = []
             elif multiplier != 1.0:
                 expenses = [{**line, "unit_cost": round(float(line.get("unit_cost") or 0) * multiplier, 2),
@@ -1347,8 +1354,14 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             if not previous_history or not previous_history.get("property_id"):
                 return no_update, no_update, "Select a property to load previous-year lines first.", no_update
             property_key = str(previous_history.get("property_id"))
-            expenses = list(previous_history.get("expenses") or [])
-            revenues = list(previous_history.get("revenues") or [])
+            expenses = [
+                {**line, "previous_actual": float(line.get("amount") or 0)}
+                for line in (previous_history.get("expenses") or [])
+            ]
+            revenues = [
+                {**line, "previous_actual": float(line.get("amount") or 0)}
+                for line in (previous_history.get("revenues") or [])
+            ]
             if not expenses and not revenues:
                 return no_update, no_update, "No previous-year expense or revenue lines are available to add.", no_update
 
