@@ -3,19 +3,42 @@ from database.databricks_connection import query_rows, get_connection
 
 CATALOG_SCHEMA = "budget_catalog.budget_schema"
 
-def get_reserve_options():
-    years = query_rows(f"SELECT DISTINCT fiscal_year FROM {CATALOG_SCHEMA}.reserve_components ORDER BY fiscal_year DESC")
+
+def get_reserve_options(fiscal_year=2026, business_unit="All"):
+    """Return reserve filters. Business unit is sourced from budget_details."""
+    years = [2025, 2026, 2027]
+    business_units = query_rows(f"""
+        SELECT DISTINCT TRIM(d.business_unit) AS business_unit
+        FROM {CATALOG_SCHEMA}.budget_details d
+        INNER JOIN {CATALOG_SCHEMA}.budgets b ON b.budget_id = d.budget_id
+        WHERE d.business_unit IS NOT NULL AND TRIM(d.business_unit) <> ''
+        ORDER BY business_unit
+    """)
     properties = query_rows(f"""
-        SELECT DISTINCT p.property_id, p.property_name, p.property_type
+        SELECT DISTINCT p.property_id, p.property_name
         FROM {CATALOG_SCHEMA}.properties p
-        INNER JOIN {CATALOG_SCHEMA}.reserve_components r ON p.property_id = r.property_id AND p.fiscal_year = r.fiscal_year
+        INNER JOIN {CATALOG_SCHEMA}.reserve_components r
+          ON p.property_id = r.property_id AND p.fiscal_year = r.fiscal_year
+        WHERE r.fiscal_year = {int(fiscal_year)}
+          AND (
+            '{str(business_unit).replace("'", "''")}' = 'All'
+            OR EXISTS (
+                SELECT 1
+                FROM {CATALOG_SCHEMA}.budgets b
+                INNER JOIN {CATALOG_SCHEMA}.budget_details d ON d.budget_id = b.budget_id
+                WHERE b.property_id = p.property_id
+                  AND b.fiscal_year = p.fiscal_year
+                  AND d.business_unit = '{str(business_unit).replace("'", "''")}'
+            )
+          )
         ORDER BY p.property_name
     """)
     return {
-        "years": [int(r["fiscal_year"]) for r in years],
+        "years": years,
         "properties": properties,
-        "business_units": sorted({str(r.get("property_type") or "Other") for r in properties}),
+        "business_units": [str(r["business_unit"]) for r in business_units],
     }
+
 
 def get_reserve_dashboard(fiscal_year=2026, business_unit="All", property_id=None):
     where = [f"r.fiscal_year = {int(fiscal_year)}"]
@@ -23,16 +46,23 @@ def get_reserve_dashboard(fiscal_year=2026, business_unit="All", property_id=Non
         where.append(f"r.property_id = {int(property_id)}")
     if business_unit and business_unit != "All":
         safe = str(business_unit).replace("'", "''")
-        where.append(f"p.property_type = '{safe}'")
+        where.append(f"""EXISTS (
+            SELECT 1 FROM {CATALOG_SCHEMA}.budgets b
+            INNER JOIN {CATALOG_SCHEMA}.budget_details d ON d.budget_id = b.budget_id
+            WHERE b.property_id = r.property_id
+              AND b.fiscal_year = r.fiscal_year
+              AND d.business_unit = '{safe}'
+        )""")
     rows = query_rows(f"""
-        SELECT r.property_id, p.property_name, p.property_type,
+        SELECT r.property_id, p.property_name,
             r.component_code, r.component_name, r.replacement_cost,
             r.useful_life_years, r.current_age_years, r.funded_balance,
             r.inflation_rate, f.funding_method, f.sirs_funding_method,
             CASE WHEN r.useful_life_years > r.current_age_years
                  THEN (r.replacement_cost - r.funded_balance) /
                       (r.useful_life_years - r.current_age_years)
-                 ELSE NULL END AS annual_contribution
+                 ELSE NULL END AS annual_contribution,
+            GREATEST(r.useful_life_years - r.current_age_years, 0) AS remaining_life_years
         FROM {CATALOG_SCHEMA}.reserve_components r
         LEFT JOIN {CATALOG_SCHEMA}.properties p
           ON r.property_id = p.property_id AND r.fiscal_year = p.fiscal_year
@@ -42,6 +72,23 @@ def get_reserve_dashboard(fiscal_year=2026, business_unit="All", property_id=Non
         ORDER BY p.property_name, r.component_name
     """)
     return {"components": rows, "property_count": len({r.get("property_id") for r in rows})}
+
+
+def get_reserve_budget_check(fiscal_year=2026, business_unit="All", property_id=None):
+    filters = [f"b.fiscal_year = {int(fiscal_year)}"]
+    if property_id not in (None, ""):
+        filters.append(f"b.property_id = {int(property_id)}")
+    if business_unit and business_unit != "All":
+        safe = str(business_unit).replace("'", "''")
+        filters.append(f"d.business_unit = '{safe}'")
+    rows = query_rows(f"""
+        SELECT COALESCE(SUM(b.budget_amount), 0) AS budget_amount
+        FROM {CATALOG_SCHEMA}.budgets b
+        LEFT JOIN {CATALOG_SCHEMA}.budget_details d ON d.budget_id = b.budget_id
+        WHERE {" AND ".join(filters)}
+    """)
+    return float((rows[0] or {}).get("budget_amount") or 0) if rows else 0.0
+
 
 def save_funding_assumptions(property_id, fiscal_year, funding_method, sirs_funding_method):
     allowed_funding = {"Straight line", "Pooled"}
