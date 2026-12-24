@@ -1214,6 +1214,7 @@ def lock_approved_budget_actions(data):
     State({"type": "budget-line-unit-cost", "kind": "revenue", "index": ALL}, "value"),
     State({"type": "budget-line-amount", "kind": "revenue", "index": ALL}, "value"),
     State({"type": "budget-line-phasing", "kind": "revenue", "index": ALL}, "value"),
+    State("approved-budget-view-store", "data"),
     prevent_initial_call=True,
 )
 def save_new_budget(
@@ -1224,8 +1225,11 @@ def save_new_budget(
     business_unit, scope_property,
     exp_categories, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing,
     rev_categories, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing,
+    approved_view,
 ):
     from services.budget_service import save_budget
+    if approved_view and approved_view.get("mode") == "approved":
+        return no_update, dbc.Alert("Approved budgets are read-only.", color="warning")
 
     def collect_lines(categories, descriptions, quantities, unit_costs, amounts, phasings):
         result = []
