@@ -361,3 +361,22 @@ def get_previous_property_budget_assistant(property_id, fiscal_year):
     expenses = [dict(row) for row in query_rows(f"SELECT category, description, quantity, unit_cost, amount, phasing FROM {EXPENSE_TABLE} WHERE budget_id = {budget_id} ORDER BY line_number")] if _table_available(EXPENSE_TABLE) else []
     revenues = [dict(row) for row in query_rows(f"SELECT category, description, quantity, unit_cost, amount, phasing FROM {REVENUE_TABLE} WHERE budget_id = {budget_id} ORDER BY line_number")] if _table_available(REVENUE_TABLE) else []
     return {"fiscal_year": previous_year, "budget": budget, "expenses": expenses, "revenues": revenues}
+
+
+def get_draft_property_budget(property_id, fiscal_year):
+    """Load the latest saved draft and its detail and line items for editing."""
+    if property_id in (None, ""):
+        return None
+    rows = query_rows(
+        f"SELECT * FROM {TABLE} WHERE property_id = {int(property_id)} "
+        f"AND fiscal_year = {int(fiscal_year)} AND lower(budget_status) = 'draft' "
+        "ORDER BY budget_id DESC LIMIT 1"
+    )
+    if not rows:
+        return None
+    budget = dict(rows[0])
+    budget_id = int(budget["budget_id"])
+    details_rows = query_rows(f"SELECT * FROM {DETAIL_TABLE} WHERE budget_id = {budget_id} LIMIT 1") if _table_available(DETAIL_TABLE) else []
+    expenses = [dict(row) for row in query_rows(f"SELECT category, description, quantity, unit_cost, amount, phasing FROM {EXPENSE_TABLE} WHERE budget_id = {budget_id} ORDER BY line_number")] if _table_available(EXPENSE_TABLE) else []
+    revenues = [dict(row) for row in query_rows(f"SELECT category, description, quantity, unit_cost, amount, phasing FROM {REVENUE_TABLE} WHERE budget_id = {budget_id} ORDER BY line_number")] if _table_available(REVENUE_TABLE) else []
+    return {"budget": budget, "details": dict(details_rows[0]) if details_rows else {}, "expenses": expenses, "revenues": revenues}
