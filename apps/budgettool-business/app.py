@@ -37,6 +37,9 @@ register_property_metrics_callbacks(dash_app)
 from reserves import register_callbacks as register_reserves_callbacks
 register_reserves_callbacks(dash_app)
 
+from fee_schedule import register_callbacks as register_fee_schedule_callbacks
+register_fee_schedule_callbacks(dash_app)
+
 
 from services.property_service import get_properties, get_property_kpis, STATUSES
 from services.budget_service import get_previous_property_budget_assistant
@@ -523,6 +526,9 @@ def display_app_page(pathname, search):
         from reserves import layout as reserves_layout, register_callbacks as register_reserves_callbacks
         register_reserves_callbacks(dash_app)
         return reserves_layout()
+    if normalized_path == "/fee-schedule" or normalized_path.endswith("/fee-schedule"):
+        from fee_schedule import layout as fee_schedule_layout
+        return fee_schedule_layout()
     if normalized_path == "/resource-usage-drivers" or normalized_path.endswith("/resource-usage-drivers"):
         from property_metrics import layout as property_metrics_layout
         return property_metrics_layout()
