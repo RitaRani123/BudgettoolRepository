@@ -95,12 +95,7 @@ def line_row(kind, index, source=None, scenario=None, read_only=False):
                    "fontWeight": "700", "fontVariantNumeric": "tabular-nums"}
         ),
         html.Td([
-            (html.Span("Approved", style={"fontSize": "9px", "fontWeight": "700", "color": "#397653"}) if read_only else dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index},
-                       color="primary", outline=True, size="sm", title="Duplicate line",
-                       style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px", "marginRight": "4px"}),
-            dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index},
-                       color="danger", outline=True, size="sm", title="Delete line",
-                       style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"})),
+            (html.Span("Approved", style={"fontSize": "9px", "fontWeight": "700", "color": "#397653"}) if read_only else dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index}, color="primary", outline=True, size="sm", title="Duplicate line", style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px", "marginRight": "4px"})),
             *([] if read_only else [dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index}, color="danger", outline=True, size="sm", title="Delete line", style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"})]),
         ], style={"whiteSpace": "nowrap"}),
     ], id=row_id, style={"background": "white", "verticalAlign": "middle"})
