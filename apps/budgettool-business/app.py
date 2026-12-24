@@ -106,7 +106,7 @@ def property_row(p):
     elif p["status"] == "Draft":
         action = dbc.Button("↗ Continue draft", size="sm", outline=True, color="primary", style=action_style)
     else:
-        action = dcc.Link(dbc.Button("↗ Open", size="sm", outline=True, color="secondary", style=action_style), href=get_relative_path("/new-budget") + f"?property_id={p[\"property_id\"]}&view=approved", style={"textDecoration": "none"})
+        action = dcc.Link(dbc.Button("↗ Open", size="sm", outline=True, color="secondary", style=action_style), href=get_relative_path("/new-budget") + f"?property_id={p['property_id']}&view=approved", style={"textDecoration": "none"})
     utilization = "—" if p["utilization"] is None else html.Div([
         html.Div(style={"height": "5px", "width": "78px", "background": "#e8edf2",
                         "borderRadius": "5px", "overflow": "hidden"},
