@@ -260,7 +260,7 @@ def layout():
             html.Div("0%", id="top-budget-progress", style={"marginLeft": "auto", "background": "#e9edf1", "color": MUTED,
                                   "borderRadius": "20px", "padding": "6px 25px", "fontSize": "9px"}),
         ], style={"display": "flex", "alignItems": "center", "gap": "7px", "padding": "10px 14px",
-                  "background": "#f7f9fb", "flexWrap": "wrap"}),
+                  "background": "#f7f9fb", "flexWrap": "wrap", "display": "none"}),
         ], style={"position": "sticky", "top": "0", "zIndex": "1000",
                   "background": "white", "boxShadow": "0 3px 8px rgba(20,45,70,.10)"}),
         html.Div([
