@@ -1132,6 +1132,54 @@ def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scope
 
 
 @dash_app.callback(
+    Output("approved-budget-view-store", "data"),
+    Output("approved-budget-view-banner", "children"),
+    Output("new-budget-name", "value", allow_duplicate=True),
+    Output("new-budget-function", "value", allow_duplicate=True),
+    Output("new-budget-scenario", "value", allow_duplicate=True),
+    Output("new-budget-period", "value", allow_duplicate=True),
+    Output("new-budget-assumptions", "value", allow_duplicate=True),
+    Output("new-budget-notes", "value", allow_duplicate=True),
+    Output("new-budget-cost-center", "value", allow_duplicate=True),
+    Output("new-budget-owner", "value", allow_duplicate=True),
+    Output("new-budget-tier", "value", allow_duplicate=True),
+    Output("new-budget-property-type", "value", allow_duplicate=True),
+    Output("new-budget-management-contract-ref", "value", allow_duplicate=True),
+    Output("new-budget-owning-entity", "value", allow_duplicate=True),
+    Input("app-url", "search"),
+    Input("new-budget-property", "value"),
+    Input("new-budget-filter-fiscal-year", "value"),
+    prevent_initial_call=True,
+)
+def load_approved_budget_view(search, property_id, fiscal_year):
+    params = parse_qs((search or "").lstrip("?"))
+    if params.get("view", [""])[0].casefold() != "approved":
+        return (None, "", *(no_update for _ in range(12)))
+    if not property_id:
+        return ({"mode": "approved", "not_found": True}, dbc.Alert("Select a property to view its approved budget.", color="warning"), *(no_update for _ in range(12)))
+    try:
+        record = get_approved_property_budget(property_id, int(fiscal_year or 2026))
+        if not record:
+            return ({"mode": "approved", "property_id": str(property_id), "not_found": True}, dbc.Alert("No approved budget was found for this property and fiscal year.", color="warning"), *(no_update for _ in range(12)))
+        budget = record.get("budget") or {}
+        details = record.get("details") or {}
+        banner = dbc.Alert("APPROVED BUDGET - VIEW ONLY | Budget ID: " + str(budget.get("budget_id", "")) + " | FY" + str(budget.get("fiscal_year", fiscal_year)), color="success")
+        data = {"mode": "approved", "property_id": str(property_id), "budget_id": budget.get("budget_id"), "expenses": record.get("expenses") or [], "revenues": record.get("revenues") or []}
+        return (data, banner, details.get("budget_name") or "", details.get("budget_function") or "Property operations", details.get("scenario") or "Base", details.get("budget_period") or "Annual", details.get("assumptions") or "", details.get("notes") or "", details.get("cost_center") or "", budget.get("owner_name") or "", details.get("tier") or "", details.get("property_type") or "", details.get("management_contract_ref") or "", details.get("owning_entity") or "")
+    except Exception as exc:
+        return ({"mode": "approved", "not_found": True}, dbc.Alert("Unable to load approved budget: " + str(exc), color="danger"), *(no_update for _ in range(12)))
+
+@dash_app.callback(
+    Output("save-new-budget", "disabled"), Output("save-new-budget-draft-top", "disabled"),
+    Output("add-expense-line", "disabled"), Output("add-revenue-line", "disabled"),
+    Output("budget-assistant-copy-approved", "disabled"), Output("budget-assistant-copy-increase", "disabled"),
+    Output("budget-assistant-copy-actuals", "disabled"), Input("approved-budget-view-store", "data"),
+)
+def lock_approved_budget_actions(data):
+    locked = bool(data and data.get("mode") == "approved")
+    return locked, locked, locked, locked, locked, locked, locked
+
+@dash_app.callback(
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
