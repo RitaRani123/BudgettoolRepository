@@ -96,7 +96,7 @@ def property_row(p):
     if p["status"] == "No budget":
         action = dcc.Link(
             dbc.Button("＋ Create budget", size="sm", outline=True, color="warning", style=action_style),
-            href=get_relative_path(f'/new-budget?property_id={p["property_id"]}'),
+            href=get_relative_path("/new-budget") + f"?property_id={p['property_id']}",
             style={"textDecoration": "none"},
         )
     elif p["status"] == "In review":
