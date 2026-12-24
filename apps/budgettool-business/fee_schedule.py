@@ -153,6 +153,9 @@ def register_callbacks(app):
             source_id=budget_source
             rows=get_fee_schedule(year or 2026,business_unit,selected_property,source_id)
             k=get_fee_kpis(rows,year or 2026,business_unit,selected_property,billing_frequency or "Monthly")
+            period_factor={"Q1":0.25,"Q2":0.25,"Q3":0.25,"Q4":0.25,"H1":0.5,"H2":0.5}.get(period,1.0)
+            for metric in ("required_owner_assessments","reserve_contribution","annual_fees_billed"):
+                k[metric] *= period_factor
             cards=dbc.Row([
               dbc.Col(_card("Required owner assessments",_money(k["required_owner_assessments"]),"Annual assessments and other income","bi bi-cash-stack"),md=3),
               dbc.Col(_card("Reserve contribution",_money(k["reserve_contribution"]),"Annual reserve allocation","bi bi-piggy-bank"),md=3),
@@ -208,6 +211,21 @@ def register_callbacks(app):
                                 "bulk_cable_tv_per_unit","proposed_monthly_per_unit_maintenance"):
                         z[key]=_money(z[key])
                     display_rows.append(z)
+                total_units=sum(r["number_of_units"] for r in rows)
+                total_base=sum(r["proposed_monthly_without_reserves"]*r["number_of_units"] for r in rows)
+                total_reserve=sum(r["proposed_monthly_reserves"]*r["number_of_units"] for r in rows)
+                total_cable=sum(r["bulk_cable_tv_per_unit"]*r["number_of_units"] for r in rows)
+                total_maintenance=sum(r["proposed_monthly_per_unit_maintenance"]*r["number_of_units"] for r in rows)
+                total_current=sum(r["current_payment"]*r["number_of_units"] for r in rows)
+                total_monthly=total_base+total_reserve+total_cable+total_maintenance
+                display_rows.append({
+                  "unit_type_name":"TOTAL","unit_remarks":"","ownership_pct":"",
+                  "number_of_units":total_units,"_total_percentage":f'{k["ownership_total"]:.4f}%',
+                  "current_payment":_money(total_current),"proposed_monthly_without_reserves":_money(total_base),
+                  "proposed_monthly_reserves":_money(total_reserve),"bulk_cable_tv_per_unit":_money(total_cable),
+                  "proposed_monthly_per_unit_maintenance":_money(total_maintenance),
+                  "_proposed_total":_money(total_monthly)
+                })
                 content=html.Div([
                   html.Div(title,style={"fontSize":"12px","fontWeight":"700","marginBottom":"8px"}),
                   html.Div([dbc.Alert("Percentage of ownership totals 100%. The schedule allocates the full required amount to owners.",
