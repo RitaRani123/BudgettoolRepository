@@ -1344,6 +1344,7 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
     Input("budget-assistant-pending-scenario-store", "data"),
     Input({"type": "budget-line-duplicate", "kind": ALL, "index": ALL}, "n_clicks"),
     Input({"type": "budget-line-delete", "kind": ALL, "index": ALL}, "n_clicks"),
+    Input("approved-budget-view-store", "data"),
     State("expense-lines-container", "children"),
     State("revenue-lines-container", "children"),
     State("budget-assistant-history-store", "data"),
@@ -1352,7 +1353,7 @@ def request_budget_assistant_scenario(_approved, _increase, _actuals, added_hist
     prevent_initial_call=True,
 )
 def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenario_confirm, _scenario_cancel,
-                            pending_scenario, _duplicate_clicks, _delete_clicks, expense_rows, revenue_rows,
+                            pending_scenario, _duplicate_clicks, _delete_clicks, approved_view, expense_rows, revenue_rows,
                             previous_history, added_history, _pending_scenario_state):
     import copy
     from new_budget import line_row
@@ -1363,6 +1364,13 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
         expense_rows = list(expense_rows or [])
         revenue_rows = list(revenue_rows or [])
         action = ctx.triggered_id
+
+        if approved_view and approved_view.get("mode") == "approved":
+            if action == "approved-budget-view-store":
+                expenses = approved_view.get("expenses") or []
+                revenues = approved_view.get("revenues") or []
+                return ([line_row("expense", i, line, read_only=True) for i, line in enumerate(expenses)], [line_row("revenue", i, line, read_only=True) for i, line in enumerate(revenues)], "Approved budget loaded in read-only mode.", no_update, False)
+            return no_update, no_update, no_update, no_update, no_update
 
         if action == "budget-assistant-scenario-cancel":
             return no_update, no_update, no_update, no_update, False
