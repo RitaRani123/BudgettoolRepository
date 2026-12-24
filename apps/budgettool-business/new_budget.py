@@ -484,7 +484,7 @@ def layout():
                             html.Col(id="budget-actions-column", style={"width": "10%"}),
                         ]),
                         html.Thead(html.Tr([
-                            html.Th(x, id="budget-actions-header" if x == "ACTIONS" else None, style={"background": PRIMARY, "color": "white", "fontSize": "8px",
+                            html.Th(x, **({"id": "budget-actions-header"} if x == "ACTIONS" else {}), style={"background": PRIMARY, "color": "white", "fontSize": "8px",
                                               "fontWeight": "800", "letterSpacing": ".25px",
                                               "padding": "10px 8px", "whiteSpace": "nowrap",
                                               "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT", "PREV. ACTUAL", "PROPOSED Δ"} else "left",
