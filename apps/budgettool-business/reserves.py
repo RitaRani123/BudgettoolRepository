@@ -204,7 +204,7 @@ def register_callbacks(app):
                 note = "Showing only properties saved with Straight line funding. Annual estimate = (replacement cost − funded balance) ÷ remaining useful life. Period filter prorates the annual estimate. Components at end of useful life are shown as estimated expenses."
             note += " SIRS selections are planning assumptions, not a statutory compliance determination."
             budget = get_reserve_budget_check(year or 2026, business_unit or "All", property_id)
-            schedule = annual_full if funding_method == "Straight line" else 0
+            schedule = annual_full if funding_method in ("Straight line", "Both") else 0
             match = abs(schedule - budget) < 0.01
             check = html.Div([
                 html.Span("Reserve Contributions", style={"fontWeight": "650"}),
