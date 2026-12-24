@@ -46,7 +46,7 @@ def section(title, subtitle, children):
 def line_row(kind, index, source=None, scenario=None, read_only=False):
     """Render an editable or read-only budget line."""
     row_id = ({"type": "budget-assistant-scenario-row", "kind": kind, "index": index, "scenario": scenario}
-              if scenario else None)
+              if scenario else {"type": "budget-line-row", "kind": kind, "index": index})
     source = source or {}
     categories = (
         ["Repairs & maintenance", "Utilities", "Insurance", "Property taxes",
