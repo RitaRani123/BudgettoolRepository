@@ -1064,9 +1064,13 @@ def update_budget_details_fiscal_year(fiscal_year):
     prevent_initial_call=False,
 )
 def load_new_budget_properties(fiscal_year):
-    """Fetch property rows only when the fiscal year changes."""
-    from services.property_service import get_properties
-    return get_properties(fiscal_year=int(fiscal_year or 2026))
+    """Load the property directory independently of budget-year activity."""
+    from services.property_service import get_property_directory
+    try:
+        return get_property_directory()
+    except Exception as exc:
+        print(f"Unable to load New Budget property options: {exc}")
+        return []
 
 
 @dash_app.callback(
