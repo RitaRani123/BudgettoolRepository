@@ -507,7 +507,7 @@ def existing_budgets_layout(search_query=""):
 
 # Keep the original property dashboard as-is and route the new page separately.
 dash_app.layout = html.Div([
-    dcc.Location(id="app-url", refresh=True),
+    dcc.Location(id="app-url", refresh=False),
     html.Div(id="app-page-content"),
 ])
 
