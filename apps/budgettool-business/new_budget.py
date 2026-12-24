@@ -94,10 +94,7 @@ def line_row(kind, index, source=None, scenario=None, read_only=False):
                    "color": "#c0392b" if kind == "expense" else "#21865a",
                    "fontWeight": "700", "fontVariantNumeric": "tabular-nums"}
         ),
-        html.Td([
-            (html.Span("Approved", style={"fontSize": "9px", "fontWeight": "700", "color": "#397653"}) if read_only else dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index}, color="primary", outline=True, size="sm", title="Duplicate line", style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px", "marginRight": "4px"})),
-            *([] if read_only else [dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index}, color="danger", outline=True, size="sm", title="Delete line", style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"})]),
-        ], style={"whiteSpace": "nowrap"}),
+        *([] if read_only else [html.Td([dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index}, color="primary", outline=True, size="sm", title="Duplicate line", style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px", "marginRight": "4px"}), dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index}, color="danger", outline=True, size="sm", title="Delete line", style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"})], style={"whiteSpace": "nowrap"})]),
     ], id=row_id, style={"background": "white", "verticalAlign": "middle"})
 
 
@@ -472,16 +469,16 @@ def layout(approved_view=False):
                 html.Div([
                     html.Table([
                         html.Colgroup([
-                            html.Col(style={"width": "3%"}),
-                            html.Col(style={"width": "18%"}),
-                            html.Col(style={"width": "17%"}),
-                            html.Col(style={"width": "6%"}),
-                            html.Col(style={"width": "7%"}),
-                            html.Col(style={"width": "7%"}),
-                            html.Col(style={"width": "14%"}),
-                            html.Col(style={"width": "9%"}),
-                            html.Col(style={"width": "9%"}),
-                            html.Col(id="budget-actions-column", style={"width": "10%"}),
+                            html.Col(style={"width": "3.3%" if approved_view else "3%"}),
+                            html.Col(style={"width": "20%" if approved_view else "18%"}),
+                            html.Col(style={"width": "18.9%" if approved_view else "17%"}),
+                            html.Col(style={"width": "6.7%" if approved_view else "6%"}),
+                            html.Col(style={"width": "7.8%" if approved_view else "7%"}),
+                            html.Col(style={"width": "7.8%" if approved_view else "7%"}),
+                            html.Col(style={"width": "15.5%" if approved_view else "14%"}),
+                            html.Col(style={"width": "10%" if approved_view else "9%"}),
+                            html.Col(style={"width": "10%" if approved_view else "9%"}),
+                            html.Col(id="budget-actions-column", style={"display": "none"} if approved_view else {"width": "10%"}),
                         ]),
                         html.Thead(html.Tr([
                             html.Th(x, **({"id": "budget-actions-header"} if x == "ACTIONS" else {}), style={"background": PRIMARY, "color": "white", "fontSize": "8px",
@@ -491,7 +488,7 @@ def layout(approved_view=False):
                                               "border": "0",
                                               "borderRadius": "8px 0 0 8px" if x == "#" else
                                                               "0 8px 8px 0" if x == "ACTIONS" else "0", **({"display": "none"} if approved_view and x == "ACTIONS" else {})})
-                            for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
+                            for x in (["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ"] if approved_view else ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"])
                         ])),
                         html.Tbody([html.Tr([html.Td([
                             html.B("☑  EXPENSES", style={"fontSize": "9px"}),
