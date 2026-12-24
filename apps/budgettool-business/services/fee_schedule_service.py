@@ -112,9 +112,10 @@ def get_fee_kpis(rows, fiscal_year=2026, business_unit="All business units",
       WHERE c.fiscal_year={int(fiscal_year)} AND c.is_active=true {property_fee_filter}
     """)
     units = sum(r["number_of_units"] for r in rows)
+    billing_factor = {"Monthly": 12, "Quarterly": 4, "Annually": 1}.get(billing_frequency, 12)
     return {
-      "required_owner_assessments": assessments * (12 if billing_frequency == "Monthly" else 1),
-      "reserve_contribution": reserve * (12 if billing_frequency == "Monthly" else 1),
+      "required_owner_assessments": assessments * billing_factor,
+      "reserve_contribution": reserve * billing_factor,
       "annual_fees_billed": float((fees[0] or {}).get("annual_fees") or 0),
       "units": units,
       "unit_types": len(rows),
