@@ -14,6 +14,7 @@ def get_reserve_options(fiscal_year=2026, business_unit="All"):
         WHERE d.business_unit IS NOT NULL AND TRIM(d.business_unit) <> ''
         ORDER BY business_unit
     """)
+    safe_unit = str(business_unit or "All").replace("'", "''")
     properties = query_rows(f"""
         SELECT DISTINCT p.property_id, p.property_name
         FROM {CATALOG_SCHEMA}.properties p
@@ -21,14 +22,14 @@ def get_reserve_options(fiscal_year=2026, business_unit="All"):
           ON p.property_id = r.property_id AND p.fiscal_year = r.fiscal_year
         WHERE r.fiscal_year = {int(fiscal_year)}
           AND (
-            '{str(business_unit).replace("'", "''")}' = 'All'
+            '{safe_unit}' = 'All'
             OR EXISTS (
                 SELECT 1
                 FROM {CATALOG_SCHEMA}.budgets b
                 INNER JOIN {CATALOG_SCHEMA}.budget_details d ON d.budget_id = b.budget_id
                 WHERE b.property_id = p.property_id
                   AND b.fiscal_year = p.fiscal_year
-                  AND d.business_unit = '{str(business_unit).replace("'", "''")}'
+                  AND d.business_unit = '{safe_unit}'
             )
           )
         ORDER BY p.property_name
@@ -40,7 +41,13 @@ def get_reserve_options(fiscal_year=2026, business_unit="All"):
     }
 
 
-def get_reserve_dashboard(fiscal_year=2026, business_unit="All", property_id=None):
+def get_reserve_dashboard(fiscal_year=2026, business_unit="All", property_id=None,
+                          funding_method="Straight line", sirs_funding_method=None):
+    """Fetch only components belonging to the selected funding method."""
+    method = str(funding_method or "Straight line")
+    if method == "No reserves":
+        return {"components": [], "property_count": 0}
+
     where = [f"r.fiscal_year = {int(fiscal_year)}"]
     if property_id not in (None, ""):
         where.append(f"r.property_id = {int(property_id)}")
@@ -53,6 +60,19 @@ def get_reserve_dashboard(fiscal_year=2026, business_unit="All", property_id=Non
               AND b.fiscal_year = r.fiscal_year
               AND d.business_unit = '{safe}'
         )""")
+
+    # "Both" intentionally includes both funding approaches. For a single
+    # approach, exclude rows whose saved property-level assumption differs.
+    if method in ("Straight line", "Pooled"):
+        safe_method = method.replace("'", "''")
+        where.append(f"f.funding_method = '{safe_method}'")
+    elif method != "Both":
+        raise ValueError(f"Unsupported funding method: {method}")
+
+    if sirs_funding_method and sirs_funding_method != "All":
+        safe_sirs = str(sirs_funding_method).replace("'", "''")
+        where.append(f"COALESCE(f.sirs_funding_method, 'No reserves') = '{safe_sirs}'")
+
     rows = query_rows(f"""
         SELECT r.property_id, p.property_name,
             r.component_code, r.component_name, r.replacement_cost,
@@ -91,7 +111,7 @@ def get_reserve_budget_check(fiscal_year=2026, business_unit="All", property_id=
 
 
 def save_funding_assumptions(property_id, fiscal_year, funding_method, sirs_funding_method):
-    allowed_funding = {"Straight line", "Pooled"}
+    allowed_funding = {"Straight line", "Pooled", "Both", "No reserves"}
     allowed_sirs = {"No reserves", "Baseline funding", "Full funding", "Statutory minimum"}
     if funding_method not in allowed_funding or sirs_funding_method not in allowed_sirs:
         raise ValueError("Unsupported funding assumption.")
