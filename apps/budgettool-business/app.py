@@ -97,7 +97,7 @@ def property_row(p):
         action = dcc.Link(
             "＋ Create budget",
             href=get_relative_path("/new-budget") + f"?property_id={p['property_id']}",
-            refresh=True,
+
             style={**action_style, "display": "inline-flex", "alignItems": "center",
                    "border": "1px solid #d9a441", "color": "#946516",
                    "background": "white", "textDecoration": "none"},
