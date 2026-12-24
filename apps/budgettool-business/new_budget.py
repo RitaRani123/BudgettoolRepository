@@ -490,7 +490,7 @@ def layout(approved_view=False):
                                               "textAlign": "right" if x in {"QTY", "UNIT COST", "AMOUNT", "PREV. ACTUAL", "PROPOSED Δ"} else "left",
                                               "border": "0",
                                               "borderRadius": "8px 0 0 8px" if x == "#" else
-                                                              "0 8px 8px 0" if x == "ACTIONS" else "0"})
+                                                              "0 8px 8px 0" if x == "ACTIONS" else "0", **({"display": "none"} if approved_view and x == "ACTIONS" else {})})
                             for x in ["#", "CATEGORY", "DESCRIPTION", "QTY", "UNIT COST", "AMOUNT", "PHASING", "PREV. ACTUAL", "PROPOSED Δ", "ACTIONS"]
                         ])),
                         html.Tbody([html.Tr([html.Td([
