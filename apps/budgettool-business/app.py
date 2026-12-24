@@ -107,7 +107,7 @@ def property_row(p):
     elif p["status"] == "Rejected":
         action = dbc.Button("✎ Edit & resubmit", size="sm", outline=True, color="danger", style=action_style)
     elif p["status"] == "Draft":
-        action = dcc.Link("↗ Continue draft", href=get_relative_path("/new-budget") + "?property_id=" + str(p["property_id"]) + "&view=draft", style={**action_style, "display": "inline-flex", "alignItems": "center", "border": "1px solid #8795a3", "color": "#28577b", "background": "white", "textDecoration": "none"})
+        action = dcc.Link("↗ Continue draft", href=get_relative_path("/new-budget") + "?property_id=" + str(p["property_id"]) + "&fiscal_year=" + str(int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))) + "&view=draft", style={**action_style, "display": "inline-flex", "alignItems": "center", "border": "1px solid #8795a3", "color": "#28577b", "background": "white", "textDecoration": "none"})
     else:
         action = dcc.Link("↗ Open", href=get_relative_path("/new-budget") + f"?property_id={p['property_id']}&view=approved", style={**action_style, "display": "inline-flex", "alignItems": "center", "border": "1px solid #8795a3", "color": "#526273", "background": "white", "textDecoration": "none"})
     utilization = "—" if p["utilization"] is None else html.Div([
@@ -1098,7 +1098,12 @@ def load_new_budget_properties(fiscal_year):
 def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scoped_property, selected_property, search):
     """Filter cached property rows in memory; avoid repeated warehouse queries."""
     properties = properties or []
-    year = int(fiscal_year or 2026)
+    params = parse_qs((search or "").lstrip("?"))
+    requested_year = params.get("fiscal_year", [None])[0]
+    try:
+        year = int(requested_year) if requested_year else int(fiscal_year or 2026)
+    except (TypeError, ValueError):
+        year = int(fiscal_year or 2026)
 
     def in_business_unit(row):
         kind = str(row.get("kind") or "").strip().casefold()
