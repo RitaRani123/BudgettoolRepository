@@ -79,7 +79,7 @@ def layout():
                                   value="All", clearable=False, searchable=True)], md=4),
             dbc.Col([dbc.Label("Funding method", style={"fontSize": "10px"}),
                      dcc.Dropdown(id="reserves-funding-method",
-                         options=[{"label": x, "value": x} for x in ("Straight line", "Pooled")],
+                         options=[{"label": x, "value": x} for x in ("Straight line", "Pooled", "Both", "No reserves")],
                          value="Straight line", clearable=False)], md=4),
             dbc.Col([dbc.Label("SIRS funding method", style={"fontSize": "10px"}),
                      dcc.Dropdown(id="reserves-sirs-method",
@@ -91,7 +91,7 @@ def layout():
         html.Div(id="reserves-kpis", className="mb-3"),
         dbc.Card([
             dbc.CardHeader(html.Div([
-                html.Strong("Straight Line Reserves", style={"fontSize": "12px"}),
+                html.Strong(id="reserves-table-title", children="Straight Line Reserves", style={"fontSize": "12px"}),
                 html.Div([
                     dbc.Button("↓ CSV", id="reserves-csv-button", color="light", outline=True, size="sm", className="me-1"),
                     dbc.Button("Print", id="reserves-print-button", color="light", outline=True, size="sm"),
@@ -132,24 +132,24 @@ def register_callbacks(app):
 
     @app.callback(
         Output("reserves-kpis", "children"), Output("reserves-component-table", "children"),
-        Output("reserves-method-note", "children"), Output("reserves-scope-label", "children"),
+        Output("reserves-table-title", "children"), Output("reserves-method-note", "children"), Output("reserves-scope-label", "children"),
         Output("reserves-budget-check", "children"),
         Input("reserves-year", "value"), Input("reserves-period", "value"),
         Input("reserves-business-unit", "value"), Input("reserves-property", "value"),
         Input("reserves-selected-property", "value"), Input("reserves-funding-method", "value"),
-        Input("reserves-refresh", "data"),
+        Input("reserves-sirs-method", "value"), Input("reserves-refresh", "data"),
     )
-    def refresh_reserves(year, period, business_unit, top_property, selected_property, funding_method, _refresh):
+    def refresh_reserves(year, period, business_unit, top_property, selected_property, funding_method, sirs_method, _refresh):
         try:
             property_id = selected_property if selected_property not in (None, "", "All") else (
                 top_property if top_property not in (None, "", "All") else None)
-            data = get_reserve_dashboard(year or 2026, business_unit or "All", property_id)
+            data = get_reserve_dashboard(year or 2026, business_unit or "All", property_id, funding_method or "Straight line", sirs_method or "No reserves")
             rows = data["components"]
             total_cost = sum(float(r.get("replacement_cost") or 0) for r in rows)
             funded = sum(float(r.get("funded_balance") or 0) for r in rows)
             annual_full = sum(float(r.get("annual_contribution") or 0) for r in rows
                               if r.get("annual_contribution") is not None)
-            annual = annual_full * _period_factor(period or "Full year") if funding_method == "Straight line" else None
+            annual = annual_full * _period_factor(period or "Full year") if funding_method in ("Straight line", "Both") else (0 if funding_method == "No reserves" else None)
             funded_pct = funded / total_cost * 100 if total_cost else 0
             kpis = dbc.Row([
                 dbc.Col(_card("Annual reserve contribution", _money(annual) if annual is not None else "—",
@@ -195,9 +195,13 @@ def register_callbacks(app):
                     size="sm", className="mb-0", style={"minWidth": "1050px", "whiteSpace": "nowrap"}),
                     style={"overflowX": "auto"})
             if funding_method == "Pooled":
-                note = "Pooled funding is selectable; its contribution is not calculated until an approved allocation methodology is configured."
+                note = "Showing only properties saved with Pooled funding. Pooled contribution is not calculated until an approved allocation methodology is configured."
+            elif funding_method == "No reserves":
+                note = "No reserves selected. No reserve components or annual contribution are included."
+            elif funding_method == "Both":
+                note = "Showing components for both funding approaches. Annual contribution shown is the straight-line estimate; pooled allocation remains pending methodology approval."
             else:
-                note = "Annual straight-line estimate = (replacement cost − funded balance) ÷ remaining useful life. Period filter prorates the annual estimate. Components at end of useful life are shown as estimated expenses."
+                note = "Showing only properties saved with Straight line funding. Annual estimate = (replacement cost − funded balance) ÷ remaining useful life. Period filter prorates the annual estimate. Components at end of useful life are shown as estimated expenses."
             note += " SIRS selections are planning assumptions, not a statutory compliance determination."
             budget = get_reserve_budget_check(year or 2026, business_unit or "All", property_id)
             schedule = annual_full if funding_method == "Straight line" else 0
@@ -210,10 +214,10 @@ def register_callbacks(app):
             ], style={"display": "flex", "alignItems": "center", "gap": "8px", "border": "1px solid #e8edf2",
                       "borderRadius": "8px", "padding": "10px", "fontSize": "10px"})
             scope = f"Showing {property_id if property_id else 'All Properties'} · FY{year} · {business_unit or 'All Business Units'} · {period or 'Full year'}"
-            return kpis, table, note, scope, check
+            return kpis, table, (funding_method or "Straight line") + " Reserves", note, scope, check
         except Exception as exc:
             alert = dbc.Alert(f"Unable to load reserve data: {exc}", color="danger")
-            return alert, alert, "Check Unity Catalog table permissions and data.", "", ""
+            return alert, alert, (funding_method or "Straight line") + " Reserves", "Check Unity Catalog table permissions and data.", "", ""
 
     @app.callback(
         Output("reserves-save-message", "children"), Output("reserves-refresh", "data"),
