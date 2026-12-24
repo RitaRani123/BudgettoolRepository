@@ -1183,6 +1183,26 @@ def lock_approved_budget_actions(data):
     return locked, locked, locked, locked, locked, locked, locked
 
 @dash_app.callback(
+    Output("new-budget-property", "disabled"),
+    Output("new-budget-name", "disabled"),
+    Output("new-budget-function", "disabled"),
+    Output("new-budget-scenario", "disabled"),
+    Output("new-budget-period", "disabled"),
+    Output("new-budget-cost-center", "disabled"),
+    Output("new-budget-owner", "disabled"),
+    Output("new-budget-tier", "disabled"),
+    Output("new-budget-assumptions", "disabled"),
+    Output("new-budget-notes", "disabled"),
+    Output("new-budget-property-type", "disabled"),
+    Output("new-budget-management-contract-ref", "disabled"),
+    Output("new-budget-owning-entity", "disabled"),
+    Input("approved-budget-view-store", "data"),
+)
+def lock_approved_budget_fields(data):
+    locked = bool(data and data.get("mode") == "approved")
+    return (locked,) * 13
+
+@dash_app.callback(
     Output("app-url", "href"),
     Output("new-budget-message", "children"),
     Input("save-new-budget", "n_clicks"),
