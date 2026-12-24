@@ -523,7 +523,9 @@ def display_app_page(pathname, search):
     normalized_path = (pathname or "").split("?", 1)[0].rstrip("/")
     if normalized_path in ("/new-budget", "new-budget") or normalized_path.endswith("/new-budget"):
         from new_budget import layout as new_budget_layout
-        return new_budget_layout()
+        params = parse_qs((search or "").lstrip("?"))
+        approved_view = params.get("view", [""])[0].casefold() == "approved"
+        return new_budget_layout(approved_view=approved_view)
     if normalized_path in ("/existing-budgets", "existing-budgets", "/budget-planning", "budget-planning") or normalized_path.endswith(("/existing-budgets", "/budget-planning")):
         return existing_budgets_layout(search or "")
     if normalized_path == "/budget-estimator" or normalized_path.endswith("/budget-estimator"):
