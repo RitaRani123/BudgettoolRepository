@@ -140,6 +140,7 @@ def property_row(p):
     return html.Tr(cells, style={"borderBottom": "1px solid #e8edf1", "height": "54px"})
 
 property_layout = html.Div([
+    dcc.Interval(id="dashboard-date-refresh", interval=60 * 1000, n_intervals=0),
     dcc.Store(id="property-sort-state", data={"column": "name", "direction": "asc"}),
     dcc.Store(id="selected-property-status", data="All"),
     dcc.Download(id="property-csv-download"),
@@ -183,7 +184,7 @@ property_layout = html.Div([
         html.Div(id="budget-created-message"),
         # Welcome banner
         html.Div([
-            html.Div("▣  Tuesday, 15 December", style={"fontSize": "10px", "color": "#526d83",
+            html.Div(id="dashboard-current-date", style={"fontSize": "10px", "color": "#526d83",
                      "background": "#fff", "borderRadius": "15px", "padding": "5px 9px", "display": "inline-block"}),
             html.H4("Good morning, Workspace user!", id="welcome-greeting", style={"fontWeight": "800", "margin": "8px 0 3px", "color": "#173c59"}),
             html.Div("Welcome to Cornerstone Property Group · Property Budget Tool. Here is your FY2026",
@@ -1700,6 +1701,15 @@ def update_property_sort(_clicks, current_sort):
     column = triggered.get("column")
     direction = "desc" if current_sort.get("column") == column and current_sort.get("direction") == "asc" else "asc"
     return {"column": column, "direction": direction}
+
+
+@dash_app.callback(
+    Output("dashboard-current-date", "children"),
+    Input("dashboard-date-refresh", "n_intervals"),
+)
+def update_dashboard_current_date(_n_intervals):
+    current_date = datetime.now(ZoneInfo("Asia/Kolkata"))
+    return "▣  " + current_date.strftime("%A, %d %B")
 
 
 @dash_app.callback(
