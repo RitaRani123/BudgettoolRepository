@@ -85,8 +85,9 @@ DELETE FROM {SCHEMA}.fee_schedule_charges WHERE fiscal_year IN (2025, 2026, 2027
 """)
 spark.sql(f"""
 INSERT INTO {SCHEMA}.fee_schedule_charges
-SELECT property_id, fiscal_year, unit_type_code, charge_code, charge_name,
-       amount_per_unit, billing_frequency, charge_category, true, current_timestamp()
+SELECT property_id, fiscal_year, unit_type_code, charge.charge_code, charge.charge_name,
+       charge.amount_per_unit, charge.billing_frequency, charge.charge_category,
+       true, current_timestamp()
 FROM {SCHEMA}.fee_schedule_unit_types
 LATERAL VIEW explode(array(
   named_struct('charge_code','MAINT','charge_name','Unit maintenance',
@@ -94,8 +95,7 @@ LATERAL VIEW explode(array(
   named_struct('charge_code','CABLE','charge_name','Bulk cable television',
     'amount_per_unit',bulk_cable_tv_per_unit,'billing_frequency','Monthly','charge_category','Contract')
 )) x AS charge
-LATERAL VIEW explode(array(charge)) y AS ignored
-""".replace("SELECT property_id, fiscal_year, unit_type_code, charge_code, charge_name,\n       amount_per_unit, billing_frequency, charge_category, true, current_timestamp()\nFROM", "SELECT property_id, fiscal_year, unit_type_code, charge.charge_code, charge.charge_name,\n       charge.amount_per_unit, charge.billing_frequency, charge.charge_category, true, current_timestamp()\nFROM").replace("LATERAL VIEW explode(array(charge)) y AS ignored",""))
+""")
 
 spark.sql(f"""
 DELETE FROM {SCHEMA}.fee_schedule_recurring_charges WHERE fiscal_year IN (2025, 2026, 2027)
