@@ -110,7 +110,7 @@ def _table(rows, columns):
 def register_callbacks(app):
     @app.callback(
       Output("fee-business-unit","options"),Output("fee-property-global","options"),
-      Output("fee-property","options"),Output("fee-budget-source","options"),
+      Output("fee-property","options"),
       Input("fee-year","value"),Input("fee-business-unit","value"),Input("fee-property-global","value"),
     )
     def fee_filter_options(year, business_unit, global_property):
@@ -119,15 +119,23 @@ def register_callbacks(app):
             units=[{"label":"All business units","value":"All business units"}]+[{"label":u,"value":u} for u in opts["business_units"]]
             props=[{"label":"All property","value":"ALL"}]+[{"label":p["property_name"],"value":p["property_id"]} for p in opts["properties"]]
             selected=global_property if global_property not in (None,"ALL") else None
-            sources=get_fee_budget_sources(year or 2026,selected)
-            source_opts=[{"label":"Official approved budgets","value":"official"}]
-            source_opts += [{"label":f"{r.get('budget_name') or ('BUD-'+str(r['budget_id']))} · {r['property_name']} · {r['budget_status']}",
-              "value":r["budget_id"]} for r in sources]
-            return units,props,props,source_opts
+            return units,props,props
         except Exception:
             default=[{"label":"All business units","value":"All business units"}]
             prop=[{"label":"All property","value":"ALL"}]
-            return default,prop,prop,[{"label":"Official approved budgets","value":"official"}]
+            return default,prop,prop
+
+    @app.callback(
+      Output("fee-budget-source","options"),
+      Input("fee-year","value"),Input("fee-property","value"),
+    )
+    def fee_budget_source_options(year, property_id):
+        selected = property_id if property_id not in (None,"ALL") else None
+        sources = get_fee_budget_sources(year or 2026, selected)
+        options = [{"label":"Official approved budgets","value":"official"}]
+        options += [{"label":f"{r.get('budget_name') or ('BUD-'+str(r['budget_id']))} · {r['property_name']} · {r['budget_status']}",
+          "value":r["budget_id"]} for r in sources]
+        return options
 
     @app.callback(
       Output("fee-kpis","children"),Output("fee-tab-content","children"),
