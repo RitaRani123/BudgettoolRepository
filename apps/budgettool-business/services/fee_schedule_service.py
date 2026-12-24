@@ -24,7 +24,7 @@ def get_fee_filter_options(fiscal_year=2026, business_unit="All business units")
         FROM {SCHEMA}.properties p
         LEFT JOIN {SCHEMA}.budgets b ON b.property_id=p.property_id AND b.fiscal_year={year}
         LEFT JOIN {SCHEMA}.budget_details d ON d.budget_id=b.budget_id
-        WHERE p.fiscal_year={year} {unit_filter}
+        WHERE 1=1 {unit_filter}
         ORDER BY p.property_name
     """)
     units = query_rows(f"""
@@ -57,10 +57,9 @@ def get_fee_schedule(fiscal_year=2026, business_unit="All business units",
           LEFT JOIN {SCHEMA}.budget_details d ON d.budget_id=b.budget_id
           JOIN {SCHEMA}.properties px ON px.property_id=b.property_id AND px.fiscal_year=b.fiscal_year
           WHERE b.property_id=u.property_id AND b.fiscal_year=u.fiscal_year
-            AND COALESCE(d.business_unit, CASE
-              WHEN lower(px.property_type)='residential' THEN 'Residential Portfolio'
-              WHEN lower(px.property_type) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
-              ELSE 'Corporate' END)={_sql(business_unit)}
+            AND CASE WHEN lower(COALESCE(d.business_unit,px.property_type))='residential' THEN 'Residential Portfolio'
+              WHEN lower(COALESCE(d.business_unit,px.property_type)) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
+              ELSE 'Corporate' END={_sql(business_unit)}
         )""")
     if budget_id not in (None, "", "official"):
         filters.append(f"u.property_id IN (SELECT property_id FROM {SCHEMA}.budgets WHERE budget_id={int(budget_id)} AND fiscal_year={year})")
@@ -74,7 +73,7 @@ def get_fee_schedule(fiscal_year=2026, business_unit="All business units",
     rows = query_rows(f"""
       SELECT u.*, p.property_name
       FROM {SCHEMA}.fee_schedule_unit_types u
-      JOIN {SCHEMA}.properties p ON p.property_id=u.property_id AND p.fiscal_year=u.fiscal_year
+      JOIN {SCHEMA}.properties p ON p.property_id=u.property_id
       WHERE {" AND ".join(filters)}
       ORDER BY p.property_name, u.unit_type_code
     """)
@@ -99,10 +98,10 @@ def get_fee_kpis(rows, fiscal_year=2026, business_unit="All business units",
         unit_filter = f"""AND EXISTS (
           SELECT 1 FROM {SCHEMA}.budgets b
           LEFT JOIN {SCHEMA}.budget_details d ON d.budget_id=b.budget_id
-          JOIN {SCHEMA}.properties p ON p.property_id=b.property_id AND p.fiscal_year=b.fiscal_year
+          JOIN {SCHEMA}.properties p ON p.property_id=b.property_id
           WHERE b.property_id=u.property_id AND b.fiscal_year={int(fiscal_year)}
-          AND COALESCE(d.business_unit, CASE WHEN lower(p.property_type)='residential' THEN 'Residential Portfolio'
-          WHEN lower(p.property_type) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio' ELSE 'Corporate' END)={_sql(business_unit)}
+          AND CASE WHEN lower(COALESCE(d.business_unit,p.property_type))='residential' THEN 'Residential Portfolio'
+          WHEN lower(COALESCE(d.business_unit,p.property_type)) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio' ELSE 'Corporate' END={_sql(business_unit)}
         )"""
     else:
         unit_filter = ""
@@ -112,7 +111,7 @@ def get_fee_kpis(rows, fiscal_year=2026, business_unit="All business units",
       SELECT COALESCE(SUM(c.amount * CASE c.billing_frequency
         WHEN 'Monthly' THEN 12 WHEN 'Quarterly' THEN 4 WHEN 'Annual' THEN 1 ELSE 12 END),0) AS annual_fees
       FROM {SCHEMA}.fee_schedule_recurring_charges c
-      JOIN {SCHEMA}.properties p ON p.property_id=c.property_id AND p.fiscal_year=c.fiscal_year
+      JOIN {SCHEMA}.properties p ON p.property_id=c.property_id
       WHERE c.fiscal_year={int(fiscal_year)} AND c.is_active=true {prop_filter.replace('u.', 'c.')}
     """)
     units = sum(r["number_of_units"] for r in rows)
