@@ -1231,9 +1231,11 @@ def render_budget_header(data, property_id, fiscal_year):
     Output("budget-review-section", "style"),
     Output("budget-actions-column", "style"),
     Input("approved-budget-view-store", "data"),
+    Input("app-url", "search"),
 )
-def lock_approved_budget_actions(data):
-    locked = bool(data and data.get("mode") == "approved")
+def lock_approved_budget_actions(data, search):
+    params = parse_qs((search or "").lstrip("?"))
+    locked = bool((data and data.get("mode") == "approved") or params.get("view", [""])[0].casefold() == "approved")
     return (locked,) * 12 + ({"display": "none"} if locked else {"display": "flex", "alignItems": "center", "gap": "7px", "padding": "10px 14px", "background": "#f7f9fb", "flexWrap": "wrap"}, {"display": "none"} if locked else {}, {"display": "none"} if locked else {"width": "10%"})
 
 @dash_app.callback(
