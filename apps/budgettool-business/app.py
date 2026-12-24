@@ -1185,6 +1185,46 @@ def load_approved_budget_view(search, property_id, fiscal_year):
         return ({"mode": "approved", "not_found": True}, dbc.Alert("Unable to load approved budget: " + str(exc), color="danger"), *(no_update for _ in range(12)))
 
 @dash_app.callback(
+    Output('new-budget-draft-store', 'data'),
+    Output('new-budget-name', 'value', allow_duplicate=True),
+    Output('new-budget-function', 'value', allow_duplicate=True),
+    Output('new-budget-scenario', 'value', allow_duplicate=True),
+    Output('new-budget-period', 'value', allow_duplicate=True),
+    Output('new-budget-assumptions', 'value', allow_duplicate=True),
+    Output('new-budget-notes', 'value', allow_duplicate=True),
+    Output('new-budget-cost-center', 'value', allow_duplicate=True),
+    Output('new-budget-owner', 'value', allow_duplicate=True),
+    Output('new-budget-tier', 'value', allow_duplicate=True),
+    Output('new-budget-property-type', 'value', allow_duplicate=True),
+    Output('new-budget-management-contract-ref', 'value', allow_duplicate=True),
+    Output('new-budget-owning-entity', 'value', allow_duplicate=True),
+    Output('expense-lines-container', 'children', allow_duplicate=True),
+    Output('revenue-lines-container', 'children', allow_duplicate=True),
+    Output('approved-budget-view-banner', 'children', allow_duplicate=True),
+    Input('app-url', 'search'), Input('new-budget-property', 'value'),
+    Input('new-budget-filter-fiscal-year', 'value'), prevent_initial_call=True,
+)
+def load_saved_draft(search, property_id, fiscal_year):
+    params = parse_qs((search or '').lstrip('?'))
+    if params.get('view', [''])[0].casefold() != 'draft' or not property_id:
+        return (None, *(no_update for _ in range(15)))
+    try:
+        from services.budget_service import get_draft_property_budget
+        from new_budget import line_row
+        record = get_draft_property_budget(property_id, int(fiscal_year or 2026))
+        if not record:
+            return (None, *(no_update for _ in range(15)))
+        budget = record.get('budget') or {}
+        details = record.get('details') or {}
+        data = {'mode': 'draft', 'budget_id': budget.get('budget_id'), 'property_id': str(property_id), 'fiscal_year': int(fiscal_year or 2026)}
+        expenses = record.get('expenses') or []
+        revenues = record.get('revenues') or []
+        banner = dbc.Alert('Saved draft loaded. Complete the remaining fields and save again to update this draft.', color='info', className='mb-2')
+        return (data, details.get('budget_name') or '', details.get('budget_function') or '', details.get('scenario') or 'Base', details.get('budget_period') or 'Annual', details.get('assumptions') or '', details.get('notes') or '', details.get('cost_center') or '', budget.get('owner_name') or '', details.get('tier') or '', details.get('property_type') or '', details.get('management_contract_ref') or '', details.get('owning_entity') or '', [line_row('expense', i, row) for i, row in enumerate(expenses)], [line_row('revenue', i, row) for i, row in enumerate(revenues)], banner)
+    except Exception as exc:
+        return ({'mode': 'draft', 'error': str(exc)}, *(no_update for _ in range(15)))
+
+@dash_app.callback(
     Output("budget-header-id", "children"),
     Output("budget-header-version", "children"),
     Output("budget-header-status", "children"),
