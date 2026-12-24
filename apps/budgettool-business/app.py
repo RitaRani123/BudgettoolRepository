@@ -94,7 +94,11 @@ def property_row(p):
         "whiteSpace": "nowrap",
     }
     if p["status"] == "No budget":
-        action = dbc.Button("＋ Create budget", size="sm", outline=True, color="warning", style=action_style)
+        action = dcc.Link(
+            dbc.Button("＋ Create budget", size="sm", outline=True, color="warning", style=action_style),
+            href=get_relative_path(f'/new-budget?property_id={p["property_id"]}'),
+            style={"textDecoration": "none"},
+        )
     elif p["status"] == "In review":
         action = dbc.Button("✓ Review & approve", size="sm", color="primary", style=action_style)
     elif p["status"] == "Rejected":
@@ -1076,9 +1080,10 @@ def load_new_budget_properties(fiscal_year):
     Input("new-budget-filter-business-unit", "value"),
     Input("new-budget-filter-property", "value"),
     State("new-budget-property", "value"),
+    State("app-url", "search"),
     prevent_initial_call=False,
 )
-def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scoped_property, selected_property):
+def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scoped_property, selected_property, search):
     """Filter cached property rows in memory; avoid repeated warehouse queries."""
     properties = properties or []
     year = int(fiscal_year or 2026)
@@ -1105,6 +1110,14 @@ def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scope
     actual_value = str(selected_property) if selected_property not in (None, "") else None
     if actual_value not in valid_ids:
         actual_value = None
+
+    # A dashboard Create budget link passes the chosen property in the URL.
+    # Apply it only when no property is already selected, so later user changes
+    # in the New Budget screen are not overwritten by the original URL.
+    requested_property_id = parse_qs((search or "").lstrip("?")).get("property_id", [None])[0]
+    if actual_value is None and requested_property_id and requested_property_id in valid_ids:
+        actual_value = requested_property_id
+
     scope_value = str(scoped_property or "ALL")
     if scope_value not in valid_ids and scope_value != "ALL":
         scope_value = "ALL"
