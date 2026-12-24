@@ -1166,11 +1166,53 @@ def load_approved_budget_view(search, property_id, fiscal_year):
             return ({"mode": "approved", "property_id": str(property_id), "not_found": True}, dbc.Alert("No approved budget was found for this property and fiscal year.", color="warning"), *(no_update for _ in range(12)))
         budget = record.get("budget") or {}
         details = record.get("details") or {}
-        banner = dbc.Alert("APPROVED BUDGET - VIEW ONLY | Budget ID: " + str(budget.get("budget_id", "")) + " | FY" + str(budget.get("fiscal_year", fiscal_year)), color="success")
+        banner = html.Div([
+            html.I(className="bi bi-lock-fill me-2"),
+            "This budget is Approved and read-only. Use ",
+            html.Em("New version"),
+            " to revise it without overwriting the approved figures.",
+        ], style={"background": "#d8f5fb", "border": "1px solid #9ee6f2",
+                  "color": "#315c69", "borderRadius": "10px", "padding": "12px 16px",
+                  "fontSize": "10px", "margin": "0 0 10px"})
         data = {"mode": "approved", "property_id": str(property_id), "budget_id": budget.get("budget_id"), "expenses": record.get("expenses") or [], "revenues": record.get("revenues") or []}
         return (data, banner, details.get("budget_name") or "", details.get("budget_function") or "Property operations", details.get("scenario") or "Base", details.get("budget_period") or "Annual", details.get("assumptions") or "", details.get("notes") or "", details.get("cost_center") or "", budget.get("owner_name") or "", details.get("tier") or "", details.get("property_type") or "", details.get("management_contract_ref") or "", details.get("owning_entity") or "")
     except Exception as exc:
         return ({"mode": "approved", "not_found": True}, dbc.Alert("Unable to load approved budget: " + str(exc), color="danger"), *(no_update for _ in range(12)))
+
+@dash_app.callback(
+    Output("budget-header-id", "children"),
+    Output("budget-header-version", "children"),
+    Output("budget-header-status", "children"),
+    Output("budget-header-status", "style"),
+    Output("approved-budget-header-actions", "style"),
+    Output("new-budget-header-actions", "style"),
+    Output("approved-budget-new-version-link", "href"),
+    Input("approved-budget-view-store", "data"),
+    State("new-budget-property", "value"),
+    State("new-budget-filter-fiscal-year", "value"),
+)
+def render_budget_header(data, property_id, fiscal_year):
+    if data and data.get("mode") == "approved":
+        budget_id = data.get("budget_id")
+        status_style = {
+            "fontSize": "9px", "fontWeight": "700", "color": "#247443",
+            "background": "#e5f4e9", "borderRadius": "12px", "padding": "3px 7px",
+        }
+        approved_style = {"display": "flex", "alignItems": "center", "gap": "7px", "flexWrap": "wrap"}
+        normal_style = {"display": "none"}
+        new_version_href = get_relative_path(
+            f"/new-budget?property_id={property_id or ''}&fiscal_year={fiscal_year or 2026}"
+        )
+        return ("BUD-" + str(budget_id or ""), "v1", "Approved", status_style,
+                approved_style, normal_style, new_version_href)
+    draft_style = {
+        "fontSize": "9px", "fontWeight": "700", "color": "#9a7624",
+        "background": "#fff8e7", "borderRadius": "12px", "padding": "3px 7px",
+    }
+    return ("New budget", "", "Draft", draft_style, {"display": "none"},
+            {"display": "flex", "alignItems": "center", "gap": "7px", "flexWrap": "wrap"},
+            get_relative_path("/new-budget"))
+
 
 @dash_app.callback(
     Output("save-new-budget", "disabled"), Output("save-new-budget-draft-top", "disabled"),
