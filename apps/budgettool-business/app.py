@@ -95,9 +95,11 @@ def property_row(p):
     }
     if p["status"] == "No budget":
         action = dcc.Link(
-            dbc.Button("＋ Create budget", size="sm", outline=True, color="warning", style=action_style),
+            "＋ Create budget",
             href=get_relative_path("/new-budget") + f"?property_id={p['property_id']}",
-            style={"textDecoration": "none"},
+            style={**action_style, "display": "inline-flex", "alignItems": "center",
+                   "border": "1px solid #d9a441", "color": "#946516",
+                   "background": "white", "textDecoration": "none"},
         )
     elif p["status"] == "In review":
         action = dbc.Button("✓ Review & approve", size="sm", color="primary", style=action_style)
@@ -106,7 +108,7 @@ def property_row(p):
     elif p["status"] == "Draft":
         action = dbc.Button("↗ Continue draft", size="sm", outline=True, color="primary", style=action_style)
     else:
-        action = dcc.Link(dbc.Button("↗ Open", size="sm", outline=True, color="secondary", style=action_style), href=get_relative_path("/new-budget") + f"?property_id={p['property_id']}&view=approved", style={"textDecoration": "none"})
+        action = dcc.Link("↗ Open", href=get_relative_path("/new-budget") + f"?property_id={p['property_id']}&view=approved", style={**action_style, "display": "inline-flex", "alignItems": "center", "border": "1px solid #8795a3", "color": "#526273", "background": "white", "textDecoration": "none"})
     utilization = "—" if p["utilization"] is None else html.Div([
         html.Div(style={"height": "5px", "width": "78px", "background": "#e8edf2",
                         "borderRadius": "5px", "overflow": "hidden"},
