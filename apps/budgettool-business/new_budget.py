@@ -43,8 +43,8 @@ def section(title, subtitle, children):
 
 
 
-def line_row(kind, index, source=None, scenario=None):
-    """Editable row; scenario rows are tagged so a different Quick Start can replace them."""
+def line_row(kind, index, source=None, scenario=None, read_only=False):
+    """Render an editable or read-only budget line."""
     row_id = ({"type": "budget-assistant-scenario-row", "kind": kind, "index": index, "scenario": scenario}
               if scenario else None)
     source = source or {}
@@ -63,19 +63,19 @@ def line_row(kind, index, source=None, scenario=None):
                       type="number", value=float(source.get("previous_actual") or 0),
                       style={"display": "none"}, readOnly=True),
         ], style={"fontSize": "9px", "color": MUTED}),
-        html.Td(dropdown({"type": "budget-line-category", "kind": kind, "index": index}, options, "— Select —", value=source.get("category"))),
+        html.Td(dcc.Dropdown(id={"type": "budget-line-category", "kind": kind, "index": index}, options=options, value=source.get("category"), placeholder="— Select —", clearable=False, searchable=True, disabled=read_only, style={"fontSize": "11px", "minWidth": "0"})),
         html.Td(dcc.Input(id={"type": "budget-line-description", "kind": kind, "index": index},
-                          type="text", value=source.get("description") or "", placeholder="Description", debounce=True, style={**small, "minWidth": "130px"})),
+                          type="text", value=source.get("description") or "", placeholder="Description", debounce=True, style={**small, "minWidth": "130px"}, disabled=read_only)),
         html.Td(dcc.Input(id={"type": "budget-line-qty", "kind": kind, "index": index},
-                          type="number", min=0, step=1, value=source.get("quantity") if source.get("quantity") is not None else 1, debounce=True, style={**small, "maxWidth": "65px", "textAlign": "right"})),
+                          type="number", min=0, step=1, value=source.get("quantity") if source.get("quantity") is not None else 1, debounce=True, style={**small, "maxWidth": "65px", "textAlign": "right"}, disabled=read_only)),
         html.Td(dcc.Input(id={"type": "budget-line-unit-cost", "kind": kind, "index": index},
-                          type="number", min=0, step=0.01, value=source.get("unit_cost"), placeholder="0.00", debounce=True, style={**small, "maxWidth": "85px", "textAlign": "right"})),
+                          type="number", min=0, step=0.01, value=source.get("unit_cost"), placeholder="0.00", debounce=True, style={**small, "maxWidth": "85px", "textAlign": "right"}, disabled=read_only)),
         html.Td(dcc.Input(id={"type": "budget-line-amount", "kind": kind, "index": index},
-                          type="number", min=0, step=0.01, value=source.get("amount"), placeholder="0.00", debounce=True, style={**small, "maxWidth": "90px", "textAlign": "right"})),
-        html.Td(dropdown({"type": "budget-line-phasing", "kind": kind, "index": index}, [
+                          type="number", min=0, step=0.01, value=source.get("amount"), placeholder="0.00", debounce=True, style={**small, "maxWidth": "90px", "textAlign": "right"}, disabled=read_only)),
+        html.Td(dcc.Dropdown(id={"type": "budget-line-phasing", "kind": kind, "index": index}, options=[
             {"label": "Even", "value": "Even"}, {"label": "Monthly", "value": "Monthly"},
             {"label": "Quarterly", "value": "Quarterly"}, {"label": "Annual", "value": "Annual"},
-        ], source.get("phasing") or "Even")),
+        ], value=source.get("phasing") or "Even", clearable=False, searchable=False, disabled=read_only, style={"fontSize": "11px", "minWidth": "0"})),
         html.Td(
             f"${float(source.get('previous_actual') if source.get('previous_actual') is not None else 0):,.2f}",
             style={"textAlign": "right", "color": MUTED, "fontVariantNumeric": "tabular-nums"}
@@ -95,12 +95,13 @@ def line_row(kind, index, source=None, scenario=None):
                    "fontWeight": "700", "fontVariantNumeric": "tabular-nums"}
         ),
         html.Td([
-            dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index},
+            (html.Span("Approved", style={"fontSize": "9px", "fontWeight": "700", "color": "#397653"}) if read_only else dbc.Button(html.I(className="bi bi-copy"), id={"type": "budget-line-duplicate", "kind": kind, "index": index},
                        color="primary", outline=True, size="sm", title="Duplicate line",
                        style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px", "marginRight": "4px"}),
             dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index},
                        color="danger", outline=True, size="sm", title="Delete line",
-                       style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"}),
+                       style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"})),
+            *([] if read_only else [dbc.Button(html.I(className="bi bi-trash"), id={"type": "budget-line-delete", "kind": kind, "index": index}, color="danger", outline=True, size="sm", title="Delete line", style={"fontSize": "11px", "padding": "3px 7px", "width": "30px", "height": "27px"})]),
         ], style={"whiteSpace": "nowrap"}),
     ], id=row_id, style={"background": "white", "verticalAlign": "middle"})
 
