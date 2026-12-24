@@ -184,7 +184,7 @@ property_layout = html.Div([
         html.Div(id="budget-created-message"),
         # Welcome banner
         html.Div([
-            html.Div(id="dashboard-current-date", style={"fontSize": "10px", "color": "#526d83",
+            html.Div("▣  " + datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%A, %d %B"), id="dashboard-current-date", style={"fontSize": "10px", "color": "#526d83",
                      "background": "#fff", "borderRadius": "15px", "padding": "5px 9px", "display": "inline-block"}),
             html.H4("Good morning, Workspace user!", id="welcome-greeting", style={"fontWeight": "800", "margin": "8px 0 3px", "color": "#173c59"}),
             html.Div("Welcome to Cornerstone Property Group · Property Budget Tool. Here is your FY2026",
