@@ -31,7 +31,7 @@ def _card(label, value, note, icon):
 
 def layout():
     return html.Div([
-      dcc.Store(id="fee-refresh",data=0), dcc.Download(id="fee-download"),
+      dcc.Store(id="fee-refresh",data=0), dcc.Download(id="fee-download"), html.Div(id="fee-print-status",style={"display":"none"}),
       html.Div([
         dbc.Select(id="fee-year",options=[{"label":f"FY{y}","value":y} for y in (2025,2026,2027)],value=2026,
           style={"width":"105px","fontSize":"10px"}),
