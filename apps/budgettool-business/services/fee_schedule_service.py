@@ -18,7 +18,7 @@ def get_fee_filter_options(fiscal_year=2026, business_unit="All business units")
     year = int(fiscal_year)
     unit_filter = ""
     if business_unit and business_unit != "All business units":
-        unit_filter = f"AND COALESCE(d.business_unit, CASE WHEN lower(p.property_type)='residential' THEN 'Residential Portfolio' WHEN lower(p.property_type) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio' ELSE 'Corporate' END) = {_sql(business_unit)}"
+        unit_filter = f"AND CASE WHEN lower(COALESCE(d.business_unit,p.property_type))='residential' THEN 'Residential Portfolio' WHEN lower(COALESCE(d.business_unit,p.property_type)) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio' ELSE 'Corporate' END = {_sql(business_unit)}"
     properties = query_rows(f"""
         SELECT DISTINCT p.property_id, p.property_name
         FROM {SCHEMA}.properties p
@@ -55,7 +55,7 @@ def get_fee_schedule(fiscal_year=2026, business_unit="All business units",
         filters.append(f"""EXISTS (
           SELECT 1 FROM {SCHEMA}.budgets b
           LEFT JOIN {SCHEMA}.budget_details d ON d.budget_id=b.budget_id
-          JOIN {SCHEMA}.properties px ON px.property_id=b.property_id AND px.fiscal_year=b.fiscal_year
+          JOIN {SCHEMA}.properties px ON px.property_id=b.property_id
           WHERE b.property_id=u.property_id AND b.fiscal_year=u.fiscal_year
             AND CASE WHEN lower(COALESCE(d.business_unit,px.property_type))='residential' THEN 'Residential Portfolio'
               WHEN lower(COALESCE(d.business_unit,px.property_type)) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
@@ -107,12 +107,13 @@ def get_fee_kpis(rows, fiscal_year=2026, business_unit="All business units",
         unit_filter = ""
     assessments = sum(r["proposed_monthly_without_reserves"] * r["number_of_units"] for r in rows)
     reserve = sum(r["proposed_monthly_reserves"] * r["number_of_units"] for r in rows)
+    scoped_ids = sorted({int(r["property_id"]) for r in rows})
+    property_fee_filter = ("AND c.property_id IN (" + ",".join(str(x) for x in scoped_ids) + ")") if scoped_ids else "AND 1=0"
     fees = query_rows(f"""
       SELECT COALESCE(SUM(c.amount * CASE c.billing_frequency
         WHEN 'Monthly' THEN 12 WHEN 'Quarterly' THEN 4 WHEN 'Annual' THEN 1 ELSE 12 END),0) AS annual_fees
       FROM {SCHEMA}.fee_schedule_recurring_charges c
-      JOIN {SCHEMA}.properties p ON p.property_id=c.property_id
-      WHERE c.fiscal_year={int(fiscal_year)} AND c.is_active=true {prop_filter.replace('u.', 'c.')}
+      WHERE c.fiscal_year={int(fiscal_year)} AND c.is_active=true {property_fee_filter}
     """)
     units = sum(r["number_of_units"] for r in rows)
     return {
