@@ -106,7 +106,7 @@ def property_row(p):
     elif p["status"] == "Draft":
         action = dbc.Button("↗ Continue draft", size="sm", outline=True, color="primary", style=action_style)
     else:
-        action = dcc.Link(dbc.Button("↗ Open", size="sm", outline=True, color="secondary", style=action_style), href=get_relative_path(f'/new-budget?property_id={p["property_id"]}&view=approved}'), style={"textDecoration": "none"})
+        action = dcc.Link(dbc.Button("↗ Open", size="sm", outline=True, color="secondary", style=action_style), href=get_relative_path(f'/new-budget?property_id={p["property_id"]}&view=approved'), style={"textDecoration": "none"})
     utilization = "—" if p["utilization"] is None else html.Div([
         html.Div(style={"height": "5px", "width": "78px", "background": "#e8edf2",
                         "borderRadius": "5px", "overflow": "hidden"},
@@ -945,9 +945,12 @@ def update_top_budget_workflow(name, property_id, function_name, scenario, perio
     Output("selected-property-context", "children"),
     Input("new-budget-property", "value"),
     State("new-budget-fiscal-year", "value"),
+    State("approved-budget-view-store", "data"),
     prevent_initial_call=True,
 )
-def populate_selected_property_details(property_id, selected_fiscal_year):
+def populate_selected_property_details(property_id, selected_fiscal_year, approved_view):
+    if approved_view and approved_view.get("mode") == "approved":
+        return (no_update, no_update, no_update, no_update, no_update, no_update)
     if property_id in (None, ""):
         return None, None, None, None, None, "Select a property to load its profile and budget history."
 
