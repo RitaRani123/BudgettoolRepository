@@ -98,3 +98,34 @@ GRANT SELECT, MODIFY ON TABLE budget_catalog.budget_schema.property_metrics TO `
 ```
 
 Property Metrics includes portfolio KPI rollups, property search/filter, CSV export, add-property and edit-metrics workflows, and a direct link to Budget Estimator. The Forecasting shortcut currently opens Executive Dashboard.
+
+
+## Plan > Fee Schedule workspace
+
+The Fee Schedule page is available at `/fee-schedule` and uses four dedicated Delta tables:
+
+- `fee_schedule_settings`
+- `fee_schedule_unit_types`
+- `fee_schedule_charges`
+- `fee_schedule_recurring_charges`
+
+After pulling the latest branch, run `notebooks/06_create_fee_schedule_tables.py` in Databricks. It creates these tables and repeatable sample rows for FY2025–FY2027 based on the existing property portfolio. The unit-type values are starter/demo assumptions and should be reviewed and replaced with approved property data before financial use.
+
+The Fee Schedule app service principal needs:
+- `SELECT` on all four Fee Schedule tables, `properties`, `budgets`, and `budget_details`.
+- `MODIFY` on `fee_schedule_settings` and `fee_schedule_unit_types` to save settings and unit types.
+
+Example grants (run as an authorized catalog owner; replace the principal):
+
+```sql
+GRANT SELECT ON TABLE budget_catalog.budget_schema.fee_schedule_settings TO `<app-principal>`;
+GRANT SELECT, MODIFY ON TABLE budget_catalog.budget_schema.fee_schedule_unit_types TO `<app-principal>`;
+GRANT SELECT ON TABLE budget_catalog.budget_schema.fee_schedule_charges TO `<app-principal>`;
+GRANT SELECT ON TABLE budget_catalog.budget_schema.fee_schedule_recurring_charges TO `<app-principal>`;
+GRANT SELECT ON TABLE budget_catalog.budget_schema.properties TO `<app-principal>`;
+GRANT SELECT ON TABLE budget_catalog.budget_schema.budgets TO `<app-principal>`;
+GRANT SELECT ON TABLE budget_catalog.budget_schema.budget_details TO `<app-principal>`;
+GRANT MODIFY ON TABLE budget_catalog.budget_schema.fee_schedule_settings TO `<app-principal>`;
+```
+
+The page includes fiscal year, budget period, business-unit and property filters; budget-source and billing-frequency selectors; KPI cards; the four schedule tabs; CSV export; browser print; and a Manage Unit Types upsert form.
