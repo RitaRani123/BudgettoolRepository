@@ -6,7 +6,7 @@ from dash.exceptions import PreventUpdate
 import dash_bootstrap_components as dbc
 from services.fee_schedule_service import (
     get_fee_filter_options, get_fee_schedule, get_fee_kpis,
-    get_recurring_charges, get_fee_budget_sources, save_fee_settings,
+    get_recurring_charges, get_fee_budget_sources, save_fee_settings, save_unit_type,
 )
 
 NAVY = "#17496b"
@@ -74,9 +74,21 @@ def layout():
       dbc.Modal([
         dbc.ModalHeader(dbc.ModalTitle("Manage unit types")),
         dbc.ModalBody([
-          html.Div("Edit the unit type details in the schedule table. The dedicated editor will be enabled in the next iteration.",
-            style={"fontSize":"11px","color":MUTED}),
-          html.Div(id="fee-manage-summary"),
+          html.Div(id="fee-manage-summary",style={"fontSize":"10px","color":MUTED,"marginBottom":"10px"}),
+          dbc.Row([
+            dbc.Col([dbc.Label("Unit type code"),dbc.Input(id="fee-edit-code",placeholder="0000-D")],md=4),
+            dbc.Col([dbc.Label("Building / unit type"),dbc.Input(id="fee-edit-name",placeholder="D / 4 bedroom")],md=4),
+            dbc.Col([dbc.Label("Unit remarks"),dbc.Input(id="fee-edit-remarks",placeholder="4 bedroom")],md=4),
+            dbc.Col([dbc.Label("Ownership % per unit"),dbc.Input(id="fee-edit-ownership",type="number",value=1,step=0.0001)],md=3),
+            dbc.Col([dbc.Label("Number of units"),dbc.Input(id="fee-edit-units",type="number",value=1,step=1)],md=3),
+            dbc.Col([dbc.Label("Current payment"),dbc.Input(id="fee-edit-current",type="number",value=0,step=0.01)],md=3),
+            dbc.Col([dbc.Label("Proposed monthly without reserves"),dbc.Input(id="fee-edit-base",type="number",value=0,step=0.01)],md=3),
+            dbc.Col([dbc.Label("Proposed monthly reserves"),dbc.Input(id="fee-edit-reserve",type="number",value=0,step=0.01)],md=3),
+            dbc.Col([dbc.Label("Bulk cable TV per unit"),dbc.Input(id="fee-edit-cable",type="number",value=0,step=0.01)],md=3),
+            dbc.Col([dbc.Label("Per-unit maintenance"),dbc.Input(id="fee-edit-maintenance",type="number",value=0,step=0.01)],md=3),
+          ],className="g-2"),
+          dbc.Button("Save unit type",id="fee-save-unit-type",color="primary",size="sm",className="mt-3"),
+          html.Div(id="fee-unit-save-message",className="mt-2"),
         ]),
         dbc.ModalFooter(dbc.Button("Close",id="fee-manage-close",color="secondary")),
       ],id="fee-manage-modal",is_open=False,size="lg"),
@@ -217,6 +229,29 @@ def register_callbacks(app):
         writer=csv.DictWriter(stream,fieldnames=fields,extrasaction="ignore")
         writer.writeheader();writer.writerows(rows)
         return dcc.send_string(stream.getvalue(),f"fee_schedule_FY{year}.csv")
+ 
+    @app.callback(
+      Output("fee-unit-save-message","children"),Output("fee-refresh","data"),
+      Input("fee-save-unit-type","n_clicks"),
+      State("fee-property","value"),State("fee-property-global","value"),State("fee-year","value"),
+      State("fee-edit-code","value"),State("fee-edit-name","value"),State("fee-edit-remarks","value"),
+      State("fee-edit-ownership","value"),State("fee-edit-units","value"),State("fee-edit-current","value"),
+      State("fee-edit-base","value"),State("fee-edit-reserve","value"),State("fee-edit-cable","value"),
+      State("fee-edit-maintenance","value"),State("fee-refresh","data"),prevent_initial_call=True)
+    def save_fee_unit_type(_clicks,property_id,global_property,year,code,name,remarks,ownership,units,
+                           current,base,reserve,cable,maintenance,refresh):
+        selected=property_id if property_id not in (None,"ALL") else global_property
+        if selected in (None,"ALL"):
+            return dbc.Alert("Select one property before saving a unit type.",color="warning"),no_update
+        try:
+            save_unit_type({"property_id":int(selected),"unit_type_code":code,"unit_type_name":name,
+              "unit_remarks":remarks,"ownership_pct":ownership,"number_of_units":units,
+              "current_payment":current,"proposed_monthly_without_reserves":base,
+              "proposed_monthly_reserves":reserve,"bulk_cable_tv_per_unit":cable,
+              "proposed_monthly_per_unit_maintenance":maintenance},int(year))
+            return dbc.Alert("Unit type saved.",color="success"),(refresh or 0)+1
+        except Exception as exc:
+            return dbc.Alert(f"Unable to save unit type: {exc}",color="danger"),no_update
 
     @app.callback(Output("fee-manage-modal","is_open"),
       Input("fee-manage-open","n_clicks"),Input("fee-manage-close","n_clicks"),
