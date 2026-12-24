@@ -1176,11 +1176,17 @@ def load_approved_budget_view(search, property_id, fiscal_year):
     Output("save-new-budget", "disabled"), Output("save-new-budget-draft-top", "disabled"),
     Output("add-expense-line", "disabled"), Output("add-revenue-line", "disabled"),
     Output("budget-assistant-copy-approved", "disabled"), Output("budget-assistant-copy-increase", "disabled"),
-    Output("budget-assistant-copy-actuals", "disabled"), Input("approved-budget-view-store", "data"),
+    Output("budget-assistant-copy-actuals", "disabled"),
+    Output("budget-assistant-add-previous-lines", "disabled"),
+    Output("new-budget-filter-fiscal-year", "disabled"),
+    Output("new-budget-filter-period", "disabled"),
+    Output("new-budget-filter-business-unit", "disabled"),
+    Output("new-budget-filter-property", "disabled"),
+    Input("approved-budget-view-store", "data"),
 )
 def lock_approved_budget_actions(data):
     locked = bool(data and data.get("mode") == "approved")
-    return locked, locked, locked, locked, locked, locked, locked
+    return (locked,) * 11
 
 @dash_app.callback(
     Output("new-budget-property", "disabled"),
