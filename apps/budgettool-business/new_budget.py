@@ -101,7 +101,7 @@ def line_row(kind, index, source=None, scenario=None, read_only=False):
     ], id=row_id, style={"background": "white", "verticalAlign": "middle"})
 
 
-def layout():
+def layout(approved_view=False):
     fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
     # Property data is loaded once by the page callback and cached in this store.
     # Avoid querying Unity Catalog during layout construction and again on every
@@ -420,7 +420,7 @@ def layout():
                         ])),
                     ], style={"minWidth": "0"}),
                 ], id="budget-assistant-body", style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px", "padding": "12px"}),
-            ], id="budget-review-section", style={**card_style, "marginBottom": "12px"}),
+             ], id="budget-review-section", style={**card_style, "marginBottom": "12px", **({"display": "none"} if approved_view else {})}),
             # Summary strip — each KPI is a distinct cell, matching the supplied reference.
             html.Div([
                 html.Div([
