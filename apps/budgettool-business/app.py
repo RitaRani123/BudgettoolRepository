@@ -1225,11 +1225,13 @@ def render_budget_header(data, property_id, fiscal_year):
     Output("new-budget-filter-business-unit", "disabled"),
     Output("new-budget-filter-property", "disabled"),
     Output("budget-workflow-progress", "style"),
+    Output("budget-review-section", "style"),
+    Output("budget-actions-column", "style"),
     Input("approved-budget-view-store", "data"),
 )
 def lock_approved_budget_actions(data):
     locked = bool(data and data.get("mode") == "approved")
-    return (locked,) * 12 + ({"display": "none"} if locked else {"display": "flex", "alignItems": "center", "gap": "7px", "padding": "10px 14px", "background": "#f7f9fb", "flexWrap": "wrap"},)
+    return (locked,) * 12 + ({"display": "none"} if locked else {"display": "flex", "alignItems": "center", "gap": "7px", "padding": "10px 14px", "background": "#f7f9fb", "flexWrap": "wrap"}, {"display": "none"} if locked else {}, {"display": "none"} if locked else {"width": "10%"})
 
 @dash_app.callback(
     Output("new-budget-property", "disabled"),
