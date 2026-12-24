@@ -28,16 +28,12 @@ def get_fee_filter_options(fiscal_year=2026, business_unit="All business units")
         ORDER BY p.property_name
     """)
     units = query_rows(f"""
-        SELECT DISTINCT business_unit FROM (
-          SELECT CASE
-            WHEN lower(p.property_type)='residential' THEN 'Residential Portfolio'
-            WHEN lower(p.property_type) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
-            ELSE 'Corporate' END AS business_unit
-          FROM {SCHEMA}.properties p WHERE p.fiscal_year={year}
-          UNION
-          SELECT DISTINCT d.business_unit FROM {SCHEMA}.budget_details d
-          WHERE d.business_unit IS NOT NULL AND trim(d.business_unit)<>''
-        ) x WHERE business_unit IS NOT NULL ORDER BY business_unit
+        SELECT DISTINCT CASE
+          WHEN lower(p.property_type)='residential' THEN 'Residential Portfolio'
+          WHEN lower(p.property_type) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
+          ELSE 'Corporate' END AS business_unit
+        FROM {SCHEMA}.properties p
+        ORDER BY business_unit
     """)
     return {
         "properties": properties,
@@ -53,10 +49,10 @@ def get_fee_schedule(fiscal_year=2026, business_unit="All business units",
         filters.append(f"u.property_id={int(property_id)}")
     if business_unit and business_unit != "All business units":
         filters.append(f"""EXISTS (
-          SELECT 1 FROM {SCHEMA}.budgets b
+          SELECT 1 FROM {SCHEMA}.properties px
+          LEFT JOIN {SCHEMA}.budgets b ON b.property_id=px.property_id AND b.fiscal_year={year}
           LEFT JOIN {SCHEMA}.budget_details d ON d.budget_id=b.budget_id
-          JOIN {SCHEMA}.properties px ON px.property_id=b.property_id
-          WHERE b.property_id=u.property_id AND b.fiscal_year=u.fiscal_year
+          WHERE px.property_id=u.property_id
             AND CASE WHEN lower(COALESCE(d.business_unit,px.property_type))='residential' THEN 'Residential Portfolio'
               WHEN lower(COALESCE(d.business_unit,px.property_type)) IN ('office','retail','industrial','mixed use') THEN 'Commercial Portfolio'
               ELSE 'Corporate' END={_sql(business_unit)}
