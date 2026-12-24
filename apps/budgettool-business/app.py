@@ -42,7 +42,7 @@ register_fee_schedule_callbacks(dash_app)
 
 
 from services.property_service import get_properties, get_property_kpis, STATUSES
-from services.budget_service import get_previous_property_budget_assistant
+from services.budget_service import get_previous_property_budget_assistant, get_approved_property_budget
 
 NAV_STYLE = {"color": "#dce8f4", "fontSize": "13px", "fontWeight": "600",
              "padding": "8px 12px", "whiteSpace": "nowrap"}
