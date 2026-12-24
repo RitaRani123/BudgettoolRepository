@@ -1144,7 +1144,7 @@ def apply_new_budget_scope_filters(properties, fiscal_year, business_unit, scope
     prevent_initial_call=True,
 )
 def save_new_budget(
-    _save_top, _save_bottom, _draft_top, _draft_bottom,
+    _save_submit, _save_draft,
     property_id, fiscal_year, owner, budget_name, budget_function, scenario,
     budget_period, assumptions, notes, cost_center, tier, property_type,
     management_contract_ref, owning_entity, scope_fiscal_year, scope_period,
@@ -1207,7 +1207,11 @@ def save_new_budget(
             expense_lines=expense_lines,
             revenue_lines=revenue_lines,
         )
-        return get_relative_path("/") + f"?budget_created=1&budget_id={saved_id}", ""
+        return no_update, dbc.Alert(
+            "Your new budget was successfully created.",
+            color="success", dismissable=True, className="mt-3",
+            style={"fontSize": "12px", "fontWeight": "600"}
+        )
     except Exception as exc:
         # Keep the NewBudget page clear when no property has been selected.
         # Saving is still blocked by validation; suppress only this specific alert.
