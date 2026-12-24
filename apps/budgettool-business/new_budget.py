@@ -122,6 +122,7 @@ def layout(approved_view=False):
         html.Div(id="authenticated-user-name", style={"display": "none"}),
         dcc.Store(id="new-budget-properties-store", data=[]),
         dcc.Store(id="approved-budget-view-store", data=None),
+        dcc.Store(id="new-budget-draft-store", data=None),
         html.Div(id="approved-budget-view-banner", style={"padding": "0 14px"}),
         # Compact horizontal scope filters matching the supplied reference.
         html.Div([
