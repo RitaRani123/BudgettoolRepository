@@ -129,6 +129,8 @@ def layout():
         html.Div(id="welcome-greeting", style={"display": "none"}),
         html.Div(id="authenticated-user-name", style={"display": "none"}),
         dcc.Store(id="new-budget-properties-store", data=[]),
+        dcc.Store(id="approved-budget-view-store", data=None),
+        html.Div(id="approved-budget-view-banner", style={"padding": "0 14px"}),
         # Compact horizontal scope filters matching the supplied reference.
         html.Div([
             html.Div([
