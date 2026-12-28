@@ -10,7 +10,7 @@ The existing `budget_schema` is not modified by the table-creation notebook.
 ## Files and run order
 
 1. `01_create_tables.py` — creates six simplified GL budget tables.
-2. `02_seed_dummy_data.py` — inserts related sample records using MERGE.
+2. `02_seed_dummy_data.py` — seeds all 50 properties (IDs 1–50), one FY2027 budget per property, six property-specific Chart of Accounts mappings, six budget line items, and 12 monthly amounts per line item. Uses MERGE for repeatable sample IDs.
 3. `03_validate_relationships.py` — checks row counts, validates property-to-COA consistency, and displays the joined hierarchy.
 4. `00_run_all.py` — optional orchestrator; update `notebook_folder` to the actual Databricks Workspace notebook folder first.
 
@@ -25,9 +25,9 @@ The existing `budget_schema` is not modified by the table-creation notebook.
 
 ## Sample data assumptions
 
-- Property IDs `101` and `102` must already exist in `budget_catalog.budget_schema.properties`.
+- Property IDs `1` through `50` must already exist in `budget_catalog.budget_schema.properties` for the current seed notebook.
 - The sample seed script displays these property records before seeding. Confirm the IDs and names match your actual properties.
-- Each property's Chart of Accounts rows have their own IDs and property_id. Shared GL account definitions can be mapped separately for each property.
+- Each property's Chart of Accounts rows have their own IDs and `property_id`. Shared GL account definitions are mapped separately for each property.
 - The sample budgets and monthly amounts are illustrative test data, not actual financial records.
 
 ## Important
