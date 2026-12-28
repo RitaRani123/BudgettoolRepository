@@ -30,12 +30,13 @@ def numeric(id_, value):
         dbc.InputGroupText("%", style={"fontSize":"10px"}),
     ])
 
-def layout():
+def layout(property_id=None):
     year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
     try:
         props = get_properties(year)
         options = [{"label":p.get("name"),"value":str(p.get("property_id"))} for p in props]
-        selected = options[0]["value"] if options else None
+        requested = str(property_id) if property_id not in (None, "") else None
+        selected = requested if requested and any(str(option["value"]) == requested for option in options) else (options[0]["value"] if options else None)
     except Exception:
         options, selected = [], None
     methods = [
