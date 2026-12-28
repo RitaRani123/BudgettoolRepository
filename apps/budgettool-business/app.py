@@ -531,7 +531,8 @@ def display_app_page(pathname, search):
         return existing_budgets_layout(search or "")
     if normalized_path == "/budget-estimator" or normalized_path.endswith("/budget-estimator"):
         from budget_estimator import layout as budget_estimator_layout
-        return budget_estimator_layout()
+        params = parse_qs((search or "").lstrip("?"))
+        return budget_estimator_layout(property_id=params.get("property_id", [None])[0])
     if normalized_path == "/reserves" or normalized_path.endswith("/reserves"):
         from reserves import layout as reserves_layout, register_callbacks as register_reserves_callbacks
         register_reserves_callbacks(dash_app)
