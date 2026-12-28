@@ -32,12 +32,27 @@ if property_ids != expected_property_ids:
     )
 
 property_names = {int(row["property_id"]): row["property_name"] for row in property_rows}
+
+# Keep a local copy of the property master inside the isolated GL schema.
+spark.sql("""
+MERGE INTO properties AS target
+USING (
+    SELECT property_id, property_name, property_type, city, state,
+           property_manager, current_status, fiscal_year
+    FROM budget_catalog.budget_schema.properties
+    WHERE property_id BETWEEN 1 AND 50
+) AS source
+ON target.property_id = source.property_id
+WHEN MATCHED THEN UPDATE SET *
+WHEN NOT MATCHED THEN INSERT *
+""")
 print(f"Validated {len(property_rows)} properties:")
 for row in property_rows:
     print(f"  {row['property_id']}: {row['property_name']}")
 
 # Validate that the target tables match 01_create_tables.py before MERGE.
 expected_columns = {
+    "properties": {"property_id", "property_name", "property_type", "city", "state", "property_manager", "current_status", "fiscal_year"},
     "gl_accounts": {"gl_account_id", "gl_account_number", "account_name", "account_type", "is_active"},
     "gl_sub_accounts": {"gl_sub_account_id", "gl_account_id", "sub_account_code", "sub_account_name", "is_active"},
     "chart_of_accounts": {"chart_of_accounts_id", "property_id", "gl_account_id", "chart_code", "chart_name", "is_active"},
@@ -222,7 +237,7 @@ WHEN NOT MATCHED THEN INSERT *
 """)
 
 # COMMAND ----------
-print(f"Properties seeded: {len(property_ids)}")
+print(f"Properties copied into GL schema: {len(property_ids)}")
 print(f"Property-specific Chart of Accounts rows: {len(coa_rows)}")
 print(f"Budget headers: {len(budget_rows)}")
 print(f"Budget line items: {len(line_rows)}")
