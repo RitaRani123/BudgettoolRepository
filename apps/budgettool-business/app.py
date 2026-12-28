@@ -310,9 +310,11 @@ property_layout = html.Div([
 def existing_budgets_layout(search_query=""):
     """Budget Planning workspace with live filters, sorting, paging and CSV export."""
     from services.budget_service import get_budget_planning_records
-    from urllib.parse import parse_qs
-    fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
-    initial_status = parse_qs((search_query or "").lstrip("?")).get("status", ["All"])[0]
+    from urllib.parse import parse_qs, urlencode
+    params = parse_qs((search_query or "").lstrip("?"))
+    fiscal_year = int(params.get("fiscal_year", [os.environ.get("BUDGET_FISCAL_YEAR", "2026")])[0])
+    initial_status = params.get("status", ["All"])[0]
+    initial_property_id = params.get("property_id", [None])[0]
     try:
         records = get_budget_planning_records(fiscal_year)
         counts = {"All": len(records)}
@@ -327,7 +329,11 @@ def existing_budgets_layout(search_query=""):
                 html.Span(str(counts.get(label, 0)), style={"background": "white", "border": "1px solid #dce4eb",
                     "borderRadius": "50%", "padding": "3px 7px", "marginRight": "6px", "fontWeight": "800"}),
                 label + suffix
-            ], href=get_relative_path("/budget-planning") + ("" if label == "All" else "?status=" + label.replace(" ", "%20")),
+            ], href=get_relative_path("/budget-planning") + "?" + urlencode({
+                **({"property_id": initial_property_id} if initial_property_id else {}),
+                "fiscal_year": fiscal_year,
+                **({"status": label} if label != "All" else {}),
+            }),
                 style={"display": "inline-flex", "alignItems": "center", "padding": "5px 9px",
                        "borderRadius": "18px", "background": background, "color": color, "fontSize": "10px",
                        "fontWeight": "700", "textDecoration": "none", "border": "1px solid #edf0f3"})
@@ -404,6 +410,7 @@ def existing_budgets_layout(search_query=""):
                     placeholder="Business unit: All business units", clearable=True, style={"width": "205px", "fontSize": "10px"}),
                 dcc.Dropdown(id="budget-property-filter",
                     options=[{"label": str(r.get("property_name") or "—"), "value": str(r.get("property_id"))} for r in records],
+                    value=str(initial_property_id) if initial_property_id and any(str(r.get("property_id")) == str(initial_property_id) for r in records) else None,
                     placeholder="Property: All property", clearable=True, searchable=True, style={"width": "190px", "fontSize": "10px"}),
                 dbc.Button("▤ Views", color="light", outline=True, size="sm", className="ms-auto"),
             ], style={"display": "flex", "gap": "9px", "flexWrap": "wrap", "alignItems": "center", "marginBottom": "14px"}),
