@@ -2,39 +2,59 @@
 from database.databricks_connection import query_rows
 
 CATALOG_SCHEMA = "budget_catalog.budget_schema"
+GL_SCHEMA = "budget_catalog.budget_gl_schema"
+PROPERTY_TABLE = f"{CATALOG_SCHEMA}.properties"
+BUDGET_TABLE = f"{GL_SCHEMA}.budgets"
+LINE_TABLE = f"{GL_SCHEMA}.budget_line_items"
+MONTH_TABLE = f"{GL_SCHEMA}.budget_months"
+SUB_ACCOUNT_TABLE = f"{GL_SCHEMA}.gl_sub_accounts"
+GL_ACCOUNT_TABLE = f"{GL_SCHEMA}.gl_accounts"
 STATUSES = ["Approved", "In review", "Draft", "Rejected", "No budget"]
 
-def get_properties(fiscal_year=2026):
-    query = f"""
-    WITH budget_rollup AS (
-        SELECT property_id, COUNT(DISTINCT budget_id) AS budgets,
-            SUM(CASE WHEN budget_status = 'Approved' THEN budget_amount ELSE 0 END) AS approved_amount,
-            SUM(budget_amount) AS total_amount, MAX_BY(owner_name, budget_id) AS owner,
+
+def _budget_rollup_cte(fiscal_year):
+    """Aggregate approved and total expenditure from the new GL budget tables."""
+    year = int(fiscal_year)
+    return f"""
+    budget_rollup AS (
+        SELECT b.property_id,
+            COUNT(DISTINCT b.budget_id) AS budgets,
+            SUM(CASE WHEN b.budget_status = 'Approved'
+                     THEN CASE WHEN lower(ga.account_type) = 'expenses'
+                               THEN bm.budget_amount ELSE 0 END ELSE 0 END) AS approved_amount,
+            SUM(CASE WHEN lower(ga.account_type) = 'expenses'
+                     THEN bm.budget_amount ELSE 0 END) AS total_amount,
             CASE
-                WHEN MAX(CASE WHEN budget_status = 'In review' THEN 1 ELSE 0 END) = 1 THEN 'In review'
-                WHEN MAX(CASE WHEN budget_status = 'Draft' THEN 1 ELSE 0 END) = 1 THEN 'Draft'
-                WHEN MAX(CASE WHEN budget_status = 'Rejected' THEN 1 ELSE 0 END) = 1 THEN 'Rejected'
-                WHEN MAX(CASE WHEN budget_status = 'Approved' THEN 1 ELSE 0 END) = 1 THEN 'Approved'
+                WHEN MAX(CASE WHEN b.budget_status = 'In review' THEN 1 ELSE 0 END) = 1 THEN 'In review'
+                WHEN MAX(CASE WHEN b.budget_status = 'Draft' THEN 1 ELSE 0 END) = 1 THEN 'Draft'
+                WHEN MAX(CASE WHEN b.budget_status = 'Rejected' THEN 1 ELSE 0 END) = 1 THEN 'Rejected'
+                WHEN MAX(CASE WHEN b.budget_status = 'Approved' THEN 1 ELSE 0 END) = 1 THEN 'Approved'
                 ELSE 'No budget' END AS status
-        FROM {CATALOG_SCHEMA}.budgets
-        WHERE fiscal_year = {int(fiscal_year)}
-        GROUP BY property_id
-    ),
+        FROM {BUDGET_TABLE} b
+        LEFT JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        LEFT JOIN {SUB_ACCOUNT_TABLE} sa ON li.gl_sub_account_id = sa.gl_sub_account_id
+        LEFT JOIN {GL_ACCOUNT_TABLE} ga ON sa.gl_account_id = ga.gl_account_id
+        LEFT JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
+        WHERE b.fiscal_year = {year}
+        GROUP BY b.property_id
+    )
+    """
+
+
+def get_properties(fiscal_year=2026):
+    year = int(fiscal_year)
+    query = f"""
+    WITH {_budget_rollup_cte(year)},
     actual_rollup AS (
         SELECT x.property_id, SUM(x.actual_amount) AS actual_amount
         FROM {CATALOG_SCHEMA}.budget_actuals x
-        INNER JOIN {CATALOG_SCHEMA}.budgets b ON x.budget_id = b.budget_id
-        WHERE b.fiscal_year = {int(fiscal_year)}
-          AND b.budget_status = 'Approved'
+        WHERE year(x.period_start) = {year}
         GROUP BY x.property_id
     ),
     forecast_rollup AS (
         SELECT f.property_id, SUM(f.forecast_year_end) AS forecast_year_end
         FROM {CATALOG_SCHEMA}.budget_forecasts f
-        INNER JOIN {CATALOG_SCHEMA}.budgets b ON f.budget_id = b.budget_id
-        WHERE b.fiscal_year = {int(fiscal_year)}
-          AND f.fiscal_year = {int(fiscal_year)}
-          AND b.budget_status = 'Approved'
+        WHERE f.fiscal_year = {year}
         GROUP BY f.property_id
     ),
     approval_latest AS (
@@ -44,8 +64,7 @@ def get_properties(fiscal_year=2026):
     SELECT p.property_id, p.property_name AS name, p.property_type AS kind,
         CONCAT(p.city, ', ', p.state) AS city,
         COALESCE(b.status, 'No budget') AS status, COALESCE(b.budgets, 0) AS budgets,
-        COALESCE(b.owner, '—') AS owner,
-        COALESCE(b.approved_amount, 0) AS approved_amount,
+        '—' AS owner, COALESCE(b.approved_amount, 0) AS approved_amount,
         CASE WHEN COALESCE(b.status, 'No budget') = 'Approved'
              THEN COALESCE(b.approved_amount, 0) ELSE COALESCE(b.total_amount, 0) END AS amount,
         CASE WHEN COALESCE(b.approved_amount, 0) > 0
@@ -55,12 +74,12 @@ def get_properties(fiscal_year=2026):
         COALESCE(a.actual_amount, 0) AS actual_amount,
         COALESCE(al.comments, CASE WHEN b.property_id IS NULL THEN 'No FY budget yet'
              ELSE CONCAT('Budget status: ', b.status) END) AS detail
-    FROM {CATALOG_SCHEMA}.properties p
+    FROM {PROPERTY_TABLE} p
     LEFT JOIN budget_rollup b ON p.property_id = b.property_id
     LEFT JOIN actual_rollup a ON p.property_id = a.property_id
     LEFT JOIN forecast_rollup f ON p.property_id = f.property_id
     LEFT JOIN approval_latest al ON p.property_id = al.property_id
-    WHERE p.fiscal_year = {int(fiscal_year)}
+    WHERE p.fiscal_year = {year}
     ORDER BY p.property_name
     """
     rows = query_rows(query)
@@ -80,43 +99,30 @@ def get_property_directory():
 
 
 def get_property_kpis(fiscal_year=2026):
-    """Calculate property KPIs from the selected fiscal year's Delta tables."""
+    year = int(fiscal_year)
     query = f"""
-    WITH b AS (
-        SELECT SUM(CASE WHEN budget_status = 'Approved' THEN budget_amount ELSE 0 END) AS approved_budget
-        FROM {CATALOG_SCHEMA}.budgets
-        WHERE fiscal_year = {int(fiscal_year)}
-    ),
+    WITH {_budget_rollup_cte(year)},
+    b AS (SELECT SUM(approved_amount) AS approved_budget FROM budget_rollup),
     a AS (
-        SELECT SUM(x.actual_amount) AS actual_spend
-        FROM {CATALOG_SCHEMA}.budget_actuals x
-        INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
-        WHERE y.fiscal_year = {int(fiscal_year)}
-          AND y.budget_status = 'Approved'
+        SELECT SUM(actual_amount) AS actual_spend
+        FROM {CATALOG_SCHEMA}.budget_actuals
+        WHERE year(period_start) = {year}
     ),
     f AS (
-        SELECT SUM(x.forecast_year_end) AS forecast_year_end
-        FROM {CATALOG_SCHEMA}.budget_forecasts x
-        INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
-        WHERE x.fiscal_year = {int(fiscal_year)}
-          AND y.fiscal_year = {int(fiscal_year)}
-          AND y.budget_status = 'Approved'
+        SELECT SUM(forecast_year_end) AS forecast_year_end
+        FROM {CATALOG_SCHEMA}.budget_forecasts WHERE fiscal_year = {year}
     ),
     approvals AS (
-        SELECT COUNT(DISTINCT a.approval_id) AS pending_approvals
-        FROM {CATALOG_SCHEMA}.budget_approvals a
-        INNER JOIN {CATALOG_SCHEMA}.budgets b ON a.budget_id = b.budget_id
-        WHERE b.fiscal_year = {int(fiscal_year)}
-          AND a.approval_status = 'In review'
+        SELECT COUNT(DISTINCT approval_id) AS pending_approvals
+        FROM {CATALOG_SCHEMA}.budget_approvals
+        WHERE approval_status = 'In review'
     ),
     alerts AS (
-        SELECT COUNT(DISTINCT x.budget_id) AS open_alerts
-        FROM {CATALOG_SCHEMA}.budget_forecasts x
-        INNER JOIN {CATALOG_SCHEMA}.budgets y ON x.budget_id = y.budget_id
-        WHERE x.fiscal_year = {int(fiscal_year)}
-          AND y.fiscal_year = {int(fiscal_year)}
-          AND y.budget_status = 'Approved'
-          AND x.forecast_year_end > y.budget_amount
+        SELECT COUNT(DISTINCT f.property_id) AS open_alerts
+        FROM {CATALOG_SCHEMA}.budget_forecasts f
+        LEFT JOIN budget_rollup b ON f.property_id = b.property_id
+        WHERE f.fiscal_year = {year}
+          AND f.forecast_year_end > COALESCE(b.approved_amount, 0)
     )
     SELECT COALESCE(b.approved_budget, 0) AS approved_budget,
         COALESCE(a.actual_spend, 0) AS actual_spend,
@@ -134,37 +140,32 @@ def get_property_kpis(fiscal_year=2026):
     }
 
 
-
 def get_property_budget_context(property_id, fiscal_year=2026):
-    """Return the selected property's profile and recent budget history."""
-    from database.databricks_connection import query_rows
-
+    """Return property profile and budget history using the GL budget tables."""
     try:
         property_key = int(property_id)
+        year = int(fiscal_year)
     except (TypeError, ValueError):
         return None
     property_rows = query_rows(
-        f"SELECT * FROM {CATALOG_SCHEMA}.properties "
-        f"WHERE property_id = {property_key} AND fiscal_year = {int(fiscal_year)} LIMIT 1"
+        f"SELECT * FROM {PROPERTY_TABLE} "
+        f"WHERE property_id = {property_key} AND fiscal_year = {year} LIMIT 1"
     )
     if not property_rows:
         return None
-    profile = property_rows[0]
-    budgets = query_rows(
-        f"SELECT * FROM {CATALOG_SCHEMA}.budgets "
-        f"WHERE property_id = {property_key} AND fiscal_year IN ({int(fiscal_year)-1}, {int(fiscal_year)}) "
-        "ORDER BY fiscal_year DESC, budget_id DESC"
-    )
+    from services.budget_service import get_budget_planning_records
+    budgets = [
+        dict(row) for row in get_budget_planning_records(year - 1) + get_budget_planning_records(year)
+        if int(row.get("property_id") or 0) == property_key
+    ]
     approved_previous = sum(
         float(row.get("budget_amount") or 0) for row in budgets
-        if int(row.get("fiscal_year") or 0) == int(fiscal_year)-1
+        if int(row.get("fiscal_year") or 0) == year - 1
         and str(row.get("budget_status") or "").casefold() == "approved"
     )
-    current_budgets = [
-        row for row in budgets if int(row.get("fiscal_year") or 0) == int(fiscal_year)
-    ]
+    current_budgets = [row for row in budgets if int(row.get("fiscal_year") or 0) == year]
     return {
-        "profile": profile,
+        "profile": property_rows[0],
         "approved_previous": approved_previous,
         "current_budgets": current_budgets,
         "budgets": budgets,
