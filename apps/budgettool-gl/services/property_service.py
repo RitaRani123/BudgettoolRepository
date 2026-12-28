@@ -74,22 +74,10 @@ def get_properties(fiscal_year=2026):
 
 
 def get_property_directory():
-    """Return the current property list independently of budget-year activity."""
-    query = f"""
-    SELECT
-        property_id,
-        MAX_BY(property_name, fiscal_year) AS name,
-        MAX_BY(property_type, fiscal_year) AS kind,
-        CONCAT(
-            COALESCE(MAX_BY(city, fiscal_year), ''),
-            CASE WHEN MAX_BY(state, fiscal_year) IS NOT NULL
-                 THEN CONCAT(', ', MAX_BY(state, fiscal_year)) ELSE '' END
-        ) AS city
-    FROM {CATALOG_SCHEMA}.properties
-    GROUP BY property_id
-    ORDER BY name
-    """
-    return query_rows(query)
+    """Read the shared property master; do not create a second properties table."""
+    from services.gl_service import get_property_directory as get_gl_property_directory
+    return get_gl_property_directory()
+
 
 def get_property_kpis(fiscal_year=2026):
     """Calculate property KPIs from the selected fiscal year's Delta tables."""
