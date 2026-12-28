@@ -208,13 +208,32 @@ def _overview(property_id, year, profile, budgets, actuals, forecasts):
                          style={"fontSize":"8px","color":MUTED})
             ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%","minHeight":"370px","overflow":"hidden"}),lg=8),
             dbc.Col(dbc.Card(dbc.CardBody([
-                html.Div("Where it stands",style={"fontWeight":"750","fontSize":"12px","color":BLUE,"marginBottom":"10px"}),
-                dbc.Badge("● "+str(profile.get("current_status") or "Active"),color="success",className="mb-2"),
-                html.Div("Approved budget: "+_money(approved),style={"fontSize":"10px","marginBottom":"7px"}),
-                html.Div("Actual variance: "+_money(actual-approved),style={"fontSize":"10px","marginBottom":"7px"}),
-                html.Div("Committed: Not available in current schema",style={"fontSize":"9px","color":MUTED}),
-                html.Div("Utilization: "+(f"{actual/approved*100:.1f}%" if approved else "—"),style={"fontSize":"10px","marginTop":"8px"})
-            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%","minHeight":"370px"}),lg=4),
+                html.Div("Where it stands",style={"fontWeight":"750","fontSize":"14px","color":BLUE,"marginBottom":"14px"}),
+                html.Div("BUDGET STAGE",style={"fontSize":"10px","fontWeight":"750","letterSpacing":".6px","color":MUTED,"marginBottom":"7px"}),
+                dbc.Badge("● "+str(profile.get("current_status") or "Approved"),color="success",
+                          style={"fontSize":"11px","padding":"6px 10px","borderRadius":"16px","marginBottom":"6px"}),
+                html.Div("→ Approved: track actuals",style={"fontSize":"11px","color":MUTED,"marginTop":"3px","marginBottom":"12px"}),
+                dbc.Button("View budgets",id="property-view-budgets",color="light",outline=True,size="sm",
+                           className="w-100",style={"fontSize":"11px","fontWeight":"600","borderColor":BLUE,
+                                                    "color":BLUE,"borderRadius":"18px","marginBottom":"12px"}),
+                html.Div([
+                    html.Span("Variance to date",style={"fontSize":"11px","color":MUTED}),
+                    html.Span(_money(actual-approved),style={"fontSize":"12px","fontWeight":"650","color":"#263849"})
+                ],style={"display":"flex","justifyContent":"space-between","alignItems":"center",
+                         "padding":"9px 0","borderTop":"1px solid #edf0f3"}),
+                html.Div([
+                    html.Span("Committed",style={"fontSize":"11px","color":MUTED}),
+                    html.Span("Not recorded",style={"fontSize":"11px","fontWeight":"600","color":"#263849"})
+                ],style={"display":"flex","justifyContent":"space-between","alignItems":"center",
+                         "padding":"9px 0","borderTop":"1px solid #edf0f3"}),
+                html.Div([
+                    html.Span("Utilization",style={"fontSize":"11px","color":MUTED}),
+                    html.Span(f"{actual/approved*100:.1f}%" if approved else "—",
+                              style={"fontSize":"12px","fontWeight":"700","color":"#263849"})
+                ],style={"display":"flex","justifyContent":"space-between","alignItems":"center",
+                         "padding":"9px 0","borderTop":"1px solid #edf0f3"})
+            ],style={"padding":"15px 16px"}),style={"border":"1px solid "+BORDER,"borderRadius":"9px",
+                                                   "height":"100%","minHeight":"370px"}),lg=4),
         ],className="g-3 mb-4",style={"alignItems":"stretch","marginBottom":"22px"}),
         dbc.Row([
             dbc.Col(dbc.Card(dbc.CardBody([
@@ -438,6 +457,16 @@ def layout(property_id):
 
 
 def register_callbacks(app):
+    @app.callback(
+        Output("property-workspace-tabs","active_tab"),
+        Input("property-view-budgets","n_clicks"),
+        prevent_initial_call=True,
+    )
+    def open_property_budgets(clicks):
+        if not clicks:
+            raise PreventUpdate
+        return "property-tab-budgets"
+
     @app.callback(
         Output("property-assistant-panel","style"),
         Input("property-assistant-open","n_clicks"),
