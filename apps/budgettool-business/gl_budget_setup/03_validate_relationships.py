@@ -5,7 +5,7 @@
 # COMMAND ----------
 spark.sql("USE CATALOG budget_catalog")
 spark.sql("USE SCHEMA budget_gl_schema")
-for name in ["gl_accounts","gl_sub_accounts","chart_of_accounts",
+for name in ["properties","gl_accounts","gl_sub_accounts","chart_of_accounts",
              "budgets","budget_line_items","budget_months"]:
     print(name, spark.table(name).count())
 
@@ -31,7 +31,7 @@ SELECT p.property_name, b.budget_id, b.fiscal_year, b.budget_status,
        bli.budget_line_item_id, bli.line_description,
        bm.month_number, bm.month_name, bm.budget_amount
 FROM budget_catalog.budget_gl_schema.budgets b
-JOIN budget_catalog.budget_schema.properties p ON p.property_id=b.property_id
+JOIN budget_catalog.budget_gl_schema.properties p ON p.property_id=b.property_id
 JOIN budget_catalog.budget_gl_schema.budget_line_items bli ON bli.budget_id=b.budget_id
 JOIN budget_catalog.budget_gl_schema.gl_sub_accounts gs ON gs.gl_sub_account_id=bli.gl_sub_account_id
 JOIN budget_catalog.budget_gl_schema.gl_accounts ga ON ga.gl_account_id=gs.gl_account_id
