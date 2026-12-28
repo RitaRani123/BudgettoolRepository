@@ -124,6 +124,7 @@ def layout(approved_view=False):
         dcc.Store(id="approved-budget-view-store", data=None),
         dcc.Store(id="new-budget-draft-store", data=None),
         html.Div(id="approved-budget-view-banner", style={"padding": "0 14px"}),
+        html.Div(id="new-budget-message", style={"padding": "8px 14px 0"}),
         # Compact horizontal scope filters matching the supplied reference.
         html.Div([
             html.Div([
@@ -575,7 +576,6 @@ def layout(approved_view=False):
                              style={"display": "none", "background": "white", "border": f"1px solid {BORDER}", "borderRadius": "12px", "padding": "12px", "boxShadow": "0 2px 8px rgba(20,45,65,0.06)", "minWidth": "0", "overflow": "hidden"}),
                 ], style={"display": "grid", "gridTemplateColumns": "minmax(0, 0.82fr) minmax(0, 1.18fr)", "gap": "20px", "alignItems": "start"}),
             ], style={"marginBottom": "12px"}),
-            html.Div(id="new-budget-message"),
             dcc.Input(id="new-budget-owner-fallback", type="text", value="", style={"display": "none"}),
 
         ], style={"padding": "12px 14px", "maxWidth": "1600px", "margin": "0 auto"}),
