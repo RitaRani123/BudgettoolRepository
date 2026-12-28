@@ -94,16 +94,12 @@ def _load_context(property_id, year):
 
 
 def _overview(property_id, year, profile, budgets, actuals, forecasts):
+    pid = _sql_id(property_id)
     approved = sum(float(r.get("budget_amount") or 0) for r in budgets if str(r.get("budget_status") or "").lower() == "approved")
     actual = sum(float(r.get("actual_amount") or 0) for r in actuals)
     forecast = sum(float(r.get("forecast_year_end") or 0) for r in forecasts)
     available = approved - actual
-    kpis = dbc.Row([
-        dbc.Col(_card("Approved budget", _money(approved), f"FY{year} approved"), md=3),
-        dbc.Col(_card("Spent to date", _money(actual), f"{(actual / approved * 100):.1f}% used" if approved else "No approved budget"), md=3),
-        dbc.Col(_card("Available", _money(available), "Approved less recorded actuals"), md=3),
-        dbc.Col(_card("Year-end forecast", _money(forecast), f"{(forecast-approved):+,.0f} vs approved" if approved else "No approved baseline"), md=3),
-    ], className="g-2 mb-3")
+
     monthly = {m: 0.0 for m in range(1, 13)}
     for row in actuals:
         p = row.get("period_start")
@@ -113,33 +109,126 @@ def _overview(property_id, year, profile, budgets, actuals, forecasts):
         except Exception:
             pass
     fig = go.Figure()
-    fig.add_bar(name="Budget", x=[calendar.month_abbr[m] for m in range(1,13)],
-                y=[approved/12]*12, marker_color="#8aa6bd")
-    fig.add_bar(name="Actual", x=[calendar.month_abbr[m] for m in range(1,13)],
-                y=[monthly[m] for m in range(1,13)], marker_color="#2878a8")
-    fig.add_bar(name="Forecast", x=[calendar.month_abbr[m] for m in range(1,13)],
-                y=[forecast/12]*12, marker_color="#e0a64b")
-    fig.update_layout(barmode="group", height=280, margin={"l":45,"r":12,"t":12,"b":35},
-        paper_bgcolor="white", plot_bgcolor="white", legend={"orientation":"h","y":1.12,"x":0},
-        yaxis={"tickprefix":"$","gridcolor":"#edf1f5"}, font={"size":10,"color":"#425466"})
-    info = [{"field": k.replace("_"," ").title(), "value": v} for k,v in profile.items()
-            if k not in ("property_id","fiscal_year") and v is not None]
-    return html.Div([
-        kpis,
-        dbc.Card(dbc.CardBody([
-            html.Div("Budget vs actual by month", style={"fontWeight":"750","fontSize":"12px","color":BLUE}),
-            dcc.Graph(figure=fig, config={"displayModeBar":False}, responsive=True),
-            html.Div("Budget and forecast bars are annual totals divided evenly by 12; actuals use recorded monthly transactions.",
-                     style={"fontSize":"9px","color":MUTED})
-        ]), className="mb-3", style={"border":"1px solid "+BORDER,"borderRadius":"9px"}),
-        dbc.Card(dbc.CardBody([
-            html.Div("Property information", style={"fontWeight":"750","fontSize":"12px","color":BLUE,"marginBottom":"8px"}),
-            dbc.Row([dbc.Col([html.Div(x["field"],style={"fontSize":"8px","color":MUTED,"textTransform":"uppercase"}),
-                              html.Div(str(x["value"]),style={"fontSize":"10px","fontWeight":"650","color":"#263849"})],
-                             md=3, className="mb-2") for x in info])
-        ]), style={"border":"1px solid "+BORDER,"borderRadius":"9px"})
-    ])
+    months = [calendar.month_abbr[m] for m in range(1, 13)]
+    fig.add_bar(name="Budget", x=months, y=[approved/12]*12, marker_color="#cbd8e2")
+    fig.add_bar(name="Actual", x=months, y=[monthly[m] for m in range(1, 13)], marker_color="#2878a8")
+    fig.add_scatter(name="Forecast", x=months, y=[forecast/12]*12, mode="lines+markers",
+                    line={"color":"#e0a64b","dash":"dot","width":2}, marker={"size":5})
+    fig.update_layout(barmode="group", height=260, margin={"l":42,"r":10,"t":8,"b":32},
+        paper_bgcolor="white", plot_bgcolor="white", legend={"orientation":"h","y":-0.18,"x":0.35},
+        yaxis={"tickprefix":"$","gridcolor":"#edf1f5"}, font={"size":9,"color":"#425466"})
 
+    expense_lines = _query(
+        f"SELECT category, SUM(amount) AS category_budget, COUNT(*) AS line_count "
+        f"FROM {SCHEMA}.budget_expense_lines WHERE property_id={pid} AND budget_id IN "
+        f"(SELECT budget_id FROM {SCHEMA}.budgets WHERE fiscal_year={int(year)} AND lower(budget_status)='approved') "
+        f"GROUP BY category ORDER BY category_budget DESC"
+    )
+    if not expense_lines:
+        expense_lines = _query(
+            f"SELECT category, SUM(amount) AS category_budget, COUNT(*) AS line_count "
+            f"FROM {SCHEMA}.budget_expense_lines WHERE property_id={pid} AND budget_id IN "
+            f"(SELECT budget_id FROM {SCHEMA}.budgets WHERE fiscal_year={int(year)}) "
+            f"GROUP BY category ORDER BY category_budget DESC"
+        )
+    categories = [str(r.get("category") or "Uncategorized") for r in expense_lines]
+    category_values = [float(r.get("category_budget") or 0) for r in expense_lines]
+    if category_values and sum(category_values) > 0:
+        pie = go.Figure(go.Pie(labels=categories, values=category_values, hole=.58,
+                               textinfo="none", hovertemplate="%{label}<br>$%{value:,.2f}<extra></extra>"))
+        pie.update_layout(height=230, margin={"l":5,"r":5,"t":5,"b":5}, showlegend=True,
+                          legend={"font":{"size":8},"orientation":"v","x":1.02,"y":.5},
+                          paper_bgcolor="white", font={"size":9,"color":"#425466"})
+        category_content = dcc.Graph(figure=pie, config={"displayModeBar":False}, responsive=True)
+    else:
+        category_content = dbc.Alert("No approved expense-line categories are available yet. Add budget expense lines to populate this chart.", color="light", style={"fontSize":"9px"})
+
+    # Category-level forecast values are not stored in the current forecast schema.
+    # Show budget-level forecast variances where available instead of inventing category forecasts.
+    overrun_rows = []
+    for b in budgets:
+        bid = b.get("budget_id")
+        if str(b.get("budget_status") or "").lower() != "approved":
+            continue
+        base = float(b.get("budget_amount") or 0)
+        matching = [f for f in forecasts if str(f.get("budget_id")) == str(bid)]
+        forecast_value = sum(float(f.get("forecast_year_end") or 0) for f in matching)
+        if matching:
+            overrun_rows.append({"label": "Budget " + str(bid), "variance": forecast_value-base,
+                                 "budget": base, "forecast": forecast_value})
+    overrun_rows.sort(key=lambda r: r["variance"], reverse=True)
+    if overrun_rows:
+        overrun_content = html.Div([
+            html.Div([
+                html.Div(r["label"],style={"fontSize":"9px","color":"#657587"}),
+                html.Div(f"{'↑' if r['variance']>0 else '↓'} {_money(abs(r['variance']))} ({(r['variance']/r['budget']*100):+.1f}%)",
+                         style={"fontSize":"9px","fontWeight":"700","color":"#b34b4b" if r["variance"]>0 else "#3d7a56"})
+            ],style={"display":"flex","justifyContent":"space-between","gap":"8px","padding":"9px 0","borderBottom":"1px solid #edf0f3"})
+            for r in overrun_rows[:5]
+        ])
+    else:
+        overall_variance = forecast-approved
+        overrun_content = html.Div([
+            html.Div("Property forecast vs approved budget",style={"fontSize":"9px","color":MUTED}),
+            html.Div(f"{'↑' if overall_variance>0 else '↓'} {_money(abs(overall_variance))} ({(overall_variance/approved*100):+.1f}%)" if approved else "No approved baseline",
+                     style={"fontSize":"17px","fontWeight":"800","color":"#b34b4b" if overall_variance>0 else "#3d7a56","marginTop":"8px"}),
+            html.Div("Category-level forecasts are not stored in the current data model.",style={"fontSize":"8px","color":MUTED,"marginTop":"8px"})
+        ])
+
+    highest_category = categories[0] if categories else None
+    category_note = f"Highest planned expense: {highest_category} ({_money(category_values[0])})." if highest_category else "No category-level expense plan has been entered."
+    forecast_variance = forecast-approved
+    insights = [
+        f"{profile.get('property_name') or 'This property'} has {_money(approved)} in approved budget and {_money(actual)} in recorded actual spend.",
+        f"Current year-end forecast is {_money(forecast)}; this is {'above' if forecast_variance>0 else 'below'} approved budget by {_money(abs(forecast_variance))}.",
+        category_note,
+    ]
+    discussion = dbc.Card(dbc.CardBody([
+        html.Div(f"Discussion on {profile.get('property_name') or 'this property'}",
+                 style={"fontSize":"12px","fontWeight":"800","color":BLUE,"marginBottom":"7px"}),
+        html.Div("Property budget discussion · FY"+str(year),style={"fontSize":"9px","color":MUTED,"marginBottom":"8px"}),
+        html.Ul([html.Li(item,style={"fontSize":"10px","color":"#425466","marginBottom":"5px"}) for item in insights],
+                style={"paddingLeft":"18px","marginBottom":"10px"}),
+        dbc.Button("Discuss with Budget Assistant",id="property-discussion-ask",size="sm",color="primary",outline=True),
+    ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%"})
+
+    return html.Div([
+        dbc.Row([
+            dbc.Col(_card("Approved budget",_money(approved),f"FY{year} approved"),md=3),
+            dbc.Col(_card("Spent to date",_money(actual),f"{actual/approved*100:.1f}% used" if approved else "No approved budget"),md=3),
+            dbc.Col(_card("Available",_money(available),"Approved less recorded actuals"),md=3),
+            dbc.Col(_card("Year-end forecast",_money(forecast),f"{forecast_variance:+,.0f} vs approved" if approved else "No approved baseline"),md=3),
+        ],className="g-2 mb-3"),
+        dbc.Row([
+            dbc.Col(dbc.Card(dbc.CardBody([
+                html.Div("Budget vs actual by month",style={"fontWeight":"750","fontSize":"12px","color":BLUE}),
+                dcc.Graph(figure=fig,config={"displayModeBar":False},responsive=True),
+                html.Div("Annual budget and forecast are evenly allocated across months; actuals use recorded monthly transactions.",
+                         style={"fontSize":"8px","color":MUTED})
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px"}),lg=8),
+            dbc.Col(dbc.Card(dbc.CardBody([
+                html.Div("Where it stands",style={"fontWeight":"750","fontSize":"12px","color":BLUE,"marginBottom":"10px"}),
+                dbc.Badge("● "+str(profile.get("current_status") or "Active"),color="success",className="mb-2"),
+                html.Div("Approved budget: "+_money(approved),style={"fontSize":"10px","marginBottom":"7px"}),
+                html.Div("Actual variance: "+_money(actual-approved),style={"fontSize":"10px","marginBottom":"7px"}),
+                html.Div("Committed: Not available in current schema",style={"fontSize":"9px","color":MUTED}),
+                html.Div("Utilization: "+(f"{actual/approved*100:.1f}%" if approved else "—"),style={"fontSize":"10px","marginTop":"8px"})
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px"}),lg=4),
+        ],className="g-3 mb-3"),
+        dbc.Row([
+            dbc.Col(dbc.Card(dbc.CardBody([
+                html.Div("Spend by category",style={"fontSize":"12px","fontWeight":"750","color":BLUE}),
+                html.Div("Share of approved expense-line budget",style={"fontSize":"8px","color":MUTED}),
+                category_content
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%"}),md=4),
+            dbc.Col(dbc.Card(dbc.CardBody([
+                html.Div("Biggest forecast overruns",style={"fontSize":"12px","fontWeight":"750","color":BLUE}),
+                html.Div("By budget vs approved",style={"fontSize":"8px","color":MUTED}),
+                overrun_content
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%"}),md=4),
+            dbc.Col(discussion,md=4),
+        ],className="g-3"),
+    ])
 
 def _budgets_tab(property_id, year, budgets, actuals, forecasts, approvals):
     pid = _sql_id(property_id)
@@ -263,33 +352,45 @@ def _settings_tab(property_id, year, profile):
 
 
 def _assistant_panel(property_id, property_name, year):
-    return dbc.Card([
-        dbc.CardHeader(html.Div([
-            html.Div([html.Span("✦",style={"background":"#e9e8ff","color":"#6557bf","borderRadius":"8px","padding":"6px 9px","marginRight":"8px"}),
-                      html.Span("Budget Assistant",style={"fontSize":"12px","fontWeight":"800"}),
-                      html.Div(f"Property · FY{year} · {property_name}",style={"fontSize":"9px","color":"#c6d7e5"})]),
-            html.Span("PROPERTY CONTEXT",style={"fontSize":"8px","color":"#d7e6f0","fontWeight":"700"})
-        ],style={"display":"flex","justifyContent":"space-between","alignItems":"center"}),style={"background":NAVY,"color":"white","padding":"10px 12px"}),
-        dbc.CardBody([
-            html.Div("Ask about this property's budget, actual spend, forecast, approvals or variance.",style={"fontSize":"10px","color":MUTED,"marginBottom":"8px"}),
-            html.Div(id="property-assistant-messages",children=[
-                html.Div(f"Hello! I can summarize {property_name} for FY{year}. Choose a question or type your own.",style={"background":"#f2f6fa","borderRadius":"8px","padding":"10px","fontSize":"10px"})
-            ],style={"maxHeight":"250px","overflowY":"auto","marginBottom":"8px"}),
-            dbc.Row([
-                dbc.Col(dbc.Button("Overview",id="property-assistant-overview",size="sm",color="light",outline=True,className="w-100"),md=3),
-                dbc.Col(dbc.Button("Over budget?",id="property-assistant-overbudget",size="sm",color="light",outline=True,className="w-100"),md=3),
-                dbc.Col(dbc.Button("Approvals",id="property-assistant-approvals",size="sm",color="light",outline=True,className="w-100"),md=3),
-                dbc.Col(dbc.Button("Forecast",id="property-assistant-forecast",size="sm",color="light",outline=True,className="w-100"),md=3),
-            ],className="g-1 mb-2"),
-            dbc.InputGroup([
-                dbc.Input(id="property-assistant-question",placeholder="Ask about property data...",type="text"),
-                dbc.Button("➤",id="property-assistant-send",color="primary")
-            ]),
-            html.Div("Answers use live property-scoped Unity Catalog records. This rule-based assistant is not connected to a generative AI/Genie endpoint yet.",
-                     style={"fontSize":"8px","color":MUTED,"marginTop":"6px"})
-        ],style={"padding":"10px 12px"})
-    ],style={"border":"1px solid "+BORDER,"borderRadius":"10px","overflow":"hidden"})
-
+    return html.Div([
+        dbc.Button([html.Span("✦",style={"marginRight":"6px"}),"Ask"],
+                   id="property-assistant-open",color="primary",size="sm",
+                   style={"position":"fixed","right":"18px","bottom":"18px","zIndex":1060,
+                          "borderRadius":"24px","padding":"10px 17px","fontWeight":"750",
+                          "boxShadow":"0 5px 18px rgba(20,45,70,.22)"}),
+        dbc.Card([
+            dbc.CardHeader(html.Div([
+                html.Div([html.Span("✦",style={"background":"#e9e8ff","color":"#6557bf","borderRadius":"8px","padding":"6px 9px","marginRight":"8px"}),
+                          html.Span("Budget Assistant",style={"fontSize":"12px","fontWeight":"800"}),
+                          html.Div(f"Property · FY{year} · {property_name}",style={"fontSize":"9px","color":"#c6d7e5"})]),
+                dbc.Button("×",id="property-assistant-close",color="link",className="text-white p-0",style={"fontSize":"20px","textDecoration":"none"})
+            ],style={"display":"flex","justifyContent":"space-between","alignItems":"center"}),
+            style={"background":NAVY,"color":"white","padding":"10px 12px"}),
+            dbc.CardBody([
+                html.Div("Ask about this property's budgets, actuals, forecast, approvals, reserves, fee schedule or operating metrics.",
+                         style={"fontSize":"10px","color":MUTED,"marginBottom":"8px"}),
+                html.Div(id="property-assistant-messages",children=[
+                    html.Div(f"Hello! I can help explore {property_name} for FY{year}. Ask a question below.",
+                             style={"background":"#f2f6fa","borderRadius":"8px","padding":"10px","fontSize":"10px"})
+                ],style={"maxHeight":"290px","overflowY":"auto","marginBottom":"8px"}),
+                dbc.Row([
+                    dbc.Col(dbc.Button("Overview",id="property-assistant-overview",size="sm",color="light",outline=True,className="w-100"),md=3),
+                    dbc.Col(dbc.Button("Over budget?",id="property-assistant-overbudget",size="sm",color="light",outline=True,className="w-100"),md=3),
+                    dbc.Col(dbc.Button("Approvals",id="property-assistant-approvals",size="sm",color="light",outline=True,className="w-100"),md=3),
+                    dbc.Col(dbc.Button("Forecast",id="property-assistant-forecast",size="sm",color="light",outline=True,className="w-100"),md=3),
+                ],className="g-1 mb-2"),
+                dbc.InputGroup([
+                    dbc.Input(id="property-assistant-question",placeholder="Ask about property data...",type="text"),
+                    dbc.Button("➤",id="property-assistant-send",color="primary")
+                ]),
+                html.Div("Answers are grounded in this property's Unity Catalog records. Questions outside available data are identified rather than guessed.",
+                         style={"fontSize":"8px","color":MUTED,"marginTop":"6px"})
+            ],style={"padding":"10px 12px"})
+        ],style={"position":"fixed","right":"14px","bottom":"66px","width":"min(410px, calc(100vw - 28px))",
+                 "zIndex":1055,"boxShadow":"0 8px 28px rgba(20,45,70,.2)","display":"none",
+                 "border":"1px solid "+BORDER,"borderRadius":"12px","overflow":"hidden"},
+          id="property-assistant-panel")
+    ])
 
 def layout(property_id):
     year=int(os.environ.get("BUDGET_FISCAL_YEAR","2026"))
@@ -341,6 +442,30 @@ def layout(property_id):
 
 
 def register_callbacks(app):
+    @app.callback(
+        Output("property-assistant-panel","style"),
+        Input("property-assistant-open","n_clicks"),
+        Input("property-assistant-close","n_clicks"),
+        State("property-assistant-panel","style"),
+        prevent_initial_call=True,
+    )
+    def toggle_property_assistant(open_clicks, close_clicks, current_style):
+        style=dict(current_style or {})
+        if ctx.triggered_id=="property-assistant-close":
+            style["display"]="none"
+        else:
+            style["display"]="block"
+        return style
+
+    @app.callback(
+        Output("property-assistant-question","value"),
+        Input("property-discussion-ask","n_clicks"),
+        prevent_initial_call=True,
+    )
+    def open_assistant_from_discussion(clicks):
+        if not clicks:
+            raise PreventUpdate
+        return "Discuss the latest budget position and risks for this property."
     @app.callback(
         Output("property-workspace-tab-content","children"),
         Input("property-workspace-tabs","active_tab"),
