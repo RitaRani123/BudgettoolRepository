@@ -40,6 +40,9 @@ register_reserves_callbacks(dash_app)
 from fee_schedule import register_callbacks as register_fee_schedule_callbacks
 register_fee_schedule_callbacks(dash_app)
 
+from property_detail import register_callbacks as register_property_detail_callbacks
+register_property_detail_callbacks(dash_app)
+
 
 from services.property_service import get_properties, get_property_kpis, STATUSES
 from services.budget_service import get_previous_property_budget_assistant, get_approved_property_budget
