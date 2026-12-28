@@ -166,7 +166,7 @@ property_layout = html.Div([
             html.Div([
                 html.Div([
                     html.Span("◉  Dashboard"),
-                    html.Span("⌄", className="dashboard-nav-arrow"),
+                    html.Span("⌄", className="dashboard-nav-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"}),
                 ], className="dashboard-nav-trigger", role="button", tabIndex=0),
                 html.Div([
                     html.Div("DASHBOARD", className="plan-nav-heading"),
@@ -175,7 +175,7 @@ property_layout = html.Div([
                 ], className="dashboard-nav-menu"),
             ], className="dashboard-nav-dropdown nav-current-dashboard"),
             html.Div([
-                html.Div([html.Span("▤  Plan"), html.Span("⌄", className="plan-nav-arrow")], className="plan-nav-trigger", role="button", tabIndex=0),
+                html.Div([html.Span("▤  Plan"), html.Span("⌄", className="plan-nav-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"})], className="plan-nav-trigger", role="button", tabIndex=0),
                 html.Div([
                     html.Div("PLAN", className="plan-nav-heading"),
                     dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"), refresh=True, className="plan-nav-link plan-nav-active"),
@@ -185,8 +185,8 @@ property_layout = html.Div([
                     dcc.Link("▦  Fee Schedule", href=get_relative_path("/fee-schedule"), className="plan-nav-link"),
                 ], className="plan-nav-menu"),
             ], className="plan-nav-dropdown"),
-            html.Span(["◩  Analyze ", html.Span("⌄", className="nav-static-arrow")], className="nav-pill-item"),
-            html.Span(["◇  Control ", html.Span("15", className="nav-count"), html.Span("⌄", className="nav-static-arrow")], className="nav-pill-item"),
+            html.Span(["◩  Analyze ", html.Span("⌄", className="nav-static-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"})], className="nav-pill-item"),
+            html.Span(["◇  Control ", html.Span("15", className="nav-count"), html.Span("⌄", className="nav-static-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"})], className="nav-pill-item"),
             html.Span(["⌕  Jump to…", html.Span("Ctrl K", className="nav-shortcut")], className="nav-pill-item"),
         ], className="nav-pill-container"),
         html.Div("◉  Workspace user", id="authenticated-user-name", style={"fontSize": "11px", "fontWeight": "600", "whiteSpace": "nowrap"}),
@@ -360,7 +360,7 @@ def existing_budgets_layout(search_query=""):
                     html.Div([
                         html.Div([
                             html.Span("◉  Dashboard"),
-                            html.Span("⌄", className="dashboard-nav-arrow"),
+                            html.Span("⌄", className="dashboard-nav-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"}),
                         ], className="dashboard-nav-trigger", role="button", tabIndex=0),
                         html.Div([
                             html.Div("DASHBOARD", className="plan-nav-heading"),
@@ -369,7 +369,7 @@ def existing_budgets_layout(search_query=""):
                         ], className="dashboard-nav-menu"),
                     ], className="dashboard-nav-dropdown nav-current-dashboard"),
                     html.Div([
-                        html.Div([html.Span("▤  Plan"), html.Span("⌄", className="plan-nav-arrow")], className="plan-nav-trigger", role="button", tabIndex=0),
+                        html.Div([html.Span("▤  Plan"), html.Span("⌄", className="plan-nav-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"})], className="plan-nav-trigger", role="button", tabIndex=0),
                         html.Div([
                             html.Div("PLAN", className="plan-nav-heading"),
                             dcc.Link("▣  Budget Planning", href=get_relative_path("/budget-planning"), refresh=True, className="plan-nav-link plan-nav-active"),
@@ -379,8 +379,8 @@ def existing_budgets_layout(search_query=""):
                             dcc.Link("▦  Fee Schedule", href=get_relative_path("/fee-schedule"), className="plan-nav-link"),
                         ], className="plan-nav-menu"),
                     ], className="plan-nav-dropdown"),
-                    html.Span(["◩  Analyze ", html.Span("⌄", className="nav-static-arrow")], className="nav-pill-item"),
-                    html.Span(["◇  Control ", html.Span("15", className="nav-count"), html.Span("⌄", className="nav-static-arrow")], className="nav-pill-item"),
+                    html.Span(["◩  Analyze ", html.Span("⌄", className="nav-static-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"})], className="nav-pill-item"),
+                    html.Span(["◇  Control ", html.Span("15", className="nav-count"), html.Span("⌄", className="nav-static-arrow", style={"display": "inline-flex", "alignItems": "center", "justifyContent": "center", "lineHeight": "1", "verticalAlign": "middle", "marginLeft": "2px"})], className="nav-pill-item"),
                     html.Span(["⌕  Jump to…", html.Span("Ctrl K", className="nav-shortcut")], className="nav-pill-item"),
                 ], className="nav-pill-container"),
                 html.Div("◉  " + _get_logged_in_username(), id="authenticated-user-name",
