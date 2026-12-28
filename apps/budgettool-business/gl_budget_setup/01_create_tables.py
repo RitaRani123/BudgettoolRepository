@@ -1,6 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Create isolated GL Budget schema
+# MAGIC # Create property-based GL Budget schema
+# MAGIC Properties are the entity master. Chart of Accounts is property-specific.
 # MAGIC Creates budget_catalog.budget_gl_schema without changing budget_schema.
 # COMMAND ----------
 catalog_name = "budget_catalog"
@@ -31,19 +32,10 @@ CREATE TABLE IF NOT EXISTS gl_sub_accounts (
 spark.sql("""
 CREATE TABLE IF NOT EXISTS chart_of_accounts (
   chart_of_accounts_id BIGINT NOT NULL,
+  property_id BIGINT NOT NULL,
   gl_account_id BIGINT NOT NULL,
-  super_entity_id BIGINT,
   chart_code STRING NOT NULL,
   chart_name STRING NOT NULL,
-  is_active BOOLEAN NOT NULL
-) USING DELTA
-""")
-spark.sql("""
-CREATE TABLE IF NOT EXISTS gl_entities (
-  gl_entity_id BIGINT NOT NULL,
-  super_entity_id BIGINT,
-  entity_name STRING NOT NULL,
-  entity_type STRING NOT NULL,
   is_active BOOLEAN NOT NULL
 ) USING DELTA
 """)
@@ -51,7 +43,6 @@ spark.sql("""
 CREATE TABLE IF NOT EXISTS budgets (
   budget_id BIGINT NOT NULL,
   property_id BIGINT NOT NULL,
-  gl_entity_id BIGINT NOT NULL,
   fiscal_year INT NOT NULL,
   budget_name STRING NOT NULL,
   budget_status STRING NOT NULL
