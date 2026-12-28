@@ -446,10 +446,11 @@ def register_callbacks(app):
         Output("property-assistant-panel","style"),
         Input("property-assistant-open","n_clicks"),
         Input("property-assistant-close","n_clicks"),
+        Input("property-discussion-ask","n_clicks"),
         State("property-assistant-panel","style"),
         prevent_initial_call=True,
     )
-    def toggle_property_assistant(open_clicks, close_clicks, current_style):
+    def toggle_property_assistant(open_clicks, close_clicks, discussion_clicks, current_style):
         style=dict(current_style or {})
         if ctx.triggered_id=="property-assistant-close":
             style["display"]="none"
@@ -538,16 +539,56 @@ def register_callbacks(app):
         q={"property-assistant-overview":"Give me an overview","property-assistant-overbudget":"Which properties are over budget?",
            "property-assistant-approvals":"What is waiting for approval?","property-assistant-forecast":"What is the forecast?"}.get(trigger,question or "")
         text=q.casefold()
-        if "approval" in text or "waiting" in text:
-            answer=f"{pending} approval record(s) are pending for {profile.get('property_name','this property')} in FY{year}. "+("Review the Budgets tab for approval history." if pending else "There are no pending approvals in the records returned.")
-        elif "forecast" in text:
-            answer=f"Year-end forecast is {_money(forecast)} against an approved budget of {_money(approved)}. Forecast variance: {_money(forecast-approved)}."
-        elif "over budget" in text or "variance" in text:
-            answer=(f"Recorded actual spend is {_money(spent)} against approved budget {_money(approved)}. "
-                    + (f"Actuals are {_money(spent-approved)} above approved." if approved and spent>approved else
-                       f"{_money(approved-spent)} remains before recorded actuals reach the approved budget." if approved else "No approved budget exists to compare."))
+        property_name=profile.get("property_name","this property")
+        expense_categories=_query(
+            f"SELECT category, SUM(amount) AS planned_amount FROM {SCHEMA}.budget_expense_lines "
+            f"WHERE property_id={pid} AND budget_id IN (SELECT budget_id FROM {SCHEMA}.budgets WHERE fiscal_year={year}) "
+            "GROUP BY category ORDER BY planned_amount DESC"
+        )
+        metric_rows=_query(f"SELECT * FROM {SCHEMA}.property_metrics WHERE property_id={pid} AND fiscal_year={year} LIMIT 1")
+        reserve_rows=_query(f"SELECT component_name,replacement_cost,funded_balance,useful_life_years,current_age_years FROM {SCHEMA}.reserve_components WHERE property_id={pid} AND fiscal_year={year}")
+        fee_rows=_query(f"SELECT unit_type_code,unit_type_name,number_of_units,proposed_monthly_without_reserves,proposed_monthly_reserves FROM {SCHEMA}.fee_schedule_unit_types WHERE property_id={pid} AND fiscal_year={year}")
+        trigger=ctx.triggered_id
+        q={"property-assistant-overview":"Give me an overview","property-assistant-overbudget":"Which properties are over budget?",
+           "property-assistant-approvals":"What is waiting for approval?","property-assistant-forecast":"What is the forecast?"}.get(trigger,question or "")
+        text=q.casefold()
+        if not q.strip():
+            answer="Please enter a question about this property's budget, spending, forecast, approvals, metrics, reserves or fee schedule."
+        elif any(word in text for word in ("approval","waiting","pending","approver")):
+            pending_rows=[r for r in approvals if str(r.get("approval_status") or "").casefold() in ("in review","pending","submitted")]
+            answer=f"{len(pending_rows)} approval record(s) are pending for {property_name} in FY{year}. "
+            answer += "; ".join(f"Budget {r.get('budget_id')}: {r.get('approval_status')} (approver: {r.get('approver_name') or 'not assigned'})" for r in pending_rows[:5]) if pending_rows else "There are no pending approvals in the records returned."
+        elif any(word in text for word in ("forecast","year end","year-end","projection")):
+            answer=f"Year-end forecast is {_money(forecast)} against approved budget {_money(approved)}. Forecast variance is {_money(forecast-approved)}. "
+            answer += "This is an overrun." if approved and forecast>approved else "The forecast is within the approved amount." if approved else "There is no approved budget baseline."
+        elif any(word in text for word in ("over budget","variance","overspend","overrun")):
+            answer=f"Recorded actual spend is {_money(spent)} against approved budget {_money(approved)}. "
+            answer += f"Actuals are {_money(spent-approved)} above approved." if approved and spent>approved else f"{_money(approved-spent)} remains before recorded actuals reach the approved budget." if approved else "No approved budget exists to compare."
+        elif any(word in text for word in ("category","categories","spend by","expense type")):
+            answer=("Expense-line plan by category: "+("; ".join(f"{r.get('category')}: {_money(r.get('planned_amount'))}" for r in expense_categories[:10]) if expense_categories else "no category-level expense lines are available.")+
+                    " These are planned expense-line amounts; the current actuals table does not store category, so actual spend cannot be reliably split by category.")
+        elif any(word in text for word in ("reserve","replacement","funded balance")):
+            total_replacement=sum(float(r.get("replacement_cost") or 0) for r in reserve_rows)
+            total_funded=sum(float(r.get("funded_balance") or 0) for r in reserve_rows)
+            answer=f"{len(reserve_rows)} reserve component(s) are recorded. Replacement cost totals {_money(total_replacement)} and funded balance totals {_money(total_funded)}."
+        elif any(word in text for word in ("fee","maintenance charge","unit type","recurring charge")):
+            answer=f"{len(fee_rows)} fee schedule unit type(s) are recorded for {property_name}. "
+            answer += "; ".join(f"{r.get('unit_type_name') or r.get('unit_type_code')}: {_money(r.get('proposed_monthly_without_reserves'))} monthly plus {_money(r.get('proposed_monthly_reserves'))} reserves" for r in fee_rows[:6]) if fee_rows else "No per-unit fee schedule rows were found for this property and year."
+        elif any(word in text for word in ("metric","occupancy","area","energy","maintenance request","lease renewal")):
+            if metric_rows:
+                m=metric_rows[0]
+                answer="Property metrics: "+", ".join(f"{k.replace('_',' ')} = {v}" for k,v in m.items() if k not in ("property_id","fiscal_year","updated_at") and v is not None)+"."
+            else:
+                answer="No property_metrics record was found for this property and fiscal year."
+        elif any(word in text for word in ("owner","manager","city","state","property info","property details")):
+            answer=f"Property details: type {profile.get('property_type') or 'not recorded'}, city {profile.get('city') or 'not recorded'}, state {profile.get('state') or 'not recorded'}, manager {profile.get('property_manager') or 'not recorded'}, status {profile.get('current_status') or 'not recorded'}."
+        elif any(word in text for word in ("actual","spent","spending","utilization","how much")):
+            answer=f"Recorded actual spend is {_money(spent)}. Approved budget is {_money(approved)}. Utilization is {spent/approved*100:.1f}%." if approved else f"Recorded actual spend is {_money(spent)}; no approved budget baseline exists."
+        elif any(word in text for word in ("budget","overview","summar")):
+            answer=f"{property_name} · FY{year}: {len(budgets)} budget record(s), approved budget {_money(approved)}, actual spend {_money(spent)}, year-end forecast {_money(forecast)}, and forecast variance {_money(forecast-approved)}."
         else:
-            answer=f"{profile.get('property_name','This property')} · FY{year}: {len(budgets)} budget record(s), approved budget {_money(approved)}, actual spend {_money(spent)}, and year-end forecast {_money(forecast)}."
+            answer=("I can answer questions grounded in the selected property's budget records, actuals, forecasts, approvals, expense categories, property metrics, reserves and fee schedule. "
+                    "I could not confidently map that question to one of those data areas. Try asking about one of them, or connect a Databricks Genie/model endpoint for broader natural-language reasoning.")
         messages=list(history) if isinstance(history,list) else []
         messages.extend([
             html.Div("You: "+str(q),style={"background":"#eaf1f8","borderRadius":"8px","padding":"8px 10px","fontSize":"9px","marginBottom":"6px"}),
