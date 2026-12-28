@@ -14,7 +14,7 @@ import os
 from urllib.parse import parse_qs
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, get_relative_path, strip_relative_path, no_update, dash_table
+from dash import Dash, Input, Output, State, ALL, MATCH, dcc, html, ctx, get_relative_path, strip_relative_path, no_update, dash_table
 from flask import request
 import dash_bootstrap_components as dbc
 
@@ -1313,6 +1313,58 @@ def lock_approved_budget_actions(data, search):
 def lock_approved_budget_fields(data):
     locked = bool(data and data.get("mode") == "approved")
     return (locked,) * 13
+
+@dash_app.callback(
+    Output({"type": "budget-line-gl-account", "kind": MATCH, "index": MATCH}, "options"),
+    Input("new-budget-property", "value"),
+    State({"type": "budget-line-gl-account", "kind": MATCH, "index": MATCH}, "id"),
+)
+def populate_gl_account_options(property_id, row_id):
+    """Load Revenue or Expense GL accounts for each New Budget line."""
+    if not property_id:
+        return []
+    from services.gl_service import get_gl_accounts
+    account_type = "Expenses" if row_id.get("kind") == "expense" else "Revenue"
+    rows = get_gl_accounts(account_type)
+    return [
+        {"label": f'{row.get("gl_account_number")} · {row.get("account_name")}',
+         "value": int(row["gl_account_id"])}
+        for row in rows
+    ]
+
+
+@dash_app.callback(
+    Output({"type": "budget-line-gl-sub-account", "kind": MATCH, "index": MATCH}, "options"),
+    Input({"type": "budget-line-gl-account", "kind": MATCH, "index": MATCH}, "value"),
+)
+def populate_gl_sub_account_options(gl_account_id):
+    if not gl_account_id:
+        return []
+    from services.gl_service import get_gl_sub_accounts
+    rows = get_gl_sub_accounts(gl_account_id)
+    return [
+        {"label": f'{row.get("sub_account_code")} · {row.get("sub_account_name")}',
+         "value": int(row["gl_sub_account_id"])}
+        for row in rows
+    ]
+
+
+@dash_app.callback(
+    Output({"type": "budget-line-chart-account", "kind": MATCH, "index": MATCH}, "options"),
+    Input("new-budget-property", "value"),
+    Input({"type": "budget-line-gl-account", "kind": MATCH, "index": MATCH}, "value"),
+)
+def populate_property_chart_options(property_id, gl_account_id):
+    if not property_id or not gl_account_id:
+        return []
+    from services.gl_service import get_property_chart_of_accounts
+    rows = get_property_chart_of_accounts(property_id, gl_account_id)
+    return [
+        {"label": f'{row.get("chart_code")} · {row.get("chart_name")}',
+         "value": int(row["chart_of_accounts_id"])}
+        for row in rows
+    ]
+
 
 @dash_app.callback(
     Output("app-url", "href"),
