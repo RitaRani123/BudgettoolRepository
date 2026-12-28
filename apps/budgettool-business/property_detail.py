@@ -136,7 +136,7 @@ def _overview(property_id, year, profile, budgets, actuals, forecasts):
     if category_values and sum(category_values) > 0:
         pie = go.Figure(go.Pie(labels=categories, values=category_values, hole=.58,
                                textinfo="none", hovertemplate="%{label}<br>$%{value:,.2f}<extra></extra>"))
-        pie.update_layout(height=230, margin={"l":5,"r":5,"t":5,"b":5}, showlegend=True,
+        pie.update_layout(height=220, margin={"l":5,"r":5,"t":5,"b":5}, showlegend=True,
                           legend={"font":{"size":8},"orientation":"v","x":1.02,"y":.5},
                           paper_bgcolor="white", font={"size":9,"color":"#425466"})
         category_content = dcc.Graph(figure=pie, config={"displayModeBar":False}, responsive=True)
@@ -190,7 +190,7 @@ def _overview(property_id, year, profile, budgets, actuals, forecasts):
         html.Ul([html.Li(item,style={"fontSize":"10px","color":"#425466","marginBottom":"5px"}) for item in insights],
                 style={"paddingLeft":"18px","marginBottom":"10px"}),
         dbc.Button("Discuss with Budget Assistant",id="property-discussion-ask",size="sm",color="primary",outline=True),
-    ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%"})
+    ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%","minHeight":"285px","overflow":"hidden"})
 
     return html.Div([
         dbc.Row([
@@ -202,10 +202,11 @@ def _overview(property_id, year, profile, budgets, actuals, forecasts):
         dbc.Row([
             dbc.Col(dbc.Card(dbc.CardBody([
                 html.Div("Budget vs actual by month",style={"fontWeight":"750","fontSize":"12px","color":BLUE}),
-                dcc.Graph(figure=fig,config={"displayModeBar":False},responsive=True),
+                dcc.Graph(figure=fig,config={"displayModeBar":False},responsive=True,
+                          style={"height":"300px","minHeight":"300px","width":"100%"}),
                 html.Div("Annual budget and forecast are evenly allocated across months; actuals use recorded monthly transactions.",
                          style={"fontSize":"8px","color":MUTED})
-            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px"}),lg=8),
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%","minHeight":"370px","overflow":"hidden"}),lg=8),
             dbc.Col(dbc.Card(dbc.CardBody([
                 html.Div("Where it stands",style={"fontWeight":"750","fontSize":"12px","color":BLUE,"marginBottom":"10px"}),
                 dbc.Badge("● "+str(profile.get("current_status") or "Active"),color="success",className="mb-2"),
@@ -213,21 +214,21 @@ def _overview(property_id, year, profile, budgets, actuals, forecasts):
                 html.Div("Actual variance: "+_money(actual-approved),style={"fontSize":"10px","marginBottom":"7px"}),
                 html.Div("Committed: Not available in current schema",style={"fontSize":"9px","color":MUTED}),
                 html.Div("Utilization: "+(f"{actual/approved*100:.1f}%" if approved else "—"),style={"fontSize":"10px","marginTop":"8px"})
-            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px"}),lg=4),
-        ],className="g-3 mb-3"),
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%","minHeight":"370px"}),lg=4),
+        ],className="g-3 mb-4",style={"alignItems":"stretch","marginBottom":"22px"}),
         dbc.Row([
             dbc.Col(dbc.Card(dbc.CardBody([
                 html.Div("Spend by category",style={"fontSize":"12px","fontWeight":"750","color":BLUE}),
                 html.Div("Share of approved expense-line budget",style={"fontSize":"8px","color":MUTED}),
-                category_content
-            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%"}),md=4),
+                html.Div(category_content,style={"height":"230px","overflow":"hidden"}),
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%","minHeight":"285px","overflow":"hidden"}),md=4),
             dbc.Col(dbc.Card(dbc.CardBody([
                 html.Div("Biggest forecast overruns",style={"fontSize":"12px","fontWeight":"750","color":BLUE}),
                 html.Div("By budget vs approved",style={"fontSize":"8px","color":MUTED}),
-                overrun_content
-            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%"}),md=4),
+                html.Div(overrun_content,style={"minHeight":"220px","overflow":"auto"}),
+            ]),style={"border":"1px solid "+BORDER,"borderRadius":"9px","height":"100%","minHeight":"285px","overflow":"hidden"}),md=4),
             dbc.Col(discussion,md=4),
-        ],className="g-3"),
+        ],className="g-3",style={"alignItems":"stretch","marginTop":"4px"}),
     ])
 
 def _budgets_tab(property_id, year, budgets, actuals, forecasts, approvals):
@@ -420,11 +421,6 @@ def layout(property_id):
                                style={"fontSize":"9px","color":"#d3e2ec"})]),
             dcc.Link("← Back to Properties",href=get_relative_path("/"),style={"color":"white","fontSize":"10px","textDecoration":"none","border":"1px solid #7895aa","borderRadius":"7px","padding":"7px 10px"})
         ],style={"background":"linear-gradient(105deg,#102f4b,#17496b)","color":"white","padding":"14px 18px","borderRadius":"10px","display":"flex","justifyContent":"space-between","alignItems":"center","gap":"10px","flexWrap":"wrap"}),
-        dbc.Row([
-            dbc.Col(_card("Approved budget",_money(approved),"Approved FY budget"),md=4),
-            dbc.Col(_card("Spent to date",_money(actual),f"{actual/approved*100:.1f}% used" if approved else "No approved budget"),md=4),
-            dbc.Col(_card("Year-end forecast",_money(forecast),"Current forecast total"),md=4),
-        ],className="g-2 my-2"),
         dbc.Tabs(id="property-workspace-tabs",active_tab="property-tab-overview",className="mb-3",children=[
             dbc.Tab(label="Overview",tab_id="property-tab-overview"),
             dbc.Tab(label="Budgets",tab_id="property-tab-budgets"),
@@ -437,7 +433,7 @@ def layout(property_id):
             dbc.Tab(label="Settings",tab_id="property-tab-settings"),
         ]),
         html.Div(id="property-workspace-tab-content",children=_overview(property_id,year,profile,budgets,actuals,forecasts)),
-        html.Div(_assistant_panel(property_id,name,year),style={"position":"fixed","right":"14px","bottom":"14px","width":"min(390px, calc(100vw - 28px))","zIndex":1050,"boxShadow":"0 8px 28px rgba(20,45,70,.2)"}),
+        _assistant_panel(property_id,name,year),
     ],style={"background":"#f4f7fa","minHeight":"100vh","padding":"10px 14px 100px","fontFamily":"Inter,Arial,sans-serif"})
 
 
