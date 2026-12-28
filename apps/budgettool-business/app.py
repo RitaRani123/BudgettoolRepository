@@ -1496,8 +1496,19 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
     import traceback
 
     try:
-        expense_rows = list(expense_rows or [])
-        revenue_rows = list(revenue_rows or [])
+        # Dash may serialize a single html.Tbody child as one component dict
+        # instead of a list. Normalize both shapes before appending/removing rows.
+        def normalize_children(value):
+            if value is None:
+                return []
+            if isinstance(value, list):
+                return list(value)
+            if isinstance(value, tuple):
+                return list(value)
+            return [value]
+
+        expense_rows = normalize_children(expense_rows)
+        revenue_rows = normalize_children(revenue_rows)
         action = ctx.triggered_id
 
         if approved_view and approved_view.get("mode") == "approved":
@@ -1656,11 +1667,44 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
             ), {"property_id": property_key, "scenario": "approved", "added": True}, no_update
 
         # Add buttons are handled directly; exactly one row is appended per click.
+        # Remove the initial empty-state placeholder regardless of whether Dash
+        # returns it as a component or a serialized component dictionary.
+        def is_empty_expense_row(row):
+            if isinstance(row, dict):
+                return row.get("props", {}).get("id") == "expense-empty-state"
+            return getattr(row, "id", None) == "expense-empty-state"
+
         if action == "add-expense-line":
-            if (expense_rows and isinstance(expense_rows[0], dict)
-                    and expense_rows[0].get("props", {}).get("id") == "expense-empty-state"):
-                expense_rows = []
-            return expense_rows + [line_row("expense", len(expense_rows))], no_update, "Added one expense row.", no_update, no_update
+            expense_rows = [row for row in expense_rows if not is_empty_expense_row(row)]
+            existing_indexes = []
+            def collect_expense_indexes(node):
+                if isinstance(node, dict):
+                    component_id = node.get("props", {}).get("id")
+                    if isinstance(component_id, dict) and component_id.get("type") == "budget-line-category" and component_id.get("kind") == "expense":
+                        if isinstance(component_id.get("index"), int):
+                            existing_indexes.append(component_id["index"])
+                    children = node.get("props", {}).get("children")
+                    if isinstance(children, (list, tuple)):
+                        for child in children:
+                            collect_expense_indexes(child)
+                    elif children is not None:
+                        collect_expense_indexes(children)
+                elif isinstance(node, (list, tuple)):
+                    for child in node:
+                        collect_expense_indexes(child)
+                else:
+                    component_id = getattr(node, "id", None)
+                    if isinstance(component_id, dict) and component_id.get("type") == "budget-line-category" and component_id.get("kind") == "expense":
+                        if isinstance(component_id.get("index"), int):
+                            existing_indexes.append(component_id["index"])
+                    children = getattr(node, "children", None)
+                    if children is not None:
+                        collect_expense_indexes(children)
+
+            collect_expense_indexes(expense_rows)
+            next_index = max(existing_indexes, default=-1) + 1
+            expense_rows.append(line_row("expense", next_index))
+            return expense_rows, no_update, f"Added expense line {next_index + 1}.", no_update, no_update
 
         if action == "add-revenue-line":
             return no_update, revenue_rows + [line_row("revenue", len(revenue_rows))], "Added one revenue row.", no_update, no_update
