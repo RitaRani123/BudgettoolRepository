@@ -459,7 +459,7 @@ def existing_budgets_layout(search_query=""):
                                 {"label": "Optimistic", "value": "Optimistic"},
                                 {"label": "Stretch", "value": "Stretch"},
                             ],
-                            value="Base", clearable=False, searchable=False,
+                            value="__ALL__", clearable=False, searchable=False,
                             style={"width": "165px", "fontSize": "10px"}),
                         dcc.Dropdown(id="budget-delivery-filter",
                             options=[{"label": x, "value": x} for x in sorted({str(r.get("delivery_centre") or "—") for r in records})],
