@@ -213,9 +213,12 @@ def _overview(property_id, year, profile, budgets, actuals, forecasts):
                 dbc.Badge("● "+str(profile.get("current_status") or "Approved"),color="success",
                           style={"fontSize":"11px","padding":"6px 10px","borderRadius":"16px","marginBottom":"6px"}),
                 html.Div("→ Approved: track actuals",style={"fontSize":"11px","color":MUTED,"marginTop":"3px","marginBottom":"12px"}),
-                dbc.Button("View budgets",id="property-view-budgets",color="light",outline=True,size="sm",
-                           className="w-100",style={"fontSize":"11px","fontWeight":"600","borderColor":BLUE,
-                                                    "color":BLUE,"borderRadius":"18px","marginBottom":"12px"}),
+                dcc.Link("View budgets",
+                         href=get_relative_path("/budget-planning")+f"?property_id={property_id}&fiscal_year={year}",
+                         className="btn btn-outline-primary btn-sm w-100",
+                         style={"fontSize":"11px","fontWeight":"600","borderColor":BLUE,
+                                "color":BLUE,"borderRadius":"18px","marginBottom":"12px",
+                                "textDecoration":"none"}),
                 html.Div([
                     html.Span("Variance to date",style={"fontSize":"11px","color":MUTED}),
                     html.Span(_money(actual-approved),style={"fontSize":"12px","fontWeight":"650","color":"#263849"})
@@ -457,16 +460,6 @@ def layout(property_id):
 
 
 def register_callbacks(app):
-    @app.callback(
-        Output("property-workspace-tabs","active_tab"),
-        Input("property-view-budgets","n_clicks"),
-        prevent_initial_call=True,
-    )
-    def open_property_budgets(clicks):
-        if not clicks:
-            raise PreventUpdate
-        return "property-tab-budgets"
-
     @app.callback(
         Output("property-assistant-panel","style"),
         Input("property-assistant-open","n_clicks"),
