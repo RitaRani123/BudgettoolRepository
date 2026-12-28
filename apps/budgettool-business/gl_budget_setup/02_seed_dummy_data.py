@@ -1,11 +1,21 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Seed related sample data
+# MAGIC # Seed property-specific Chart of Accounts sample data
 # MAGIC Assumes property IDs 101 and 102 already exist in budget_catalog.budget_schema.properties.
+# MAGIC Revenue and expense lines share budget_line_items. Properties replace the separate GL entity master.
 # MAGIC MERGE makes reruns idempotent for these sample IDs.
 # COMMAND ----------
 spark.sql("USE CATALOG budget_catalog")
 spark.sql("USE SCHEMA budget_gl_schema")
+
+# COMMAND ----------
+# Validate sample property IDs before creating dependent records.
+display(spark.sql("""
+SELECT property_id, property_name
+FROM budget_catalog.budget_schema.properties
+WHERE property_id IN (101, 102)
+ORDER BY property_id
+"""))
 
 # COMMAND ----------
 spark.sql("""
@@ -13,9 +23,10 @@ MERGE INTO gl_accounts t USING (
  SELECT * FROM VALUES
  (4001L,'4000','Rental Income','Revenue',true),
  (4002L,'4100','Other Income','Revenue',true),
- (5001L,'5100','Repairs & Maintenance','Expenses',true),
- (5002L,'5200','Utilities','Expenses',true),
- (5003L,'5300','Insurance','Expenses',true)
+ (5001L,'5000','Repairs & Maintenance','Expenses',true),
+ (5002L,'5100','Utilities','Expenses',true),
+ (5003L,'5200','Insurance','Expenses',true),
+ (5004L,'5300','Property Management Fees','Expenses',true)
  AS s(gl_account_id,gl_account_number,account_name,account_type,is_active)
 ) s ON t.gl_account_id=s.gl_account_id
 WHEN MATCHED THEN UPDATE SET *
@@ -24,40 +35,38 @@ WHEN NOT MATCHED THEN INSERT *
 spark.sql("""
 MERGE INTO gl_sub_accounts t USING (
  SELECT * FROM VALUES
- (11001L,4001L,'4000-01','Apartment Rental Income',true),
+ (11001L,4001L,'4000-01','Apartment Rent',true),
  (11002L,4001L,'4000-02','Parking Income',true),
  (12001L,4002L,'4100-01','Late Fee Income',true),
- (21001L,5001L,'5100-01','Plumbing Repairs',true),
- (21002L,5001L,'5100-02','Electrical Repairs',true),
- (22001L,5002L,'5200-01','Electricity',true),
- (22002L,5002L,'5200-02','Water',true),
- (23001L,5003L,'5300-01','Property Insurance',true)
+ (21001L,5001L,'5000-01','General Repairs',true),
+ (21002L,5001L,'5000-02','Plumbing Repairs',true),
+ (22001L,5002L,'5100-01','Electricity',true),
+ (22002L,5002L,'5100-02','Water',true),
+ (23001L,5003L,'5200-01','Property Insurance',true),
+ (24001L,5004L,'5300-01','Management Fees',true)
  AS s(gl_sub_account_id,gl_account_id,sub_account_code,sub_account_name,is_active)
 ) s ON t.gl_sub_account_id=s.gl_sub_account_id
 WHEN MATCHED THEN UPDATE SET *
 WHEN NOT MATCHED THEN INSERT *
 """)
-spark.sql("""
-MERGE INTO gl_entities t USING (
- SELECT * FROM VALUES
- (501L,10L,'Riverside Apartments Entity','Property',true),
- (502L,20L,'Sunset Apartments Entity','Property',true)
- AS s(gl_entity_id,super_entity_id,entity_name,entity_type,is_active)
-) s ON t.gl_entity_id=s.gl_entity_id
-WHEN MATCHED THEN UPDATE SET *
-WHEN NOT MATCHED THEN INSERT *
-""")
+
+# COMMAND ----------
+# Each property has its own Chart of Accounts mapping.
 spark.sql("""
 MERGE INTO chart_of_accounts t USING (
  SELECT * FROM VALUES
- (9001L,4001L,10L,'4000-RIV','Rental Income - Riverside',true),
- (9002L,4002L,10L,'4100-RIV','Other Income - Riverside',true),
- (9003L,5001L,10L,'5100-RIV','Repairs - Riverside',true),
- (9004L,5002L,10L,'5200-RIV','Utilities - Riverside',true),
- (9005L,5003L,10L,'5300-RIV','Insurance - Riverside',true),
- (9011L,4001L,20L,'4000-SUN','Rental Income - Sunset',true),
- (9012L,5001L,20L,'5100-SUN','Repairs - Sunset',true)
- AS s(chart_of_accounts_id,gl_account_id,super_entity_id,chart_code,chart_name,is_active)
+ (9001L,101L,4001L,'4000-RIV','Rental Income - Riverside',true),
+ (9002L,101L,4002L,'4100-RIV','Other Income - Riverside',true),
+ (9003L,101L,5001L,'5000-RIV','Repairs & Maintenance - Riverside',true),
+ (9004L,101L,5002L,'5100-RIV','Utilities - Riverside',true),
+ (9005L,101L,5003L,'5200-RIV','Insurance - Riverside',true),
+ (9006L,101L,5004L,'5300-RIV','Management Fees - Riverside',true),
+ (9011L,102L,4001L,'4000-SUN','Rental Income - Sunset',true),
+ (9012L,102L,4002L,'4100-SUN','Other Income - Sunset',true),
+ (9013L,102L,5001L,'5000-SUN','Repairs & Maintenance - Sunset',true),
+ (9014L,102L,5002L,'5100-SUN','Utilities - Sunset',true),
+ (9015L,102L,5004L,'5300-SUN','Management Fees - Sunset',true)
+ AS s(chart_of_accounts_id,property_id,gl_account_id,chart_code,chart_name,is_active)
 ) s ON t.chart_of_accounts_id=s.chart_of_accounts_id
 WHEN MATCHED THEN UPDATE SET *
 WHEN NOT MATCHED THEN INSERT *
@@ -67,9 +76,10 @@ WHEN NOT MATCHED THEN INSERT *
 spark.sql("""
 MERGE INTO budgets t USING (
  SELECT * FROM VALUES
- (1001L,101L,501L,2027,'Riverside FY2027 Operating Budget','Draft'),
- (1002L,102L,502L,2027,'Sunset FY2027 Operating Budget','Approved')
- AS s(budget_id,property_id,gl_entity_id,fiscal_year,budget_name,budget_status)
+ (1001L,101L,2027,'Riverside FY2027 Operating Budget','Draft'),
+ (1002L,102L,2027,'Sunset FY2027 Operating Budget','Approved'),
+ (1003L,101L,2026,'Riverside FY2026 Operating Budget','Approved')
+ AS s(budget_id,property_id,fiscal_year,budget_name,budget_status)
 ) s ON t.budget_id=s.budget_id
 WHEN MATCHED THEN UPDATE SET *
 WHEN NOT MATCHED THEN INSERT *
@@ -77,12 +87,15 @@ WHEN NOT MATCHED THEN INSERT *
 spark.sql("""
 MERGE INTO budget_line_items t USING (
  SELECT * FROM VALUES
- (2001L,1001L,11001L,9001L,'Apartment Rental Income',true),
+ (2001L,1001L,11001L,9001L,'Apartment Rent',true),
  (2002L,1001L,11002L,9001L,'Parking Income',true),
- (2003L,1001L,21001L,9003L,'Plumbing Repairs',true),
+ (2003L,1001L,21001L,9003L,'General Repairs',true),
  (2004L,1001L,22001L,9004L,'Electricity',true),
- (2005L,1002L,11001L,9011L,'Apartment Rental Income',true),
- (2006L,1002L,21001L,9012L,'Plumbing Repairs',true)
+ (2005L,1001L,23001L,9005L,'Property Insurance',true),
+ (2006L,1002L,11001L,9011L,'Retail Rental Income',true),
+ (2007L,1002L,21001L,9013L,'General Repairs',true),
+ (2008L,1002L,24001L,9015L,'Management Fees',true),
+ (2009L,1003L,11001L,9001L,'Apartment Rent',true)
  AS s(budget_line_item_id,budget_id,gl_sub_account_id,chart_of_accounts_id,line_description,is_active)
 ) s ON t.budget_line_item_id=s.budget_line_item_id
 WHEN MATCHED THEN UPDATE SET *
@@ -102,7 +115,8 @@ WITH months AS (
 annual AS (
  SELECT * FROM VALUES
  (2001L,144000.00),(2002L,12000.00),(2003L,12000.00),
- (2004L,12000.00),(2005L,96000.00),(2006L,24000.00)
+ (2004L,72000.00),(2005L,36000.00),(2006L,12000.00),
+ (2007L,24000.00),(2008L,18000.00),(2009L,132000.00)
  AS a(budget_line_item_id,annual_amount)
 )
 SELECT
@@ -119,4 +133,4 @@ ON t.budget_month_id=s.budget_month_id
 WHEN MATCHED THEN UPDATE SET *
 WHEN NOT MATCHED THEN INSERT *
 """)
-print("Sample data seeded.")
+print("Property-specific Chart of Accounts sample data seeded.")
