@@ -517,6 +517,7 @@ def register_callbacks(app):
     @app.callback(
         Output("property-assistant-messages","children"),
         Input("property-assistant-send","n_clicks"),
+        Input("property-assistant-question","n_submit"),
         Input("property-assistant-overview","n_clicks"),
         Input("property-assistant-overbudget","n_clicks"),
         Input("property-assistant-approvals","n_clicks"),
@@ -526,7 +527,7 @@ def register_callbacks(app):
         State("property-workspace-context","data"),
         prevent_initial_call=True,
     )
-    def answer_property_assistant(_send,_overview,_over,_approvals,_forecast,question,history,context):
+    def answer_property_assistant(_send,_submit,_overview,_over,_approvals,_forecast,question,history,context):
         if not context:
             raise PreventUpdate
         pid=_sql_id(context["property_id"]); year=int(context["fiscal_year"])
