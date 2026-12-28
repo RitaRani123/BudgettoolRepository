@@ -1389,13 +1389,17 @@ def populate_property_chart_options(property_id, gl_account_id):
     State("new-budget-filter-period", "value"),
     State("new-budget-filter-business-unit", "value"),
     State("new-budget-filter-property", "value"),
-    State({"type": "budget-line-category", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-gl-account", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-gl-sub-account", "kind": "expense", "index": ALL}, "value"),
+    State({"type": "budget-line-chart-account", "kind": "expense", "index": ALL}, "value"),
     State({"type": "budget-line-description", "kind": "expense", "index": ALL}, "value"),
     State({"type": "budget-line-qty", "kind": "expense", "index": ALL}, "value"),
     State({"type": "budget-line-unit-cost", "kind": "expense", "index": ALL}, "value"),
     State({"type": "budget-line-amount", "kind": "expense", "index": ALL}, "value"),
     State({"type": "budget-line-phasing", "kind": "expense", "index": ALL}, "value"),
-    State({"type": "budget-line-category", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-gl-account", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-gl-sub-account", "kind": "revenue", "index": ALL}, "value"),
+    State({"type": "budget-line-chart-account", "kind": "revenue", "index": ALL}, "value"),
     State({"type": "budget-line-description", "kind": "revenue", "index": ALL}, "value"),
     State({"type": "budget-line-qty", "kind": "revenue", "index": ALL}, "value"),
     State({"type": "budget-line-unit-cost", "kind": "revenue", "index": ALL}, "value"),
@@ -1410,43 +1414,41 @@ def save_new_budget(
     budget_period, assumptions, notes, cost_center, tier, property_type,
     management_contract_ref, owning_entity, scope_fiscal_year, scope_period,
     business_unit, scope_property,
-    exp_categories, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing,
-    rev_categories, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing,
+    exp_gl_accounts, exp_sub_accounts, exp_chart_accounts, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing,
+    rev_gl_accounts, rev_sub_accounts, rev_chart_accounts, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing,
     approved_view,
 ):
     from services.budget_service import save_budget
     if approved_view and approved_view.get("mode") == "approved":
         return no_update, dbc.Alert("Approved budgets are read-only.", color="warning")
 
-    def collect_lines(categories, descriptions, quantities, unit_costs, amounts, phasings):
+    def collect_lines(gl_accounts, sub_accounts, chart_accounts, descriptions, quantities, unit_costs, amounts, phasings):
         result = []
-        count = max(len(categories or []), len(descriptions or []), len(quantities or []),
-                    len(unit_costs or []), len(amounts or []), len(phasings or []))
+        count = max(len(gl_accounts or []), len(sub_accounts or []), len(chart_accounts or []),
+                    len(descriptions or []), len(quantities or []), len(unit_costs or []),
+                    len(amounts or []), len(phasings or []))
         for i in range(count):
             get = lambda values, default=None: values[i] if values and i < len(values) else default
-            category = get(categories)
+            gl_account_id, gl_sub_account_id, chart_of_accounts_id = get(gl_accounts), get(sub_accounts), get(chart_accounts)
             description = get(descriptions)
-            quantity = get(quantities, 1)
-            unit_cost = get(unit_costs)
+            quantity = float(get(quantities, 1) or 0)
+            unit_cost = float(get(unit_costs) or 0)
             amount = get(amounts)
-            phasing = get(phasings, "Even")
-            if all(value in (None, "") for value in (category, description, unit_cost, amount)):
+            amount_value = float(amount) if amount not in (None, "") else quantity * unit_cost
+            if all(value in (None, "") for value in (gl_account_id, gl_sub_account_id, chart_of_accounts_id, description, amount)):
                 continue
-            qty_value = float(quantity or 0)
-            unit_value = float(unit_cost or 0)
-            amount_value = float(amount) if amount not in (None, "") else qty_value * unit_value
             result.append({
-                "category": category, "description": description,
-                "quantity": qty_value, "unit_cost": unit_value,
-                "amount": amount_value, "phasing": phasing or "Even",
+                "gl_account_id": gl_account_id, "gl_sub_account_id": gl_sub_account_id,
+                "chart_of_accounts_id": chart_of_accounts_id, "description": description,
+                "amount": amount_value, "phasing": get(phasings, "Even") or "Even",
             })
         return result
 
     try:
         triggered = ctx.triggered_id
         is_draft = triggered == "save-new-budget-draft-top"
-        expense_lines = collect_lines(exp_categories, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing)
-        revenue_lines = collect_lines(rev_categories, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing)
+        expense_lines = collect_lines(exp_gl_accounts, exp_sub_accounts, exp_chart_accounts, exp_descriptions, exp_qty, exp_unit_costs, exp_amounts, exp_phasing)
+        revenue_lines = collect_lines(rev_gl_accounts, rev_sub_accounts, rev_chart_accounts, rev_descriptions, rev_qty, rev_unit_costs, rev_amounts, rev_phasing)
         saved_id = save_budget(
             property_id=property_id,
             fiscal_year=scope_fiscal_year or fiscal_year,
