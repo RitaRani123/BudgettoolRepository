@@ -63,7 +63,26 @@ def line_row(kind, index, source=None, scenario=None, read_only=False):
                       type="number", value=float(source.get("previous_actual") or 0),
                       style={"display": "none"}, readOnly=True),
         ], style={"fontSize": "9px", "color": MUTED}),
-        html.Td(dcc.Dropdown(id={"type": "budget-line-category", "kind": kind, "index": index}, options=options, value=source.get("category"), placeholder="— Select —", clearable=False, searchable=True, disabled=read_only, style={"fontSize": "11px", "minWidth": "0"})),
+        html.Td(html.Div([
+            dcc.Dropdown(
+                id={"type": "budget-line-gl-account", "kind": kind, "index": index},
+                options=[], value=source.get("gl_account_id"),
+                placeholder="GL Account", clearable=False, searchable=True,
+                disabled=read_only, style={"fontSize": "10px", "minWidth": "155px", "marginBottom": "3px"}
+            ),
+            dcc.Dropdown(
+                id={"type": "budget-line-gl-sub-account", "kind": kind, "index": index},
+                options=[], value=source.get("gl_sub_account_id"),
+                placeholder="GL Sub Account", clearable=False, searchable=True,
+                disabled=read_only, style={"fontSize": "10px", "minWidth": "155px", "marginBottom": "3px"}
+            ),
+            dcc.Dropdown(
+                id={"type": "budget-line-chart-account", "kind": kind, "index": index},
+                options=[], value=source.get("chart_of_accounts_id"),
+                placeholder="Property Chart of Accounts", clearable=False, searchable=True,
+                disabled=read_only, style={"fontSize": "10px", "minWidth": "155px"}
+            ),
+        ], style={"minWidth": "165px"})),
         html.Td(dcc.Input(id={"type": "budget-line-description", "kind": kind, "index": index},
                           type="text", value=source.get("description") or "", placeholder="Description", debounce=True, style={**small, "minWidth": "130px"}, disabled=read_only)),
         html.Td(dcc.Input(id={"type": "budget-line-qty", "kind": kind, "index": index},
