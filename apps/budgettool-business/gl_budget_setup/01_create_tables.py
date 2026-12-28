@@ -12,6 +12,20 @@ spark.sql(f"USE SCHEMA `{schema_name}`")
 
 # COMMAND ----------
 spark.sql("""
+CREATE TABLE IF NOT EXISTS properties (
+  property_id BIGINT NOT NULL,
+  property_name STRING NOT NULL,
+  property_type STRING,
+  city STRING,
+  state STRING,
+  property_manager STRING,
+  current_status STRING,
+  fiscal_year BIGINT
+) USING DELTA
+""")
+
+# COMMAND ----------
+spark.sql("""
 CREATE TABLE IF NOT EXISTS gl_accounts (
   gl_account_id BIGINT NOT NULL,
   gl_account_number STRING NOT NULL,
