@@ -6,6 +6,8 @@
 # MAGIC six unified revenue/expense line items per budget, and 12 monthly allocations per line item.
 # MAGIC MERGE keys are deterministic so rerunning this notebook updates the same sample records.
 # COMMAND ----------
+from decimal import Decimal, ROUND_HALF_UP
+
 spark.sql("USE CATALOG budget_catalog")
 spark.sql("USE SCHEMA budget_gl_schema")
 
@@ -191,10 +193,14 @@ months = [
 ]
 month_rows = []
 for line_item_id, annual_amount in annual_amounts.items():
-    monthly_amount = round(annual_amount / 12, 2)
+    annual_decimal = Decimal(str(annual_amount)).quantize(Decimal("0.01"))
+    monthly_amount = (annual_decimal / Decimal("12")).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
     for month_number, month_name in months:
+        # Assign any rounding remainder to December so the 12 months equal the annual amount.
         amount = (
-            round(annual_amount - monthly_amount * 11, 2)
+            annual_decimal - (monthly_amount * Decimal("11"))
             if month_number == 12 else monthly_amount
         )
         budget_month_id = 50000000 + line_item_id * 100 + month_number
