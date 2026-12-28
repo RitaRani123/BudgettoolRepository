@@ -10,12 +10,45 @@ spark.sql("USE SCHEMA budget_gl_schema")
 
 # COMMAND ----------
 # Validate sample property IDs before creating dependent records.
-display(spark.sql("""
+property_rows = spark.sql("""
 SELECT property_id, property_name
 FROM budget_catalog.budget_schema.properties
 WHERE property_id IN (101, 102)
 ORDER BY property_id
-"""))
+""").collect()
+
+if len(property_rows) != 2:
+    raise ValueError(
+        "Seed data requires property_id 101 and 102 in "
+        "budget_catalog.budget_schema.properties. "
+        f"Found {len(property_rows)} matching properties. "
+        "Update the sample property IDs in this notebook to your real IDs."
+    )
+
+print("Validated property master records:")
+for row in property_rows:
+    print(f"property_id={row['property_id']}, property_name={row['property_name']}")
+
+# Validate that the target tables match 01_create_tables.py before MERGE.
+expected_columns = {
+    "gl_accounts": {"gl_account_id", "gl_account_number", "account_name", "account_type", "is_active"},
+    "gl_sub_accounts": {"gl_sub_account_id", "gl_account_id", "sub_account_code", "sub_account_name", "is_active"},
+    "chart_of_accounts": {"chart_of_accounts_id", "property_id", "gl_account_id", "chart_code", "chart_name", "is_active"},
+    "budgets": {"budget_id", "property_id", "fiscal_year", "budget_name", "budget_status"},
+    "budget_line_items": {"budget_line_item_id", "budget_id", "gl_sub_account_id", "chart_of_accounts_id", "line_description", "is_active"},
+    "budget_months": {"budget_month_id", "budget_line_item_id", "month_number", "month_name", "budget_amount"}
+}
+for table_name, required_columns in expected_columns.items():
+    actual_columns = set(spark.table(table_name).columns)
+    missing_columns = required_columns - actual_columns
+    extra_columns = actual_columns - required_columns
+    if missing_columns or extra_columns:
+        raise ValueError(
+            f"Table {table_name} does not match 01_create_tables.py. "
+            f"Missing columns: {sorted(missing_columns)}; "
+            f"extra columns: {sorted(extra_columns)}. "
+            "Use a fresh test schema or migrate the existing table definition before seeding."
+        )
 
 # COMMAND ----------
 spark.sql("""
