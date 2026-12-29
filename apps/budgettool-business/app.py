@@ -154,6 +154,55 @@ def property_row(p):
     ]
     return html.Tr(cells, style={"borderBottom": "1px solid #e8edf1", "height": "54px"})
 
+def _dashboard_budget_assistant_panel():
+    fiscal_year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+    try:
+        property_rows = get_properties(fiscal_year=fiscal_year)
+        options = [{"label": f"{r.get('name') or 'Property'} · {r.get('city') or ''}",
+                    "value": str(r.get("property_id"))}
+                   for r in property_rows if r.get("property_id") is not None]
+    except Exception:
+        options = []
+    return html.Div([
+        dbc.Button(["✦  ", "Ask"], id="dashboard-assistant-open", color="primary", size="sm",
+                   style={"position":"fixed","right":"18px","bottom":"18px","zIndex":1060,
+                          "borderRadius":"24px","padding":"10px 17px","fontWeight":"750",
+                          "boxShadow":"0 5px 18px rgba(20,45,70,.22)"}),
+        dbc.Card([
+            dbc.CardHeader(html.Div([
+                html.Div(["✦  Budget Assistant",
+                          html.Div(f"Portfolio · FY{fiscal_year}",style={"fontSize":"9px","color":"#c6d7e5"})]),
+                dbc.Button("×",id="dashboard-assistant-close",color="link",className="text-white p-0")
+            ],style={"display":"flex","justifyContent":"space-between","alignItems":"center"}),
+            style={"background":"#102f4b","color":"white","padding":"11px 13px"}),
+            dbc.CardBody([
+                html.Div("Ask about budgets, actual spend, forecasts, approvals, reserves, fee schedules or property metrics.",
+                         style={"fontSize":"10px","color":"#718096","marginBottom":"8px"}),
+                dcc.Dropdown(id="dashboard-assistant-property",options=options,
+                             placeholder="All properties · or select a property",
+                             clearable=True,searchable=True,style={"fontSize":"10px","marginBottom":"8px"}),
+                html.Div(id="dashboard-assistant-messages",children=[
+                    html.Div("Hello! Ask a portfolio-wide question, or select a property for detailed answers.",
+                             style={"background":"#f2f6fa","borderRadius":"8px","padding":"10px","fontSize":"10px"})
+                ],style={"maxHeight":"310px","overflowY":"auto","marginBottom":"8px"}),
+                dbc.Row([
+                    dbc.Col(dbc.Button("Portfolio overview",id="dashboard-assistant-overview",size="sm",color="light",outline=True,className="w-100"),md=6),
+                    dbc.Col(dbc.Button("Over budget?",id="dashboard-assistant-overbudget",size="sm",color="light",outline=True,className="w-100"),md=6),
+                ],className="g-1 mb-2"),
+                dbc.InputGroup([
+                    dbc.Input(id="dashboard-assistant-question",placeholder="Ask a question and press Enter...",type="text"),
+                    dbc.Button("➤",id="dashboard-assistant-send",color="primary")
+                ]),
+                html.Div("Answers are based on Unity Catalog records for the selected fiscal year; unavailable information is identified rather than guessed.",
+                         style={"fontSize":"8px","color":"#718096","marginTop":"6px"})
+            ],style={"padding":"11px 13px"})
+        ],id="dashboard-assistant-panel",
+          style={"position":"fixed","right":"14px","bottom":"68px","width":"min(420px, calc(100vw - 28px))",
+                 "zIndex":1055,"boxShadow":"0 8px 28px rgba(20,45,70,.22)","display":"none",
+                 "border":"1px solid #e0e6eb","borderRadius":"12px","overflow":"hidden"})
+    ])
+
+
 property_layout = html.Div([
     dcc.Interval(id="dashboard-date-refresh", interval=60 * 1000, n_intervals=0),
     dcc.Store(id="property-sort-state", data={"column": "name", "direction": "asc"}),
@@ -304,7 +353,112 @@ property_layout = html.Div([
         html.Div("LIVE DATA · Property and budget information is read from Databricks Unity Catalog.",
                  style={"fontSize": "9px", "color": "#8a96a2", "textAlign": "center", "padding": "14px"}),
     ], style={"padding": "14px 18px", "maxWidth": "1600px", "margin": "0 auto"}),
+    _dashboard_budget_assistant_panel(),
 ], style={"background": "#f4f7fa", "minHeight": "100vh", "fontFamily": "Inter, Segoe UI, sans-serif"})
+
+
+@dash_app.callback(
+    Output("dashboard-assistant-panel", "style"),
+    Input("dashboard-assistant-open", "n_clicks"),
+    Input("dashboard-assistant-close", "n_clicks"),
+    State("dashboard-assistant-panel", "style"),
+    prevent_initial_call=True,
+)
+def toggle_dashboard_assistant(_open, _close, current_style):
+    style = dict(current_style or {})
+    style["display"] = "none" if ctx.triggered_id == "dashboard-assistant-close" else "block"
+    return style
+
+
+@dash_app.callback(
+    Output("dashboard-assistant-messages", "children"),
+    Output("dashboard-assistant-question", "value"),
+    Input("dashboard-assistant-send", "n_clicks"),
+    Input("dashboard-assistant-question", "n_submit"),
+    Input("dashboard-assistant-overview", "n_clicks"),
+    Input("dashboard-assistant-overbudget", "n_clicks"),
+    State("dashboard-assistant-question", "value"),
+    State("dashboard-assistant-property", "value"),
+    State("dashboard-assistant-messages", "children"),
+    prevent_initial_call=True,
+)
+def answer_dashboard_assistant(_send, _submit, _overview, _overbudget, question, property_id, history):
+    from property_detail import _load_context, _query, _money, SCHEMA
+    year = int(os.environ.get("BUDGET_FISCAL_YEAR", "2026"))
+    messages = list(history) if isinstance(history, list) else []
+    trigger = ctx.triggered_id
+    q = {"dashboard-assistant-overview":"Give me a portfolio overview",
+         "dashboard-assistant-overbudget":"Which properties are over budget?"}.get(trigger, str(question or "").strip())
+    if not q:
+        return messages + [html.Div("Please enter a question before sending.",
+            style={"background":"#fff4dc","color":"#805d16","borderRadius":"8px","padding":"8px 10px","fontSize":"10px"})], ""
+    try:
+        properties = get_properties(fiscal_year=year)
+        selected = next((r for r in properties if str(r.get("property_id")) == str(property_id)), None) if property_id else None
+        if not selected and not property_id:
+            term = q.casefold()
+            selected = next((r for r in properties if str(r.get("name") or "").casefold() in term), None)
+        term = q.casefold()
+        if any(x in term for x in ("portfolio","all properties","which properties","across properties","overall")) or not selected:
+            if any(x in term for x in ("over budget","overrun","overspend","above budget")):
+                over = [r for r in properties if float(r.get("approved_amount") or 0)>0 and
+                        (float(r.get("forecast_year_end") or 0)>float(r.get("approved_amount") or 0) or
+                         float(r.get("actual_amount") or 0)>float(r.get("approved_amount") or 0))]
+                over.sort(key=lambda r:float(r.get("forecast_year_end") or 0)-float(r.get("approved_amount") or 0),reverse=True)
+                answer = f"{len(over)} property/properties are above approved budget based on actual spend or forecast. " + (
+                    "; ".join(f"{r.get('name')}: approved {_money(r.get('approved_amount'))}, actual {_money(r.get('actual_amount'))}, forecast {_money(r.get('forecast_year_end'))}" for r in over[:10])
+                    if over else "No property is above approved budget in the available FY records.")
+            else:
+                approved = sum(float(r.get("approved_amount") or 0) for r in properties)
+                actual = sum(float(r.get("actual_amount") or 0) for r in properties)
+                forecast = sum(float(r.get("forecast_year_end") or 0) for r in properties)
+                answer = f"FY{year} portfolio overview: {len(properties)} properties; approved budget {_money(approved)}; actual spend {_money(actual)}; year-end forecast {_money(forecast)}; forecast variance {_money(forecast-approved)}. Select a property in the dropdown for detailed answers."
+            scope = f"Portfolio · FY{year}"
+        else:
+            pid = str(selected.get("property_id"))
+            profile,budgets,actuals,forecasts,approvals = _load_context(pid,year)
+            if not profile:
+                raise RuntimeError(f"No property record found for {selected.get('name')} in FY{year}.")
+            name = profile.get("property_name") or selected.get("name") or "Selected property"
+            approved = sum(float(r.get("budget_amount") or 0) for r in budgets if str(r.get("budget_status") or "").casefold()=="approved")
+            spent = sum(float(r.get("actual_amount") or 0) for r in actuals)
+            forecast = sum(float(r.get("forecast_year_end") or 0) for r in forecasts)
+            pending = [r for r in approvals if str(r.get("approval_status") or "").casefold() in ("in review","pending","submitted")]
+            if any(x in term for x in ("approval","pending","waiting","approver")):
+                answer = f"{len(pending)} pending approval record(s) for {name} in FY{year}. " + (
+                    "; ".join(f"Budget {r.get('budget_id')}: {r.get('approval_status')} · approver {r.get('approver_name') or 'not assigned'}" for r in pending[:8])
+                    if pending else "No pending approvals were found.")
+            elif any(x in term for x in ("forecast","year end","year-end","projection")):
+                answer = f"{name} FY{year}: year-end forecast {_money(forecast)} vs approved budget {_money(approved)}; variance {_money(forecast-approved)}. " + ("Forecast is above approved budget." if approved and forecast>approved else "Forecast is within approved budget." if approved else "No approved baseline is available.")
+            elif any(x in term for x in ("over budget","variance","overspend","overrun","actual spend","spent","utilization")):
+                answer = f"{name} FY{year}: actual spend {_money(spent)} vs approved budget {_money(approved)}. " + (f"Actuals exceed approved by {_money(spent-approved)}." if approved and spent>approved else f"Remaining against approved budget: {_money(approved-spent)}." if approved else "No approved baseline is available.")
+            elif any(x in term for x in ("category","categories","spend by","expense type")):
+                rows = _query(f"SELECT category,SUM(amount) AS planned_amount FROM {SCHEMA}.budget_expense_lines WHERE property_id={pid} AND budget_id IN (SELECT budget_id FROM {SCHEMA}.budgets WHERE fiscal_year={year}) GROUP BY category ORDER BY planned_amount DESC")
+                answer = "Planned expense by category: " + ("; ".join(f"{r.get('category')}: {_money(r.get('planned_amount'))}" for r in rows[:10]) if rows else "no expense categories are recorded.") + " Actuals are not category-tagged in the current actuals schema."
+            elif any(x in term for x in ("reserve","replacement","funded balance")):
+                rows = _query(f"SELECT component_name,replacement_cost,funded_balance FROM {SCHEMA}.reserve_components WHERE property_id={pid} AND fiscal_year={year}")
+                answer = f"{len(rows)} reserve component(s); replacement cost {_money(sum(float(r.get('replacement_cost') or 0) for r in rows))}; funded balance {_money(sum(float(r.get('funded_balance') or 0) for r in rows))}."
+            elif any(x in term for x in ("fee","maintenance charge","unit type","recurring charge")):
+                rows = _query(f"SELECT unit_type_name,unit_type_code,proposed_monthly_without_reserves,proposed_monthly_reserves FROM {SCHEMA}.fee_schedule_unit_types WHERE property_id={pid} AND fiscal_year={year}")
+                answer = f"{len(rows)} fee schedule unit type(s) for {name}. " + ("; ".join(f"{r.get('unit_type_name') or r.get('unit_type_code')}: {_money(r.get('proposed_monthly_without_reserves'))} monthly plus {_money(r.get('proposed_monthly_reserves'))} reserves" for r in rows[:8]) if rows else "No fee schedule unit types are recorded.")
+            elif any(x in term for x in ("metric","occupancy","area","energy","maintenance request","lease renewal")):
+                rows = _query(f"SELECT * FROM {SCHEMA}.property_metrics WHERE property_id={pid} AND fiscal_year={year} LIMIT 1")
+                answer = ("Property metrics: " + ", ".join(f"{k.replace('_',' ')} = {v}" for k,v in rows[0].items() if k not in ("property_id","fiscal_year","updated_at") and v is not None) + ".") if rows else "No property metrics record was found for this property and fiscal year."
+            elif any(x in term for x in ("manager","city","state","property detail","property info")):
+                answer = f"{name}: type {profile.get('property_type') or 'not recorded'}, location {profile.get('city') or ''}, {profile.get('state') or ''}, manager {profile.get('property_manager') or 'not recorded'}, status {profile.get('current_status') or 'not recorded'}."
+            else:
+                answer = f"{name} · FY{year}: {len(budgets)} budget(s), approved {_money(approved)}, actual spend {_money(spent)}, forecast {_money(forecast)}, forecast variance {_money(forecast-approved)}. I can also answer about approvals, categories, reserves, fee schedules and property metrics."
+            scope = f"{name} · FY{year}"
+    except Exception as exc:
+        scope = f"Budget Assistant · FY{year}"
+        answer = f"I couldn't retrieve the requested budget information. Please try again. Details: {str(exc)[:300]}"
+    messages.extend([
+        html.Div("You: " + q,style={"background":"#eaf1f8","borderRadius":"8px","padding":"8px 10px","fontSize":"10px","marginBottom":"6px"}),
+        html.Div([html.Div(scope,style={"fontSize":"8px","fontWeight":"750","color":"#55738a","marginBottom":"3px"}),
+                  html.Div("Budget Assistant: " + answer,style={"fontSize":"10px","whiteSpace":"pre-wrap"})],
+                 style={"background":"#f2f6fa","borderRadius":"8px","padding":"9px 10px","marginBottom":"8px"})
+    ])
+    return messages[-16:], ""
 
 
 def existing_budgets_layout(search_query=""):
