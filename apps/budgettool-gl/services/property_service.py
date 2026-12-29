@@ -134,13 +134,7 @@ def get_property_kpis(fiscal_year=2026):
         WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved' AND lower(ga.account_type) = 'expenses'
     ),
     approvals AS (SELECT 0 AS pending_approvals),
-    alerts AS (
-        SELECT COUNT(DISTINCT f.property_id) AS open_alerts
-        FROM {CATALOG_SCHEMA}.budget_forecasts f
-        LEFT JOIN budget_rollup b ON f.property_id = b.property_id
-        WHERE f.fiscal_year = {year}
-          AND f.forecast_year_end > COALESCE(b.approved_amount, 0)
-    )
+    alerts AS (SELECT 0 AS open_alerts)
     SELECT COALESCE(b.approved_budget, 0) AS approved_budget,
         COALESCE(a.actual_spend, 0) AS actual_spend,
         COALESCE(f.forecast_year_end, 0) AS forecast_year_end,
