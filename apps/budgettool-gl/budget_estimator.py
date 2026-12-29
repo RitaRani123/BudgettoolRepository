@@ -319,16 +319,19 @@ def register_callbacks(app):
             try:
                 from database.databricks_connection import query_rows
                 existing_rows = query_rows(
-                    "SELECT e.category, SUM(e.amount) AS amount "
-                    "FROM budget_catalog.budget_schema.budgets b "
-                    "JOIN budget_catalog.budget_schema.budget_expense_lines e ON e.budget_id = b.budget_id "
+                    "SELECT ga.account_name AS category, SUM(bm.budget_amount) AS amount "
+                    "FROM budget_catalog.budget.budgets b "
+                    "JOIN budget_catalog.budget.budget_line_items li ON li.budget_id=b.budget_id AND li.is_active=true "
+                    "JOIN budget_catalog.budget.gl_sub_accounts sa ON li.gl_sub_account_id=sa.gl_sub_account_id "
+                    "JOIN budget_catalog.budget.gl_accounts ga ON sa.gl_account_id=ga.gl_account_id "
+                    "JOIN budget_catalog.budget.budget_months bm ON li.budget_line_item_id=bm.budget_line_item_id "
                     "WHERE b.property_id = ? AND b.fiscal_year = ? "
-                    "AND lower(trim(b.budget_status)) = 'approved' "
+                    "AND lower(trim(b.budget_status)) = 'approved' AND lower(ga.account_type)='expenses' "
                     "AND b.budget_id = (SELECT MAX(b2.budget_id) "
-                    "FROM budget_catalog.budget_schema.budgets b2 "
+                    "FROM budget_catalog.budget.budgets b2 "
                     "WHERE b2.property_id = b.property_id AND b2.fiscal_year = b.fiscal_year "
                     "AND lower(trim(b2.budget_status)) = 'approved') "
-                    "GROUP BY e.category",
+                    "GROUP BY ga.account_name",
                     [int(property_id), int(year)],
                 )
                 existing_by_category = {str(row.get("category") or "").strip().casefold(): float(row.get("amount") or 0) for row in existing_rows}
@@ -475,18 +478,16 @@ def register_callbacks(app):
             try:
                 from database.databricks_connection import query_rows
                 center_rows = query_rows(
-                    "SELECT COALESCE(NULLIF(TRIM(d.cost_center), ''), 'Unallocated') AS cost_center, "
-                    "SUM(b.budget_amount) AS amount "
-                    "FROM budget_catalog.budget_schema.budgets b "
-                    "LEFT JOIN budget_catalog.budget_schema.budget_details d ON d.budget_id = b.budget_id "
-                    "WHERE b.property_id = ? AND b.fiscal_year = ? "
-                    "AND lower(trim(b.budget_status)) = 'approved' "
+                    "SELECT 'Unallocated' AS cost_center, SUM(bm.budget_amount) AS amount "
+                    "FROM budget_catalog.budget.budgets b "
+                    "JOIN budget_catalog.budget.budget_line_items li ON li.budget_id=b.budget_id AND li.is_active=true "
+                    "JOIN budget_catalog.budget.budget_months bm ON li.budget_line_item_id=bm.budget_line_item_id "
+                    "WHERE b.property_id = ? AND b.fiscal_year = ? AND lower(trim(b.budget_status)) = 'approved' "
                     "AND b.budget_id = (SELECT MAX(b2.budget_id) "
-                    "FROM budget_catalog.budget_schema.budgets b2 "
+                    "FROM budget_catalog.budget.budgets b2 "
                     "WHERE b2.property_id = b.property_id AND b2.fiscal_year = b.fiscal_year "
                     "AND lower(trim(b2.budget_status)) = 'approved') "
-                    "GROUP BY COALESCE(NULLIF(TRIM(d.cost_center), ''), 'Unallocated') "
-                    "ORDER BY amount DESC",
+                    "GROUP BY b.property_id",
                     [int(property_id), int(year)],
                 )
             except Exception:
