@@ -408,6 +408,17 @@ def answer_dashboard_assistant(_send, _submit, _overview, _overbudget, question,
                 answer = f"{len(over)} property/properties are above approved budget based on actual spend or forecast. " + (
                     "; ".join(f"{r.get('name')}: approved {_money(r.get('approved_amount'))}, actual {_money(r.get('actual_amount'))}, forecast {_money(r.get('forecast_year_end'))}" for r in over[:10])
                     if over else "No property is above approved budget in the available FY records.")
+            elif any(x in term for x in ("approval","pending","waiting","approver")):
+                pending_rows = _query(
+                    f"SELECT a.property_id, p.property_name, a.budget_id, a.approval_status, a.approver_name "
+                    f"FROM {SCHEMA}.budget_approvals a JOIN {SCHEMA}.budgets b ON a.budget_id=b.budget_id "
+                    f"LEFT JOIN {SCHEMA}.properties p ON p.property_id=a.property_id AND p.fiscal_year=b.fiscal_year "
+                    f"WHERE b.fiscal_year={year} AND lower(a.approval_status) IN ('in review','pending','submitted') "
+                    "ORDER BY a.updated_date DESC"
+                )
+                answer = f"{len(pending_rows)} pending approval record(s) across the portfolio in FY{year}. " + (
+                    "; ".join(f"{r.get('property_name') or ('Property '+str(r.get('property_id')))} · budget {r.get('budget_id')} · {r.get('approval_status')} · approver {r.get('approver_name') or 'not assigned'}" for r in pending_rows[:10])
+                    if pending_rows else "No pending approvals were found.")
             else:
                 approved = sum(float(r.get("approved_amount") or 0) for r in properties)
                 actual = sum(float(r.get("actual_amount") or 0) for r in properties)
