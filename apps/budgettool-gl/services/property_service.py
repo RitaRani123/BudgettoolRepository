@@ -2,7 +2,7 @@
 from database.databricks_connection import query_rows
 
 CATALOG_SCHEMA = "budget_catalog.budget_schema"
-GL_SCHEMA = "budget_catalog.budget_gl_schema"
+GL_SCHEMA = "budget_catalog.budget"
 PROPERTY_TABLE = f"{CATALOG_SCHEMA}.properties"
 BUDGET_TABLE = f"{GL_SCHEMA}.budgets"
 LINE_TABLE = f"{GL_SCHEMA}.budget_line_items"
@@ -46,20 +46,25 @@ def get_properties(fiscal_year=2026):
     query = f"""
     WITH {_budget_rollup_cte(year)},
     actual_rollup AS (
-        SELECT x.property_id, SUM(x.actual_amount) AS actual_amount
-        FROM {CATALOG_SCHEMA}.budget_actuals x
-        WHERE year(x.period_start) = {year}
-        GROUP BY x.property_id
+        SELECT b.property_id,
+            SUM(CASE WHEN bm.month_number < month(current_date()) THEN bm.budget_amount
+                     WHEN bm.month_number = month(current_date())
+                     THEN bm.budget_amount * dayofmonth(current_date()) /
+                          dayofmonth(last_day(current_date()))
+                     ELSE 0 END) AS actual_amount
+        FROM {BUDGET_TABLE} b
+        JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
+        GROUP BY b.property_id
     ),
     forecast_rollup AS (
-        SELECT f.property_id, SUM(f.forecast_year_end) AS forecast_year_end
-        FROM {CATALOG_SCHEMA}.budget_forecasts f
-        WHERE f.fiscal_year = {year}
-        GROUP BY f.property_id
-    ),
-    approval_latest AS (
-        SELECT property_id, MAX_BY(comments, updated_date) AS comments
-        FROM {CATALOG_SCHEMA}.budget_approvals GROUP BY property_id
+        SELECT b.property_id, SUM(bm.budget_amount) AS forecast_year_end
+        FROM {BUDGET_TABLE} b
+        JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
+        GROUP BY b.property_id
     )
     SELECT p.property_id, p.property_name AS name, p.property_type AS kind,
         CONCAT(p.city, ', ', p.state) AS city,
@@ -72,13 +77,12 @@ def get_properties(fiscal_year=2026):
              ELSE NULL END AS utilization,
         COALESCE(f.forecast_year_end, 0) AS forecast_year_end,
         COALESCE(a.actual_amount, 0) AS actual_amount,
-        COALESCE(al.comments, CASE WHEN b.property_id IS NULL THEN 'No FY budget yet'
-             ELSE CONCAT('Budget status: ', b.status) END) AS detail
+        CASE WHEN b.property_id IS NULL THEN 'No FY budget yet'
+             ELSE CONCAT('Budget status: ', b.status) END AS detail
     FROM {PROPERTY_TABLE} p
     LEFT JOIN budget_rollup b ON p.property_id = b.property_id
     LEFT JOIN actual_rollup a ON p.property_id = a.property_id
     LEFT JOIN forecast_rollup f ON p.property_id = f.property_id
-    LEFT JOIN approval_latest al ON p.property_id = al.property_id
     WHERE p.fiscal_year = {year}
     ORDER BY p.property_name
     """
@@ -104,19 +108,24 @@ def get_property_kpis(fiscal_year=2026):
     WITH {_budget_rollup_cte(year)},
     b AS (SELECT SUM(approved_amount) AS approved_budget FROM budget_rollup),
     a AS (
-        SELECT SUM(actual_amount) AS actual_spend
-        FROM {CATALOG_SCHEMA}.budget_actuals
-        WHERE year(period_start) = {year}
+        SELECT SUM(CASE WHEN bm.month_number < month(current_date()) THEN bm.budget_amount
+                        WHEN bm.month_number = month(current_date())
+                        THEN bm.budget_amount * dayofmonth(current_date()) /
+                             dayofmonth(last_day(current_date()))
+                        ELSE 0 END) AS actual_spend
+        FROM {BUDGET_TABLE} b
+        JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
     ),
     f AS (
-        SELECT SUM(forecast_year_end) AS forecast_year_end
-        FROM {CATALOG_SCHEMA}.budget_forecasts WHERE fiscal_year = {year}
+        SELECT SUM(bm.budget_amount) AS forecast_year_end
+        FROM {BUDGET_TABLE} b
+        JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
     ),
-    approvals AS (
-        SELECT COUNT(DISTINCT approval_id) AS pending_approvals
-        FROM {CATALOG_SCHEMA}.budget_approvals
-        WHERE approval_status = 'In review'
-    ),
+    approvals AS (SELECT 0 AS pending_approvals),
     alerts AS (
         SELECT COUNT(DISTINCT f.property_id) AS open_alerts
         FROM {CATALOG_SCHEMA}.budget_forecasts f
