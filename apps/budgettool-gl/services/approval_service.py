@@ -1,16 +1,21 @@
-"""Budget approval workflow accessors."""
+"""Approval accessors.
+
+Approval status is stored on budget_catalog.budget.budgets; there is no
+separate shared approval table in the requested schema design.
+"""
 from database.databricks_connection import query_rows
 
+BUDGET_TABLE = "budget_catalog.budget.budgets"
+
+
 def get_approvals(fiscal_year=2026, approval_status=None):
-    where = [f"b.fiscal_year = {int(fiscal_year)}"]
+    where = [f"fiscal_year = {int(fiscal_year)}"]
     if approval_status:
-        safe_status = approval_status.replace("'", "''")
-        where.append(f"a.approval_status = '{safe_status}'")
-    query = f"""
-        SELECT a.*, b.fiscal_year, b.budget_amount, b.owner_name
-        FROM budget_catalog.budget_schema.budget_approvals a
-        INNER JOIN budget_catalog.budget_schema.budgets b ON a.budget_id = b.budget_id
+        safe_status = str(approval_status).replace("'", "''")
+        where.append(f"budget_status = '{safe_status}'")
+    return query_rows(f"""
+        SELECT budget_id, property_id, fiscal_year, budget_name, budget_status
+        FROM {BUDGET_TABLE}
         WHERE {" AND ".join(where)}
-        ORDER BY a.updated_date DESC
-    """
-    return query_rows(query)
+        ORDER BY budget_id DESC
+    """)
