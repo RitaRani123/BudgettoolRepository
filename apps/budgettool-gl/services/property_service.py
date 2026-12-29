@@ -133,7 +133,10 @@ def get_property_kpis(fiscal_year=2026):
         JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
         WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved' AND lower(ga.account_type) = 'expenses'
     ),
-    approvals AS (SELECT 0 AS pending_approvals),
+    approvals AS (
+        SELECT COUNT(DISTINCT budget_id) AS pending_approvals
+        FROM {BUDGET_TABLE} WHERE fiscal_year = {year} AND budget_status = 'In review'
+    ),
     alerts AS (SELECT 0 AS open_alerts)
     SELECT COALESCE(b.approved_budget, 0) AS approved_budget,
         COALESCE(a.actual_spend, 0) AS actual_spend,
