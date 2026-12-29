@@ -1247,30 +1247,38 @@ def load_saved_draft(search, property_id, fiscal_year):
     Output("new-budget-header-actions", "style"),
     Output("approved-budget-new-version-link", "href"),
     Input("approved-budget-view-store", "data"),
+    Input("new-budget-draft-store", "data"),
     State("new-budget-property", "value"),
     State("new-budget-filter-fiscal-year", "value"),
 )
-def render_budget_header(data, property_id, fiscal_year):
-    if data and data.get("mode") == "approved":
-        budget_id = data.get("budget_id")
+def render_budget_header(approved_data, draft_data, property_id, fiscal_year):
+    approved_style = {"display": "flex", "alignItems": "center", "gap": "7px", "flexWrap": "wrap"}
+    normal_style = {"display": "flex", "alignItems": "center", "gap": "7px", "flexWrap": "wrap"}
+
+    if approved_data and approved_data.get("mode") == "approved":
+        budget_id = approved_data.get("budget_id")
         status_style = {
             "fontSize": "9px", "fontWeight": "700", "color": "#247443",
             "background": "#e5f4e9", "borderRadius": "12px", "padding": "3px 7px",
         }
-        approved_style = {"display": "flex", "alignItems": "center", "gap": "7px", "flexWrap": "wrap"}
-        normal_style = {"display": "none"}
         new_version_href = get_relative_path(
             f"/new-budget?property_id={property_id or ''}&fiscal_year={fiscal_year or 2026}"
         )
         return ("BUD-" + str(budget_id or ""), "v1", "Approved", status_style,
-                approved_style, normal_style, new_version_href)
-    draft_style = {
-        "fontSize": "9px", "fontWeight": "700", "color": "#9a7624",
-        "background": "#fff8e7", "borderRadius": "12px", "padding": "3px 7px",
-    }
-    return ("New budget", "", "Draft", draft_style, {"display": "none"},
-            {"display": "flex", "alignItems": "center", "gap": "7px", "flexWrap": "wrap"},
-            get_relative_path("/new-budget"))
+                approved_style, {"display": "none"}, new_version_href)
+
+    if (draft_data and draft_data.get("mode") == "draft"
+            and draft_data.get("budget_id") is not None):
+        draft_style = {
+            "fontSize": "9px", "fontWeight": "700", "color": "#9a7624",
+            "background": "#fff8e7", "borderRadius": "12px", "padding": "3px 7px",
+        }
+        return ("New budget", "", "Draft", draft_style, {"display": "none"},
+                normal_style, get_relative_path("/new-budget"))
+
+    # A newly opened blank budget is not a saved draft.
+    return ("New budget", "", "", {"display": "none"}, {"display": "none"},
+            normal_style, get_relative_path("/new-budget"))
 
 
 @dash_app.callback(
