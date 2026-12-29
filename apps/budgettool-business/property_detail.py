@@ -455,8 +455,7 @@ def layout(property_id):
             dbc.Tab(label="Settings",tab_id="property-tab-settings"),
         ]),
         html.Div(id="property-workspace-tab-content",children=_overview(property_id,year,profile,budgets,actuals,forecasts)),
-        _assistant_panel(property_id,name,year),
-    ],style={"background":"#f4f7fa","minHeight":"100vh","padding":"10px 14px 100px","fontFamily":"Inter,Arial,sans-serif"})
+    ],style={"background":"#f4f7fa","minHeight":"100vh","padding":"10px 14px 28px","fontFamily":"Inter,Arial,sans-serif"})
 
 
 def register_callbacks(app):
