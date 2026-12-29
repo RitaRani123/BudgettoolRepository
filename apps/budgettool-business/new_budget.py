@@ -205,9 +205,10 @@ def layout(approved_view=False):
                                 "padding": "5px 10px", "background": "white"}),
                 html.Span("New budget", id="budget-header-id", style={"fontSize": "12px", "fontWeight": "800", "color": INK}),
                 html.Span("", id="budget-header-version", style={"fontSize": "9px", "color": MUTED}),
-                html.Span("Draft", id="budget-header-status",
-                          style={"fontSize": "9px", "fontWeight": "700", "color": "#9a7624",
-                                 "background": "#fff8e7", "borderRadius": "12px", "padding": "3px 7px"}),
+                html.Span("", id="budget-header-status",
+                          style={"display": "none", "fontSize": "9px", "fontWeight": "700",
+                                 "color": "#9a7624", "background": "#fff8e7",
+                                 "borderRadius": "12px", "padding": "3px 7px"}),
             ], style={"display": "flex", "alignItems": "center", "gap": "9px", "flexWrap": "wrap"}),
             html.Div([
                 dbc.Button([html.I(className="bi bi-tools me-1"), "Tools"], color="light", outline=True, size="sm",
