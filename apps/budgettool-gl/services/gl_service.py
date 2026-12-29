@@ -1,12 +1,12 @@
 """GL master-data services for BudgetTool GL.
 
 Property master data is intentionally reused from budget_schema.properties.
-All GL account and mapping data is read from budget_gl_schema.
+All GL account and mapping data is read from budget_catalog.budget.
 """
 from database.databricks_connection import query_rows
 
 PROPERTY_TABLE = "budget_catalog.budget_schema.properties"
-GL_SCHEMA = "budget_catalog.budget_gl_schema"
+GL_SCHEMA = "budget_catalog.budget"
 GL_ACCOUNTS = f"{GL_SCHEMA}.gl_accounts"
 GL_SUB_ACCOUNTS = f"{GL_SCHEMA}.gl_sub_accounts"
 CHART_OF_ACCOUNTS = f"{GL_SCHEMA}.chart_of_accounts"
