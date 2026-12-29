@@ -1,12 +1,12 @@
 """Budget persistence and retrieval for the BudgetTool GL schema.
 
 Budget headers, line items and monthly allocations are stored exclusively in
-budget_catalog.budget_gl_schema. The shared property master remains in
+budget_catalog.budget. The shared property master remains in
 budget_catalog.budget_schema.properties.
 """
 from database.databricks_connection import query_rows, get_connection
 
-GL_SCHEMA = "budget_catalog.budget_gl_schema"
+GL_SCHEMA = "budget_catalog.budget"
 PROPERTY_TABLE = "budget_catalog.budget_schema.properties"
 TABLE = f"{GL_SCHEMA}.budgets"
 LINE_TABLE = f"{GL_SCHEMA}.budget_line_items"
