@@ -1604,11 +1604,16 @@ def manage_budget_line_rows(_expense_add, _revenue_add, _assistant_add, _scenari
                     FROM budget_catalog.budget.budgets b
                     JOIN budget_catalog.budget.budget_line_items li
                       ON b.budget_id = li.budget_id AND li.is_active = true
+                    JOIN budget_catalog.budget.gl_sub_accounts sa
+                      ON li.gl_sub_account_id = sa.gl_sub_account_id
+                    JOIN budget_catalog.budget.gl_accounts ga
+                      ON sa.gl_account_id = ga.gl_account_id
                     JOIN budget_catalog.budget.budget_months bm
                       ON li.budget_line_item_id = bm.budget_line_item_id
                     WHERE b.property_id = {int(property_key)}
                       AND b.fiscal_year = {year}
                       AND b.budget_status = 'Approved'
+                      AND lower(ga.account_type) = 'expenses'
                       AND bm.month_number <= month(current_date())
                 """)
                 actual_total = float(dict(actual_rows[0]).get("actual_total") or 0) if actual_rows else 0.0
