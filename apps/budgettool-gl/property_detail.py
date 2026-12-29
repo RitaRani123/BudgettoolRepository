@@ -100,9 +100,12 @@ def _load_context(property_id, year):
                         ELSE 0 END) AS actual_amount
         FROM {GL_SCHEMA}.budgets b
         JOIN {GL_SCHEMA}.budget_line_items li ON b.budget_id=li.budget_id AND li.is_active=true
+        JOIN {GL_SCHEMA}.gl_sub_accounts sa ON li.gl_sub_account_id=sa.gl_sub_account_id
+        JOIN {GL_SCHEMA}.gl_accounts ga ON sa.gl_account_id=ga.gl_account_id
         JOIN {GL_SCHEMA}.budget_months bm ON li.budget_line_item_id=bm.budget_line_item_id
         WHERE b.property_id={pid} AND b.fiscal_year={year}
-          AND b.budget_status='Approved' AND bm.month_number <= month(current_date())
+          AND b.budget_status='Approved' AND lower(ga.account_type)='expenses'
+          AND bm.month_number <= month(current_date())
         GROUP BY bm.month_number, bm.month_name ORDER BY bm.month_number
     """)
     forecasts = _query(f"""
