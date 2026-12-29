@@ -79,11 +79,15 @@ def layout():
     try:
         from database.databricks_connection import query_rows
         revenue_rows = query_rows(
-            "SELECT property_id, SUM(amount) AS revenue "
-            "FROM budget_catalog.budget_schema.budget_revenue_lines "
-            "WHERE budget_id IN (SELECT budget_id FROM budget_catalog.budget_schema.budgets "
-            "WHERE fiscal_year = " + str(int(fiscal_year)) + ") "
-            "GROUP BY property_id"
+            "SELECT b.property_id, SUM(bm.budget_amount) AS revenue "
+            "FROM budget_catalog.budget.budgets b "
+            "JOIN budget_catalog.budget.budget_line_items li ON b.budget_id=li.budget_id AND li.is_active=true "
+            "JOIN budget_catalog.budget.gl_sub_accounts sa ON li.gl_sub_account_id=sa.gl_sub_account_id "
+            "JOIN budget_catalog.budget.gl_accounts ga ON sa.gl_account_id=ga.gl_account_id "
+            "JOIN budget_catalog.budget.budget_months bm ON li.budget_line_item_id=bm.budget_line_item_id "
+            "WHERE b.fiscal_year = " + str(int(fiscal_year)) + " "
+            "AND b.budget_status = 'Approved' AND lower(ga.account_type) = 'revenue' "
+            "GROUP BY b.property_id"
         )
         revenue_by_property = {
             int(row["property_id"]): float(row.get("revenue") or 0)
