@@ -15,7 +15,8 @@ import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 from database.databricks_connection import query_rows
 
-SCHEMA = "budget_catalog.budget_schema"
+PROPERTY_SCHEMA = "budget_catalog.budget_schema"
+GL_SCHEMA = "budget_catalog.budget"
 NAVY = "#102f4b"
 BLUE = "#17496b"
 BORDER = "#e0e6eb"
@@ -79,17 +80,46 @@ def _card(label, value, note):
 def _load_context(property_id, year):
     pid = _sql_id(property_id)
     year = int(year)
-    property_rows = _query(f"SELECT * FROM {SCHEMA}.properties WHERE property_id={pid} AND fiscal_year={year} LIMIT 1")
-    budgets = _query(f"SELECT * FROM {SCHEMA}.budgets WHERE property_id={pid} AND fiscal_year={year} ORDER BY budget_id")
-    actuals = _query(
-        f"SELECT a.* FROM {SCHEMA}.budget_actuals a JOIN {SCHEMA}.budgets b ON a.budget_id=b.budget_id "
-        f"WHERE a.property_id={pid} AND b.fiscal_year={year} ORDER BY a.period_start"
-    )
-    forecasts = _query(f"SELECT * FROM {SCHEMA}.budget_forecasts WHERE property_id={pid} AND fiscal_year={year} ORDER BY budget_id")
-    approvals = _query(
-        f"SELECT a.* FROM {SCHEMA}.budget_approvals a JOIN {SCHEMA}.budgets b ON a.budget_id=b.budget_id "
-        f"WHERE b.property_id={pid} AND b.fiscal_year={year} ORDER BY a.updated_date DESC"
-    )
+    property_rows = _query(f"SELECT * FROM {PROPERTY_SCHEMA}.properties WHERE property_id={pid} AND fiscal_year={year} LIMIT 1")
+    budgets = _query(f"""
+        SELECT b.*,
+               COALESCE((SELECT SUM(bm.budget_amount)
+                         FROM {GL_SCHEMA}.budget_line_items li
+                         JOIN {GL_SCHEMA}.budget_months bm ON li.budget_line_item_id=bm.budget_line_item_id
+                         WHERE li.budget_id=b.budget_id AND li.is_active=true), 0) AS budget_amount
+        FROM {GL_SCHEMA}.budgets b
+        WHERE b.property_id={pid} AND b.fiscal_year={year}
+        ORDER BY b.budget_id
+    """)
+    actuals = _query(f"""
+        SELECT bm.month_number, bm.month_name,
+               SUM(CASE WHEN bm.month_number < month(current_date()) THEN bm.budget_amount
+                        WHEN bm.month_number = month(current_date())
+                        THEN bm.budget_amount * dayofmonth(current_date()) /
+                             dayofmonth(last_day(current_date()))
+                        ELSE 0 END) AS actual_amount
+        FROM {GL_SCHEMA}.budgets b
+        JOIN {GL_SCHEMA}.budget_line_items li ON b.budget_id=li.budget_id AND li.is_active=true
+        JOIN {GL_SCHEMA}.budget_months bm ON li.budget_line_item_id=bm.budget_line_item_id
+        WHERE b.property_id={pid} AND b.fiscal_year={year}
+          AND b.budget_status='Approved' AND bm.month_number <= month(current_date())
+        GROUP BY bm.month_number, bm.month_name ORDER BY bm.month_number
+    """)
+    forecasts = _query(f"""
+        SELECT b.budget_id, b.property_id, b.fiscal_year,
+               SUM(bm.budget_amount) AS forecast_year_end
+        FROM {GL_SCHEMA}.budgets b
+        JOIN {GL_SCHEMA}.budget_line_items li ON b.budget_id=li.budget_id AND li.is_active=true
+        JOIN {GL_SCHEMA}.budget_months bm ON li.budget_line_item_id=bm.budget_line_item_id
+        WHERE b.property_id={pid} AND b.fiscal_year={year} AND b.budget_status='Approved'
+        GROUP BY b.budget_id, b.property_id, b.fiscal_year
+    """)
+    approvals = _query(f"""
+        SELECT budget_id, property_id, fiscal_year, budget_status
+        FROM {GL_SCHEMA}.budgets
+        WHERE property_id={pid} AND fiscal_year={year} AND budget_status='In review'
+        ORDER BY budget_id DESC
+    """)
     return property_rows[0] if property_rows else {}, budgets, actuals, forecasts, approvals
 
 
