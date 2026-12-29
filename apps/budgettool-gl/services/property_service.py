@@ -54,16 +54,20 @@ def get_properties(fiscal_year=2026):
                      ELSE 0 END) AS actual_amount
         FROM {BUDGET_TABLE} b
         JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {SUB_ACCOUNT_TABLE} sa ON li.gl_sub_account_id = sa.gl_sub_account_id
+        JOIN {GL_ACCOUNT_TABLE} ga ON sa.gl_account_id = ga.gl_account_id
         JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
-        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved' AND lower(ga.account_type) = 'expenses'
         GROUP BY b.property_id
     ),
     forecast_rollup AS (
         SELECT b.property_id, SUM(bm.budget_amount) AS forecast_year_end
         FROM {BUDGET_TABLE} b
         JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {SUB_ACCOUNT_TABLE} sa ON li.gl_sub_account_id = sa.gl_sub_account_id
+        JOIN {GL_ACCOUNT_TABLE} ga ON sa.gl_account_id = ga.gl_account_id
         JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
-        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved' AND lower(ga.account_type) = 'expenses'
         GROUP BY b.property_id
     )
     SELECT p.property_id, p.property_name AS name, p.property_type AS kind,
@@ -115,15 +119,19 @@ def get_property_kpis(fiscal_year=2026):
                         ELSE 0 END) AS actual_spend
         FROM {BUDGET_TABLE} b
         JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {SUB_ACCOUNT_TABLE} sa ON li.gl_sub_account_id = sa.gl_sub_account_id
+        JOIN {GL_ACCOUNT_TABLE} ga ON sa.gl_account_id = ga.gl_account_id
         JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
-        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved' AND lower(ga.account_type) = 'expenses'
     ),
     f AS (
         SELECT SUM(bm.budget_amount) AS forecast_year_end
         FROM {BUDGET_TABLE} b
         JOIN {LINE_TABLE} li ON b.budget_id = li.budget_id AND li.is_active = true
+        JOIN {SUB_ACCOUNT_TABLE} sa ON li.gl_sub_account_id = sa.gl_sub_account_id
+        JOIN {GL_ACCOUNT_TABLE} ga ON sa.gl_account_id = ga.gl_account_id
         JOIN {MONTH_TABLE} bm ON li.budget_line_item_id = bm.budget_line_item_id
-        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved'
+        WHERE b.fiscal_year = {year} AND b.budget_status = 'Approved' AND lower(ga.account_type) = 'expenses'
     ),
     approvals AS (SELECT 0 AS pending_approvals),
     alerts AS (
